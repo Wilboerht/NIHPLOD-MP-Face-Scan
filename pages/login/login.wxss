@@ -76,3 +76,11 @@
   margin-top: 16rpx;
   font-size: 26rpx;
 }
+
+.bind-sms { margin-top: 36rpx; padding-top: 28rpx; border-top: 1rpx solid var(--color-border); }
+.bind-sms-title { font-size: 24rpx; color: var(--color-muted-strong); margin-bottom: 18rpx; text-align: center; }
+.sms-input { width: 100%; height: 80rpx; padding: 0 24rpx; border-radius: 16rpx; background: var(--color-primary-soft); font-size: 28rpx; box-sizing: border-box; }
+.sms-row { display: flex; gap: 16rpx; margin-top: 16rpx; align-items: center; }
+.sms-code { flex: 1; }
+.sms-send { min-width: 190rpx; height: 80rpx; line-height: 80rpx; font-size: 24rpx; }
+.sms-bind { margin-top: 20rpx; }

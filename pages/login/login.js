@@ -61,6 +61,11 @@ Page({
   data: {
     loading: false,
     needBinding: false,
+    phone: '',
+    smsCode: '',
+    smsCounting: 0,
+    smsSending: false,
+    smsBinding: false,
   },
 
   onLoad: function () {
@@ -71,6 +76,10 @@ Page({
     if (this._finishTimer) {
       clearTimeout(this._finishTimer);
       this._finishTimer = null;
+    }
+    if (this._smsTimer) {
+      clearInterval(this._smsTimer);
+      this._smsTimer = null;
     }
   },
 
@@ -141,6 +150,85 @@ Page({
 
   onOpenTerms: function () {
     wx.navigateTo({ url: '/pages/legal/legal?type=terms' });
+  },
+
+  onPhoneInput: function (e) {
+    this.setData({ phone: String((e && e.detail && e.detail.value) || '').replace(/\D/g, '').slice(0, 11) });
+  },
+
+  onSmsCodeInput: function (e) {
+    this.setData({ smsCode: String((e && e.detail && e.detail.value) || '').replace(/\D/g, '').slice(0, 6) });
+  },
+
+  _ensurePrivacy: function () {
+    if (!wx.requirePrivacyAuthorize) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      wx.requirePrivacyAuthorize({
+        success: function () { resolve(true); },
+        fail: function () { resolve(false); },
+      });
+    });
+  },
+
+  onSendSms: function () {
+    var self = this;
+    if (self.data.smsSending || self.data.smsCounting > 0) return;
+    if (!/^1[3-9]\d{9}$/.test(self.data.phone)) {
+      wx.showToast({ title: '请输入正确手机号', icon: 'none' });
+      return;
+    }
+    var bindToken = wx.getStorageSync('mp_bind_token') || '';
+    self._ensurePrivacy().then(function (ok) {
+      if (!ok) {
+        wx.showToast({ title: '需同意隐私政策后才能继续', icon: 'none' });
+        return;
+      }
+      self.setData({ smsSending: true });
+      auth.sendBindSmsCode(self.data.phone, bindToken).then(function () {
+        self.setData({ smsSending: false, smsCounting: 60 });
+        wx.showToast({ title: '验证码已发送', icon: 'none' });
+        if (self._smsTimer) clearInterval(self._smsTimer);
+        self._smsTimer = setInterval(function () {
+          var left = Math.max(0, self.data.smsCounting - 1);
+          self.setData({ smsCounting: left });
+          if (left <= 0) {
+            clearInterval(self._smsTimer);
+            self._smsTimer = null;
+          }
+        }, 1000);
+      }).catch(function (err) {
+        self.setData({ smsSending: false });
+        wx.showToast({ title: (err && err.message) || '验证码发送失败', icon: 'none' });
+      });
+    });
+  },
+
+  onSmsBind: function () {
+    var self = this;
+    if (self.data.smsBinding) return;
+    if (!/^1[3-9]\d{9}$/.test(self.data.phone) || !/^\d{6}$/.test(self.data.smsCode)) {
+      wx.showToast({ title: '请输入手机号和 6 位验证码', icon: 'none' });
+      return;
+    }
+    var bindToken = wx.getStorageSync('mp_bind_token') || '';
+    self._ensurePrivacy().then(function (ok) {
+      if (!ok) {
+        wx.showToast({ title: '需同意隐私政策后才能继续', icon: 'none' });
+        return;
+      }
+      self.setData({ smsBinding: true });
+      auth.bindWithSms(self.data.phone, self.data.smsCode, bindToken).then(function () {
+        self.setData({ smsBinding: false });
+        wx.showToast({ title: '注册成功', icon: 'success' });
+        self._finishTimer = setTimeout(function () {
+          self._finishTimer = null;
+          finishLogin();
+        }, 800);
+      }).catch(function (err) {
+        self.setData({ smsBinding: false });
+        wx.showToast({ title: (err && err.message) || '绑定失败，请重试', icon: 'none' });
+      });
+    });
   },
 
   // 手机号一键绑定（getPhoneNumber 按钮回调）

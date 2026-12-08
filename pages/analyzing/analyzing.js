@@ -33,8 +33,18 @@ function stableStringify(value) {
   }).join(',') + '}';
 }
 
+function hashString(value) {
+  var hash = 2166136261;
+  for (var i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
 function buildFingerprint(answers, skinState, faceImagePath) {
-  return stableStringify(answers || {}) + '|' + (skinState || '') + '|' + (faceImagePath || '');
+  var raw = stableStringify(answers || {}) + '|' + (skinState || '') + '|' + (faceImagePath || '');
+  return 'fp:' + hashString(raw) + ':' + raw.length;
 }
 
 Page({
@@ -170,13 +180,20 @@ Page({
     } catch (e) {}
   },
 
+  cleanupFaceImage: function () {
+    var path = wx.getStorageSync(KEYS.FACE_IMAGE_PATH) || '';
+    this.deleteLocalFile(path);
+    try { wx.removeStorageSync(KEYS.FACE_IMAGE_PATH); } catch (e) {}
+    try { wx.removeStorageSync(KEYS.FACE_IMAGE_SIDE_PATHS); } catch (e) {}
+  },
+
   errorActionFor: function (err, errorCode) {
     if (err && err.isConsentTransient) return 'retry';
     if (err && (err.isConsent || errorCode === 'CONSENT_REQUIRED')) return 'reconsent';
     if (err && err.isFacePending) return 'retake';
     if (errorCode === 'FACE_REQUIRED' || errorCode === 'VALIDATION_FAILED') return 'retake';
     if (err && err.isAdvisoryDisabled) return 'home';
-    if (err && (err.statusCode === 401 || err.statusCode === 403 || err.statusCode === 429)) return 'home';
+    if (err && (err.statusCode === 401 || err.statusCode === 403 || err.statusCode === 404 || err.statusCode === 429)) return 'home';
     if (errorCode === 'USER_DAILY_LIMIT' || errorCode === 'AI_BUDGET_EXCEEDED') return 'home';
     if (err && /照片|图片|扫脸|重拍/.test(err.message || '')) return 'retake';
     return 'retry';
@@ -281,6 +298,7 @@ Page({
             skinState: skinState,
           },
         }).then(function (faceAnalysis) {
+          self.cleanupFaceImage();
           if (faceAnalysis && faceAnalysis.status === 'analyzing') {
             // 兼容服务端异步视觉任务：等 phase 进入 face_completed 后再补发 analyze
             self._faceAnalysis = null;

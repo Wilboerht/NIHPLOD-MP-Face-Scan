@@ -399,9 +399,56 @@ function getUser() {
   return wx.getStorageSync(KEYS.USER_INFO) || null;
 }
 
+/** 短信兜底：向绑定手机号发送验证码（使用微信绑定专用通道）。 */
+function sendBindSmsCode(phone, bindToken) {
+  if (!bindToken) return Promise.reject(new Error('绑定会话已失效，请重试'));
+  return rawRequest({
+    base: 'official',
+    url: '/api/auth/send-code',
+    method: 'POST',
+    data: { phone: phone, type: 'bind', bindToken: bindToken },
+    timeout: 30000,
+  }).then(function (res) {
+    var body = res.data || {};
+    if (res.statusCode !== 200 || body.success === false) {
+      var err = (body.error && body.error.message) || '验证码发送失败，请重试';
+      throw new Error(typeof err === 'string' ? err : '验证码发送失败，请重试');
+    }
+    return body.data || {};
+  });
+}
+
+/** 短信兜底绑定：bindToken + 手机号 + 验证码，成功后保存会话。 */
+function bindWithSms(phone, code, bindToken) {
+  if (!bindToken) return Promise.reject(new Error('绑定会话已失效，请重试'));
+  return rawRequest({
+    base: 'official',
+    url: '/api/auth/wechat/bind',
+    method: 'POST',
+    data: {
+      bindToken: bindToken,
+      phone: phone,
+      code: code,
+      allowAutoPassword: true,
+    },
+    timeout: 30000,
+  }).then(function (res) {
+    var body = res.data || {};
+    if (res.statusCode !== 200 || !body.success || !body.data || !body.data.accessToken) {
+      var err = (body.error && body.error.message) || '绑定失败，请重试';
+      throw new Error(typeof err === 'string' ? err : '绑定失败，请重试');
+    }
+    clearSession({ preservePendingRoute: true, preserveFlow: true });
+    saveSession(body.data);
+    return body.data;
+  });
+}
+
 module.exports = {
   login: login,
   bindPhoneAndLogin: bindPhoneAndLogin,
+  sendBindSmsCode: sendBindSmsCode,
+  bindWithSms: bindWithSms,
   refresh: refresh,
   logout: logout,
   flushPendingRevocations: flushPendingRevocations,

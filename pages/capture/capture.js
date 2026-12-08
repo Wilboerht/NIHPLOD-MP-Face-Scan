@@ -6,14 +6,19 @@ var analytics = require('../../utils/analytics.js');
 // ============================================================================
 // 真机校准开关
 // ============================================================================
-var CALIBRATION = {
-  // 前置摄像头原始帧相对用户视角是否镜像。
-  // 镜像会导致「右转/左转」判定反向：真机实测方向反了就置 true。
-  MIRROR_X: false,
-  // VK 返回的关键点坐标系与画面方向不一致（宽高旋转 90°）时置 true，
-  // 会在读取关键点时交换 x/y（发生在部分机型的横排 sensor 帧上）。
-  SWAP_XY: false,
-};
+function loadCalibration() {
+  var calibration = { MIRROR_X: false, SWAP_XY: false };
+  try {
+    var saved = wx.getStorageSync('vk_calibration');
+    if (saved && typeof saved === 'object') {
+      if (typeof saved.MIRROR_X === 'boolean') calibration.MIRROR_X = saved.MIRROR_X;
+      if (typeof saved.SWAP_XY === 'boolean') calibration.SWAP_XY = saved.SWAP_XY;
+    }
+  } catch (e) {}
+  return calibration;
+}
+
+var CALIBRATION = loadCalibration();
 
 // 姿态判定阈值（语义移植自 H5 FaceCapture.tsx 的 HEAD_POSE_THRESHOLDS / CHIN_PITCH_*）
 var POSE = {
@@ -349,7 +354,7 @@ Page({
       var a = list[i];
       // VKFaceAnchor 兼容：points / landmarks 两种字段名
       var pts = a && (a.points || a.landmarks);
-      if (pts && pts.length >= 63) faces.push({ points: pts });
+      if (pts && pts.length >= 106) faces.push({ points: pts });
     }
     if (!faces.length) return;
     this.handleFaces(faces);
@@ -401,7 +406,7 @@ Page({
   // 关键点 → 姿态指标（noseOffsetRatio / tiltRatio）
   computeMetrics: function (face) {
     var raw = face && face.points;
-    if (!raw || raw.length < 63) return null;
+    if (!raw || raw.length < 106) return null;
 
     // 坐标系校准开关
     var points = raw;

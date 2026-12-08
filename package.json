@@ -4,7 +4,11 @@
   "private": true,
   "description": "肌智派 AI 测肤微信小程序",
   "scripts": {
-    "check": "node scripts/check-wxml-integrity.js",
+    "check": "node scripts/check-wxml-integrity.js && npm run typecheck",
+    "typecheck": "tsc --noEmit",
     "test": "node scripts/test-core.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
   }
 }

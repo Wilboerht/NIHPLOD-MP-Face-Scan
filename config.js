@@ -1,10 +1,26 @@
 // 全局常量配置
 // 接口字段与 H5 仓库 skin-advisor-standalone 的 src/app/api/** 保持一致
+function resolveEnv() {
+  try {
+    if (typeof wx !== 'undefined' && wx.getAccountInfoSync) {
+      var info = wx.getAccountInfoSync();
+      var version = info && info.miniProgram && info.miniProgram.envVersion;
+      if (version === 'develop') return 'dev';
+    }
+  } catch (e) {}
+  return 'prod';
+}
+
+var ENV = resolveEnv();
+var OFFICIAL_BASE_URL = ENV === 'dev' ? 'http://127.0.0.1:3000' : 'https://nihplod.cn';
+var ADVISORY_BASE_URL = ENV === 'dev' ? 'http://127.0.0.1:3002' : 'https://smart.nihplod.cn';
+
 module.exports = {
+  ENV: ENV,
   // 官网主站（登录 / token 刷新）
-  OFFICIAL_BASE_URL: 'https://nihplod.cn',
+  OFFICIAL_BASE_URL: OFFICIAL_BASE_URL,
   // 测肤子站（questions / face-analyze / analyze / session/status / history）
-  ADVISORY_BASE_URL: 'https://smart.nihplod.cn',
+  ADVISORY_BASE_URL: ADVISORY_BASE_URL,
   // OAuth public client（无 secret）
   MP_CLIENT_ID: 'wechat-mp-skin',
 
