@@ -19,12 +19,23 @@ function clearLocalConsent() {
   consentCheckedUserId = '';
 }
 
+function syncMainConsent(ownerId, force) {
+  if (!ownerId) return;
+  try {
+    var mainConsent = require('./utils/main-consent.js');
+    if (mainConsent && mainConsent.syncMainLegalConsent) {
+      mainConsent.syncMainLegalConsent({ force: !!force });
+    }
+  } catch (e) {}
+}
+
 App({
   globalData: {},
 
   onLaunch: function () {
     try {
       require('./utils/auth.js').cleanupStaleFlowState();
+      require('./utils/auth.js').flushPendingRevocations();
     } catch (e) {}
   },
 
@@ -49,6 +60,7 @@ App({
         consentCheckedAt = 0;
         consentCheckedUserId = '';
       }
+      if (forceSync) syncMainConsent(ownerId, true);
       return;
     }
     wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, {
@@ -60,14 +72,16 @@ App({
     });
     consentCheckedAt = 0;
     consentCheckedUserId = '';
+    syncMainConsent(ownerId, forceSync);
   },
 
   // 读取 analyze 请求需要的 privacyConsent 载荷（H5 AnalyzeRequestSchema 同名字段）
   getPrivacyConsentPayload: function () {
     var agreed = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
-    if (!agreed || !agreed.consentedAt) return null;
+    if (!agreed || !agreed.consentedAt || agreed.version !== config.PRIVACY_VERSION) return null;
     if (String(agreed.userId || '') !== this.currentUserId()) return null;
-    return { version: agreed.version || config.PRIVACY_VERSION, consentedAt: agreed.consentedAt };
+    if (!hasAllConsentScopes(agreed)) return null;
+    return { version: agreed.version, consentedAt: agreed.consentedAt };
   },
 
   // 登录成功后，把登录前在设备上给出的同版本同意记录绑定到当前账号；
@@ -78,7 +92,10 @@ App({
     if (!ownerId || !current || !current.consentedAt || current.version !== config.PRIVACY_VERSION) {
       return false;
     }
-    if (current.userId && String(current.userId) !== ownerId) {
+    if (!current.userId) {
+      return false;
+    }
+    if (String(current.userId) !== ownerId) {
       return false;
     }
     if (!hasAllConsentScopes(current)) {
@@ -90,6 +107,7 @@ App({
       userId: ownerId,
       scopes: ALL_CONSENT_SCOPES.slice(),
       pendingSync: !!current.pendingSync,
+      contentHashes: current.contentHashes,
     });
     consentCheckedAt = 0;
     consentCheckedUserId = '';
@@ -158,6 +176,12 @@ App({
       var state = (res && res.data) || res || {};
       var granted = Array.isArray(state.granted) ? state.granted : [];
       if (ALL_CONSENT_SCOPES.every(function (scope) { return granted.indexOf(scope) !== -1; })) {
+        var latest = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
+        if (latest && latest.version === config.PRIVACY_VERSION &&
+            String(latest.userId || '') === ownerId && state.contentHashes) {
+          latest.contentHashes = state.contentHashes;
+          wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, latest);
+        }
         consentCheckedAt = Date.now();
         consentCheckedUserId = ownerId;
         done(true);
@@ -198,11 +222,12 @@ App({
     var pendingSync = !!agreed.pendingSync;
     var request = require('./utils/request.js').request;
 
-    function markSynced() {
+    function markSynced(contentHashes) {
       var latest = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
       if (latest && latest.version === config.PRIVACY_VERSION &&
           String(latest.userId || '') === ownerId) {
         latest.pendingSync = false;
+        if (contentHashes) latest.contentHashes = contentHashes;
         wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, latest);
         consentCheckedAt = Date.now();
         consentCheckedUserId = ownerId;
@@ -221,8 +246,14 @@ App({
           version: config.PRIVACY_VERSION,
           scopes: ALL_CONSENT_SCOPES.slice(),
         },
-      }).then(function () {
-        markSynced();
+      }).then(function (res) {
+        var state = (res && res.data) || res || {};
+        var granted = Array.isArray(state.granted) ? state.granted : [];
+        if (!ALL_CONSENT_SCOPES.every(function (scope) { return granted.indexOf(scope) !== -1; })) {
+          lastConsentError = new Error('同意记录返回不完整，请重试');
+          return false;
+        }
+        markSynced(state.contentHashes);
         return true;
       }).catch(function (err) {
         lastConsentError = err || null;
@@ -239,8 +270,21 @@ App({
       var state = (res && res.data) || res || {};
       var granted = Array.isArray(state.granted) ? state.granted : [];
       if (ALL_CONSENT_SCOPES.every(function (scope) { return granted.indexOf(scope) !== -1; })) {
-        markSynced();
+        markSynced(state.contentHashes);
         return true;
+      }
+      if (pendingSync && agreed.contentHashes) {
+        if (!state.contentHashes) {
+          clearLocalConsent();
+          return false;
+        }
+        var localHashes = agreed.contentHashes;
+        var serverHashes = state.contentHashes;
+        if (localHashes.privacy !== serverHashes.privacy ||
+            localHashes.terms !== serverHashes.terms) {
+          clearLocalConsent();
+          return false;
+        }
       }
       if (!pendingSync) {
         if (Array.isArray(state.granted) || Array.isArray(state.missing)) {

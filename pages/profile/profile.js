@@ -392,11 +392,15 @@ Page({
       confirmColor: '#c25450',
       success: function (res) {
         if (!res.confirm) return;
-        auth.logout();
-        wx.showToast({ title: '已退出登录', icon: 'none' });
-        setTimeout(function () {
-          wx.reLaunch({ url: '/pages/index/index' });
-        }, 600);
+        auth.logout().then(function (serverRevoked) {
+          wx.showToast({
+            title: serverRevoked ? '已退出登录' : '本地已退出，撤销将自动重试',
+            icon: 'none',
+          });
+          setTimeout(function () {
+            wx.reLaunch({ url: '/pages/index/index' });
+          }, 600);
+        });
       },
     });
   },

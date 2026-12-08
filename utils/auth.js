@@ -22,8 +22,10 @@ function wxLogin() {
 }
 
 // 保存登录会话（响应 data 字段：accessToken / refreshToken / expiresIn / user / needBinding / bindToken）
-function saveSession(data) {
-  sessionEpoch += 1;
+function saveSession(data, options) {
+  if (!options || options.bumpEpoch !== false) {
+    sessionEpoch += 1;
+  }
   loggedOutAt = 0;
   wx.setStorageSync(KEYS.ACCESS_TOKEN, data.accessToken || '');
   if (data.refreshToken) wx.setStorageSync(KEYS.REFRESH_TOKEN, data.refreshToken);
@@ -141,6 +143,19 @@ function refresh() {
     var body = res.data || {};
     var payload = body.data || body;
     var accessToken = payload.accessToken || payload.access_token;
+    if (res.statusCode === 400 && (payload.consent_uri || body.consent_uri)) {
+      // 主站法律同意已升级：刷新端点被阻断，重新 wx.login 换取
+      // 新 access token 后，由业务侧弹出一致性同意并写入 /api/account/consent。
+      return login().then(function (data) {
+        try {
+          var mainConsent = require('./main-consent.js');
+          if (mainConsent && mainConsent.syncMainLegalConsent) {
+            mainConsent.syncMainLegalConsent({ force: true });
+          }
+        } catch (e) {}
+        return data;
+      });
+    }
     if (res.statusCode !== 200 || !accessToken) {
       var err = new Error('登录已过期，请重新登录');
       err.statusCode = res.statusCode;
@@ -156,7 +171,7 @@ function refresh() {
       expiresIn: payload.expiresIn || payload.expires_in,
       user: payload.user,
       needBinding: !!wx.getStorageSync(KEYS.NEED_BINDING),
-    });
+    }, { bumpEpoch: false });
     return payload;
   });
 }
@@ -289,11 +304,34 @@ function clearSession(options) {
   } catch (e) {}
 }
 
-// 服务端撤销 refresh token（RFC 7009 端点，public client 仅需 client_id）：
-// fire-and-forget，失败静默，不阻塞也不回滚本地登出
-function revokeServerToken(refreshToken) {
-  if (!refreshToken) return;
-  rawRequest({
+var revokeFlushPromise = null;
+
+function readPendingRevocations() {
+  try {
+    var value = wx.getStorageSync(KEYS.PENDING_REVOCATION);
+    var records = Array.isArray(value) ? value : [];
+    var oldestAllowed = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return records.filter(function (item) {
+      return item && typeof item.token === 'string' && item.token && item.queuedAt >= oldestAllowed;
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
+function writePendingRevocations(records) {
+  if (records.length) wx.setStorageSync(KEYS.PENDING_REVOCATION, records);
+  else wx.removeStorageSync(KEYS.PENDING_REVOCATION);
+}
+
+function queueRevocation(refreshToken) {
+  var records = readPendingRevocations().filter(function (item) { return item.token !== refreshToken; });
+  records.push({ token: refreshToken, queuedAt: Date.now(), attempts: 0 });
+  writePendingRevocations(records.slice(-10));
+}
+
+function attemptRevocation(refreshToken) {
+  return rawRequest({
     base: 'official',
     url: '/api/oauth/revoke',
     method: 'POST',
@@ -303,15 +341,49 @@ function revokeServerToken(refreshToken) {
       client_id: config.MP_CLIENT_ID,
     },
     timeout: 5000,
-  }).catch(function () {});
+  }).then(function (res) {
+    return res.statusCode >= 200 && res.statusCode < 300;
+  }).catch(function () { return false; });
 }
 
-// 登出：先取出凭证用于服务端撤销，再清理本地登录态与敏感缓存
+function flushPendingRevocations() {
+  if (revokeFlushPromise) return revokeFlushPromise;
+  revokeFlushPromise = (async function () {
+    var records = readPendingRevocations();
+    for (var i = 0; i < records.length; i++) {
+      var record = records[i];
+      var revoked = await attemptRevocation(record.token);
+      if (!revoked) {
+        var failed = readPendingRevocations().map(function (item) {
+          return item.token === record.token
+            ? Object.assign({}, item, { attempts: (item.attempts || 0) + 1 })
+            : item;
+        });
+        writePendingRevocations(failed);
+        return false;
+      }
+      writePendingRevocations(readPendingRevocations().filter(function (item) {
+        return item.token !== record.token;
+      }));
+    }
+    return true;
+  })().then(function (result) {
+    revokeFlushPromise = null;
+    return result;
+  }, function () {
+    revokeFlushPromise = null;
+    return false;
+  });
+  return revokeFlushPromise;
+}
+
+// 本地立即退出；撤销失败持久化到本机，启动时和下次登出时继续重试。
 function logout() {
   var refreshToken = wx.getStorageSync(KEYS.REFRESH_TOKEN) || '';
   loggedOutAt = Date.now();
+  if (refreshToken) queueRevocation(refreshToken);
   clearSession();
-  revokeServerToken(refreshToken);
+  return flushPendingRevocations();
 }
 
 // 是否已登录（有 refreshToken 即视为可恢复登录态，过期由请求层自动刷新）
@@ -332,6 +404,7 @@ module.exports = {
   bindPhoneAndLogin: bindPhoneAndLogin,
   refresh: refresh,
   logout: logout,
+  flushPendingRevocations: flushPendingRevocations,
   clearSession: clearSession,
   clearFlowState: clearFlowState,
   cleanupStaleFlowState: cleanupStaleFlowState,

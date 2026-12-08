@@ -70,13 +70,13 @@ function baseSession() {
   resetStorage(); baseSession();
   app.recordPrivacyConsent({ pendingSync: true });
   assert(storage[K.PRIVACY_AGREED].pendingSync === true, 'fresh consent is pending');
-  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: [], missing: ['privacy','face','health','ai'] } } });
-  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: ['privacy','face','health','ai'], missing: [] } } });
+  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: [], missing: ['privacy','terms','face','health','ai'] } } });
+  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: ['privacy','terms','face','health','ai'], missing: [] } } });
   assert(await app.syncPrivacyConsent() === true, 'sync grants missing consent');
   assert(storage[K.PRIVACY_AGREED].pendingSync === false, 'sync marks consent synced');
 
   // 已同步的同意在服务端撤回后不能被静默重授
-  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: [], missing: ['privacy','face','health','ai'] } } });
+  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: [], missing: ['privacy','terms','face','health','ai'] } } });
   assert(await app.syncPrivacyConsent() === false, 'sync refuses silent re-grant');
   assert(!storage[K.PRIVACY_AGREED], 'revoked consent cleared locally');
 
@@ -86,17 +86,17 @@ function baseSession() {
     version: config.PRIVACY_VERSION,
     consentedAt: new Date().toISOString(),
     userId: 'u1',
-    scopes: ['privacy', 'face', 'health', 'ai'],
+    scopes: ['privacy', 'terms', 'face', 'health', 'ai'],
     pendingSync: false,
   };
-  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: [], missing: ['privacy','face','health','ai'] } } });
+  queue.push({ data: { success: true, data: { version: config.PRIVACY_VERSION, granted: [], missing: ['privacy','terms','face','health','ai'] } } });
   const reconciled = await new Promise((resolve) => app.reconcilePrivacyConsent(resolve));
   assert(reconciled === false && !storage[K.PRIVACY_AGREED], 'reconcile clears server-revoked consent');
   storage[K.PRIVACY_AGREED] = {
     version: config.PRIVACY_VERSION,
     consentedAt: new Date().toISOString(),
     userId: 'u1',
-    scopes: ['privacy', 'face', 'health', 'ai'],
+    scopes: ['privacy', 'terms', 'face', 'health', 'ai'],
     pendingSync: true,
   };
   const pendingReconciled = await new Promise((resolve) => app.reconcilePrivacyConsent(resolve));
@@ -184,6 +184,42 @@ function baseSession() {
   assert(historyPage.data.list.length === 21, 'history silent refresh keeps older pages');
   assert(historyPage.data.list[0].sessionId === 'new', 'history silent refresh keeps sort order');
   assert(historyPage.data.hasMore === true, 'history hasMore uses total');
+
+  // 登出撤销失败会持久化，随后重试成功才删除记录
+  resetStorage(); baseSession();
+  queue.push({ statusCode: 500, data: { error: 'server_error' } });
+  const revokeAccepted = await auth.logout();
+  assert(revokeAccepted === false, 'logout reports unconfirmed server revocation');
+  assert(storage[K.PENDING_REVOCATION][0].token === 'refresh', 'failed revocation persisted');
+  assert(!storage[K.ACCESS_TOKEN] && !storage[K.REFRESH_TOKEN], 'logout clears local tokens');
+  queue.push({ statusCode: 200, data: {} });
+  const revokeRetried = await auth.flushPendingRevocations();
+  assert(revokeRetried === true && !storage[K.PENDING_REVOCATION], 'retry success clears pending revocation');
+
+  // 主站法律同意同步：登录后补写 /api/oauth/consent，并记录标记
+  resetStorage(); baseSession();
+  storage[K.PRIVACY_AGREED] = {
+    version: config.PRIVACY_VERSION,
+    consentedAt: new Date().toISOString(),
+    userId: 'u1',
+    scopes: ['privacy', 'terms', 'face', 'health', 'ai'],
+    pendingSync: false,
+  };
+  queue.push({ data: { success: true } });
+  const mainConsent = require(path.join(ROOT, 'utils/main-consent.js'));
+  assert(await mainConsent.syncMainLegalConsent({ force: true }) === true, 'main consent sync posts');
+  assert(storage[K.PRIVACY_AGREED].mainConsentVersion === config.PRIVACY_VERSION, 'main consent marker saved');
+
+  // 游客同意不继承到登录账号
+  resetStorage(); baseSession();
+  storage[K.PRIVACY_AGREED] = {
+    version: config.PRIVACY_VERSION,
+    consentedAt: new Date().toISOString(),
+    userId: '',
+    scopes: ['privacy', 'terms', 'face', 'health', 'ai'],
+    pendingSync: false,
+  };
+  assert(app.adoptPrivacyConsentForCurrentUser() === false, 'guest consent not adopted');
 
   if (failures > 0) {
     console.error(`\n${failures} test(s) failed`);

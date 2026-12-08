@@ -39,6 +39,7 @@ module.exports = {
   STORAGE_KEYS: {
     ACCESS_TOKEN: 'mp_access_token',
     REFRESH_TOKEN: 'mp_refresh_token',
+    PENDING_REVOCATION: 'mp_pending_revocation',
     TOKEN_EXPIRES_AT: 'mp_token_expires_at',
     USER_INFO: 'mp_user_info',
     NEED_BINDING: 'mp_need_binding',

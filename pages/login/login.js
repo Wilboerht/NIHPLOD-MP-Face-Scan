@@ -38,6 +38,12 @@ function finishLogin() {
     try { wx.removeStorageSync(config.STORAGE_KEYS.PENDING_ROUTE); } catch (e) {}
   }
   if (app && app.syncPrivacyConsent) app.syncPrivacyConsent();
+  try {
+    var mainConsent = require('../../utils/main-consent.js');
+    if (mainConsent && mainConsent.syncMainLegalConsent) {
+      mainConsent.syncMainLegalConsent();
+    }
+  } catch (e) {}
 
   var pendingUrl = consumePendingRoute();
   if (pendingUrl) {
