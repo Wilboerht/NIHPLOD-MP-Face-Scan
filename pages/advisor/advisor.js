@@ -22,7 +22,6 @@ var MEMBERSHIP_LABELS = {
   SILVER: '银卡会员',
   GOLD: '金卡会员',
   DIAMOND: '钻石会员',
-  ADVANCED: '金卡会员',
 };
 
 var POLL_MS = 6000;
@@ -46,6 +45,9 @@ Page({
     canHandoff: true,
     scrollIntoView: '',
     hasReportContext: false,
+    consentRequired: false,
+    consentNotice: '',
+    consentLoading: false,
   },
 
   onLoad: function (options) {
@@ -105,9 +107,16 @@ Page({
       timeout: 30000,
     }).then(function (res) {
       var data = (res && res.data) || {};
+      var previousLastId = self.data.messages.length
+        ? self.data.messages[self.data.messages.length - 1].id
+        : '';
       self.applyChat(data);
       self.setData({ notLoggedIn: false, membershipDenied: false, error: '', loading: false });
-      self.scrollToBottom();
+      var nextMessages = (data.messages || []);
+      var nextLastId = nextMessages.length ? nextMessages[nextMessages.length - 1].id : '';
+      if (!previousLastId || (nextLastId && nextLastId !== previousLastId)) {
+        self.scrollToBottom();
+      }
     }).catch(function (err) {
       self.handleError(err, options);
     }).then(function () {
@@ -117,6 +126,7 @@ Page({
 
   applyChat: function (data) {
     var status = (data.conversation && data.conversation.status) || 'AI_ACTIVE';
+    var consent = data.consent || {};
     var profile = data.profile || {};
     var entries = Object.keys(profile).sort(function (a, b) {
       return a.localeCompare(b, 'zh-CN');
@@ -132,6 +142,8 @@ Page({
       profileEntries: entries,
       membershipLevel: level,
       membershipLabel: MEMBERSHIP_LABELS[level] || level,
+      consentRequired: !!consent.required,
+      consentNotice: consent.notice || '',
     });
   },
 
@@ -173,6 +185,16 @@ Page({
       this.setData({ loading: false, error: '请先完成隐私政策和服务条款同意' });
       return;
     }
+    if (err && err.statusCode === 403 && code === 'ADVISOR_AI_CONSENT_REQUIRED') {
+      var consentError = (err.data && err.data.error) || {};
+      this.setData({
+        consentRequired: true,
+        consentNotice: consentError.notice || '',
+        loading: false,
+        error: '',
+      });
+      return;
+    }
     if (!options.silent) {
       this.setData({ loading: false, error: (err && err.message) || '加载失败，请稍后重试' });
     }
@@ -198,9 +220,37 @@ Page({
     this.setData({ input: event.detail.value });
   },
 
+  onAgreeConsent: function () {
+    var self = this;
+    if (this.data.consentLoading) return;
+    this.setData({ consentLoading: true });
+    request({
+      base: 'official',
+      url: '/api/advisor/consent',
+      method: 'POST',
+      showError: false,
+      timeout: 30000,
+    }).then(function () {
+      self.setData({ consentRequired: false, consentLoading: false, consentNotice: '' });
+      wx.showToast({ title: '已同意，可以开始咨询', icon: 'none' });
+      self.fetchChat({ silent: true });
+    }).catch(function (err) {
+      self.setData({ consentLoading: false });
+      if (err && err.statusCode === 403) {
+        self.handleError(err, {});
+      } else {
+        wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+      }
+    });
+  },
+
   onSend: function () {
     var content = (this.data.input || '').trim();
     if (!content || this._sending) return;
+    if (this.data.consentRequired) {
+      wx.showToast({ title: '请先阅读并同意 AI 处理说明', icon: 'none' });
+      return;
+    }
     var clientMessageId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     this._lastFailed = { content: content, clientMessageId: clientMessageId, reportSessionId: this._reportSessionId };
     this.sendPayload(this._lastFailed, true);

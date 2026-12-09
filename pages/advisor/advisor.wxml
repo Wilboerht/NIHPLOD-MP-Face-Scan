@@ -57,6 +57,16 @@
       </view>
     </view>
 
+    <view wx:if="{{consentRequired}}" class="consent-card">
+      <view class="consent-title">开始前请确认</view>
+      <text class="consent-text" selectable>{{consentNotice}}</text>
+      <button
+        class="btn-primary consent-btn"
+        bindtap="onAgreeConsent"
+        disabled="{{consentLoading}}"
+      >{{consentLoading ? '提交中' : '同意并开始咨询'}}</button>
+    </view>
+
     <scroll-view
       class="chat-scroll"
       scroll-y
@@ -109,12 +119,12 @@
           auto-height
           adjust-position
           cursor-spacing="20"
-          disabled="{{sending}}"
+          disabled="{{sending || consentRequired}}"
           bindinput="onInput"
           confirm-type="send"
           bindconfirm="onSend"
         />
-        <button class="send-btn" bindtap="onSend" disabled="{{sending || !input}}">
+        <button class="send-btn" bindtap="onSend" disabled="{{sending || !input || consentRequired}}">
           {{sending ? '回复中' : '发送'}}
         </button>
       </view>

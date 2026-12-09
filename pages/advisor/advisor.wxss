@@ -165,6 +165,34 @@
   border-bottom: none;
 }
 
+.consent-card {
+  margin: 12rpx 28rpx 0;
+  padding: 24rpx;
+  border-radius: 18rpx;
+  background: #fff;
+  border: 1rpx solid rgba(138, 109, 75, 0.18);
+}
+
+.consent-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #3b3834;
+}
+
+.consent-text {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 23rpx;
+  line-height: 1.75;
+  color: #6f6a64;
+  white-space: pre-wrap;
+}
+
+.consent-btn {
+  margin-top: 18rpx;
+  width: 100%;
+}
+
 .profile-key {
   width: 150rpx;
   flex-shrink: 0;
