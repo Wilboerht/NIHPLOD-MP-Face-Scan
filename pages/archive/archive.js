@@ -924,6 +924,10 @@ Page({
     wx.navigateTo({ url: '/pages/product-feedback/product-feedback' });
   },
 
+  onGoAdvisor: function () {
+    wx.navigateTo({ url: '/pages/advisor/advisor' });
+  },
+
   onGoLogin: function () {
     wx.navigateTo({ url: '/pages/login/login' });
   },

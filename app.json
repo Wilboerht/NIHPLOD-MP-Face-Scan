@@ -10,6 +10,7 @@
     "pages/archive/archive",
     "pages/product-feedback/product-feedback",
     "pages/profile/profile",
+    "pages/advisor/advisor",
     "pages/phone-rebind/phone-rebind",
     "pages/password/password",
     "pages/addresses/addresses",

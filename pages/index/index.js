@@ -181,6 +181,14 @@ Page({
     });
   },
 
+  onGoAdvisor: function () {
+    if (!auth.isLoggedIn()) {
+      wx.navigateTo({ url: '/pages/login/login' });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/advisor/advisor' });
+  },
+
   onGoArchive: function () {
     if (!auth.isLoggedIn()) {
       wx.navigateTo({ url: '/pages/login/login' });

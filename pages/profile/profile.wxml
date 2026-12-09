@@ -115,6 +115,12 @@
       <view class="row-value">趋势 · 打卡 · 历程</view>
       <view class="arrow" aria-hidden="true">›</view>
     </view>
+    <view class="divider"></view>
+    <view class="row nav" bindtap="onGoAdvisor" hover-class="row-hover" aria-role="button">
+      <view class="row-label">护肤顾问</view>
+      <view class="row-value">专属对话 · 报告解读</view>
+      <view class="arrow" aria-hidden="true">›</view>
+    </view>
   </view>
 
   <!-- 积分 -->

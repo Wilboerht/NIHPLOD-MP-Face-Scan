@@ -224,6 +224,14 @@
       </view>
     </view>
 
+    <view class="advisor-entry" bindtap="onGoAdvisor" hover-class="row-hover" aria-role="button">
+      <view class="advisor-entry-main">
+        <view class="advisor-entry-title">咨询护肤顾问</view>
+        <view class="advisor-entry-desc">带上本次测肤报告，让顾问帮您解读并定制护理方案</view>
+      </view>
+      <view class="advisor-entry-arrow">›</view>
+    </view>
+
     <view class="ai-disclaimer">
       结果由 AI 分析生成，仅供护肤参考，不构成医疗诊断。推荐商品可能包含推广链接，请按需选择。
     </view>

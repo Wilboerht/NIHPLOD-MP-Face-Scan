@@ -51,6 +51,11 @@
     <text class="arrow" aria-hidden="true">›</text>
   </view>
 
+  <view class="history-entry" bindtap="onGoAdvisor" hover-class="row-hover" aria-role="button" aria-label="咨询护肤顾问">
+    <text>护肤顾问</text>
+    <text class="arrow" aria-hidden="true">›</text>
+  </view>
+
   <view class="history-entry" bindtap="onGoPointsMall" hover-class="row-hover" aria-role="button" aria-label="打开积分商城">
     <text>积分商城</text>
     <text class="arrow" aria-hidden="true">›</text>

@@ -35,6 +35,14 @@
       </view>
     </view>
 
+    <view class="advisor-entry" bindtap="onGoAdvisor" hover-class="row-hover" aria-role="button">
+      <view class="advisor-entry-main">
+        <view class="advisor-entry-title">咨询护肤顾问</view>
+        <view class="advisor-entry-desc">结合您的测肤记录和护肤档案，获得连续性的护理建议</view>
+      </view>
+      <view class="advisor-entry-arrow">›</view>
+    </view>
+
     <!-- 肌肤变化 -->
     <view class="section-title">肌肤变化</view>
     <view class="card">

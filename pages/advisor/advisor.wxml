@@ -1,0 +1,129 @@
+<view class="chat-page">
+  <view class="chat-head">
+    <view class="advisor-avatar">智</view>
+    <view class="advisor-title-wrap">
+      <view class="advisor-title-row">
+        <text class="advisor-title">专属护肤顾问</text>
+        <text class="advisor-badge {{status === 'HUMAN_ACTIVE' ? 'human' : status === 'HUMAN_REQUESTED' ? 'waiting' : ''}}">{{statusLabel}}</text>
+      </view>
+      <view class="advisor-sub">
+        <text wx:if="{{membershipLabel}}">{{membershipLabel}}</text>
+        <text wx:if="{{hasReportContext}}"> · 已带入本次报告</text>
+      </view>
+    </view>
+    <button
+      wx:if="{{canHandoff && !membershipDenied && !notLoggedIn}}"
+      class="handoff-btn"
+      bindtap="onHandoff"
+      disabled="{{handoffLoading}}"
+    >{{handoffLoading ? '转接中' : '转人工'}}</button>
+  </view>
+
+  <view wx:if="{{loading}}" class="state-card">
+    <view class="skeleton-line wide"></view>
+    <view class="skeleton-line"></view>
+    <view class="skeleton-line short"></view>
+  </view>
+
+  <view wx:elif="{{notLoggedIn}}" class="state-card">
+    <view class="state-title">登录后使用护肤顾问</view>
+    <view class="state-desc">登录后可以保存对话、同步测肤报告，并获得连续性的护理建议。</view>
+    <button class="btn-primary state-btn" bindtap="onLogin">去登录</button>
+  </view>
+
+  <view wx:elif="{{membershipDenied}}" class="state-card">
+    <view class="state-title">银卡及以上会员专享</view>
+    <view class="state-desc">
+      当前等级：{{membershipLabel || '普通会员'}}。升级后可使用专属护肤顾问，获得报告解读、护理方案和产品搭配建议。
+    </view>
+    <button class="btn-primary state-btn" bindtap="onGoProfile">查看会员权益</button>
+  </view>
+
+  <view wx:elif="{{error}}" class="state-card">
+    <view class="state-title">加载失败</view>
+    <view class="state-desc">{{error}}</view>
+    <button class="btn-plain state-btn" bindtap="onRetryLoad">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{profileEntries.length}}" class="profile-toggle" bindtap="onToggleProfile" hover-class="tap-hover">
+      <text>我的护肤档案 · {{profileEntries.length}} 项</text>
+      <text class="profile-toggle-arrow">{{showProfile ? '收起' : '查看'}}</text>
+    </view>
+    <view wx:if="{{showProfile}}" class="profile-panel">
+      <view wx:for="{{profileEntries}}" wx:key="key" class="profile-item">
+        <text class="profile-key">{{item.key}}</text>
+        <text class="profile-value">{{item.value}}</text>
+      </view>
+    </view>
+
+    <scroll-view
+      class="chat-scroll"
+      scroll-y
+      scroll-into-view="{{scrollIntoView}}"
+      scroll-with-animation
+      enhanced
+      show-scrollbar="{{false}}"
+    >
+      <view class="chat-hint">
+        顾问建议仅供护肤参考，不构成医疗诊断。如有严重过敏或皮肤问题，请及时就医。
+      </view>
+
+      <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}" class="msg-row {{item.isUser ? 'mine' : ''}} {{item.isSystem ? 'system' : ''}}">
+        <block wx:if="{{item.isSystem}}">
+          <text class="system-text">{{item.content}}</text>
+        </block>
+        <block wx:else>
+          <view wx:if="{{!item.isUser}}" class="msg-avatar">{{item.senderType === 'ADMIN' ? '人工' : 'AI'}}</view>
+          <view class="bubble-wrap">
+            <view class="msg-meta {{item.isUser ? 'right' : ''}}">{{item.senderLabel}} · {{item.timeLabel}}</view>
+            <view class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
+              <text class="bubble-text" selectable>{{item.content}}</text>
+            </view>
+            <view wx:if="{{item.failed}}" class="retry-line">
+              <text class="retry-text">发送失败</text>
+              <text class="retry-action" bindtap="onRetry">重试</text>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view wx:if="{{sending}}" class="typing-row">
+        <view class="msg-avatar">AI</view>
+        <view class="typing-bubble">
+          <text>顾问正在思考</text>
+          <view class="typing-dots"><text></text><text></text><text></text></view>
+        </view>
+      </view>
+
+      <view id="chat-bottom" class="chat-bottom"></view>
+    </scroll-view>
+
+    <view class="composer">
+      <view class="composer-inner">
+        <textarea
+          class="composer-input"
+          value="{{input}}"
+          placeholder="说说您的肤质、诉求或想了解的问题"
+          maxlength="2000"
+          auto-height
+          adjust-position
+          cursor-spacing="20"
+          disabled="{{sending}}"
+          bindinput="onInput"
+          confirm-type="send"
+          bindconfirm="onSend"
+        />
+        <button class="send-btn" bindtap="onSend" disabled="{{sending || !input}}">
+          {{sending ? '回复中' : '发送'}}
+        </button>
+      </view>
+      <view class="composer-tip">
+        <text wx:if="{{status === 'HUMAN_REQUESTED'}}">已通知人工顾问，请稍候</text>
+        <text wx:elif="{{status === 'HUMAN_ACTIVE'}}">人工顾问接待中，AI 顾问已暂停</text>
+        <text wx:elif="{{status === 'CLOSED'}}">会话已结束，发送消息可重新开始</text>
+        <text wx:else>AI 顾问 7×24 小时在线 · 可随时转人工</text>
+      </view>
+    </view>
+  </block>
+</view>

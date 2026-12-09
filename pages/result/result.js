@@ -942,6 +942,12 @@ Page({
     });
   },
 
+  onGoAdvisor: function () {
+    var sessionId = this.data.sessionId || '';
+    var url = '/pages/advisor/advisor' + (sessionId ? '?reportSessionId=' + encodeURIComponent(sessionId) : '');
+    wx.navigateTo({ url: url });
+  },
+
   onBackHome: function () {
     wx.reLaunch({ url: '/pages/index/index' });
   },

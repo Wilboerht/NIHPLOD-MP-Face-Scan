@@ -352,6 +352,10 @@ Page({
     wx.navigateTo({ url: '/pages/archive/archive' });
   },
 
+  onGoAdvisor: function () {
+    wx.navigateTo({ url: '/pages/advisor/advisor' });
+  },
+
   onGoPointsMall: function () {
     var points = config.POINTS_MP || {};
     if (!points.appid) return;
