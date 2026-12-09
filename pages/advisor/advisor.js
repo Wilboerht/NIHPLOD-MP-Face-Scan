@@ -45,6 +45,8 @@ Page({
     canHandoff: true,
     scrollIntoView: '',
     hasReportContext: false,
+    legalConsentRequired: false,
+    legalConsentLoading: false,
     consentRequired: false,
     consentNotice: '',
     consentLoading: false,
@@ -142,6 +144,7 @@ Page({
       profileEntries: entries,
       membershipLevel: level,
       membershipLabel: MEMBERSHIP_LABELS[level] || level,
+      legalConsentRequired: false,
       consentRequired: !!consent.required,
       consentNotice: consent.notice || '',
     });
@@ -182,7 +185,7 @@ Page({
     }
     if (err && err.statusCode === 403 && code === 'CONSENT_REQUIRED') {
       this.stopPolling();
-      this.setData({ loading: false, error: '请先完成隐私政策和服务条款同意' });
+      this.setData({ legalConsentRequired: true, loading: false, error: '' });
       return;
     }
     if (err && err.statusCode === 403 && code === 'ADVISOR_AI_CONSENT_REQUIRED') {
@@ -210,6 +213,60 @@ Page({
 
   onGoProfile: function () {
     wx.navigateTo({ url: '/pages/profile/profile' });
+  },
+
+  onOpenPrivacy: function () {
+    if (wx.openPrivacyContract) {
+      wx.openPrivacyContract({
+        fail: function () {
+          wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
+        },
+      });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
+  },
+
+  onOpenTerms: function () {
+    wx.navigateTo({ url: '/pages/legal/legal?type=terms' });
+  },
+
+  onAgreeLegalConsent: function () {
+    var self = this;
+    if (this.data.legalConsentLoading) return;
+    function submit() {
+      self.setData({ legalConsentLoading: true });
+      request({
+        base: 'official',
+        url: '/api/oauth/consent',
+        method: 'POST',
+        data: { privacy: true, terms: true, marketing: false },
+        showError: false,
+        timeout: 30000,
+      }).then(function () {
+        self.setData({ legalConsentRequired: false, legalConsentLoading: false });
+        wx.showToast({ title: '已同意，可以开始咨询', icon: 'none' });
+        self.fetchChat({ silent: true });
+        self.startPolling();
+      }).catch(function (err) {
+        self.setData({ legalConsentLoading: false });
+        if (err && err.statusCode === 403) {
+          self.handleError(err, {});
+        } else {
+          wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+        }
+      });
+    }
+    if (!wx.requirePrivacyAuthorize) {
+      submit();
+      return;
+    }
+    wx.requirePrivacyAuthorize({
+      success: submit,
+      fail: function () {
+        wx.showToast({ title: '需同意隐私政策后才能继续', icon: 'none' });
+      },
+    });
   },
 
   onToggleProfile: function () {

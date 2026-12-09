@@ -113,6 +113,11 @@
   margin-top: 30rpx;
 }
 
+.legal-link {
+  color: #8a6d4b;
+  text-decoration: underline;
+}
+
 .skeleton-line {
   height: 24rpx;
   border-radius: 12rpx;

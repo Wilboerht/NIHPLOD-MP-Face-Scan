@@ -39,6 +39,22 @@
     <button class="btn-primary state-btn" bindtap="onGoProfile">查看会员权益</button>
   </view>
 
+  <view wx:elif="{{legalConsentRequired}}" class="state-card">
+    <view class="state-title">使用前请确认</view>
+    <view class="state-desc">
+      使用护肤顾问前，请阅读并同意
+      <text class="legal-link" catchtap="onOpenPrivacy">《隐私政策》</text>
+      和
+      <text class="legal-link" catchtap="onOpenTerms">《服务条款》</text>
+      。
+    </view>
+    <button
+      class="btn-primary state-btn"
+      bindtap="onAgreeLegalConsent"
+      disabled="{{legalConsentLoading}}"
+    >{{legalConsentLoading ? '提交中' : '同意并继续'}}</button>
+  </view>
+
   <view wx:elif="{{error}}" class="state-card">
     <view class="state-title">加载失败</view>
     <view class="state-desc">{{error}}</view>
