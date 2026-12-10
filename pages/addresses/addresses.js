@@ -2,10 +2,11 @@
 // 直连主站 /api/oauth/addresses（Bearer；编辑用 PUT 别名，wx.request 不支持 PATCH）
 var request = require('../../utils/request.js').request;
 var account = require('../../utils/account.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var MAX_ADDRESSES = 20;
 
-Page({
+definePage({
   data: {
     loading: true,
     loadError: false,

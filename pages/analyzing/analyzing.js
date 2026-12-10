@@ -4,6 +4,7 @@ var uuid = require('../../utils/uuid.js').uuid;
 var util = require('../../utils/util.js');
 var auth = require('../../utils/auth.js');
 var analytics = require('../../utils/analytics.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var KEYS = config.STORAGE_KEYS;
 var POLL_INTERVAL_MS = 3000;   // 与 H5 useAsyncAnalysis 一致：3s × 60 = 180s 总轮询
@@ -47,7 +48,7 @@ function buildFingerprint(answers, skinState, faceImagePath) {
   return 'fp:' + hashString(raw) + ':' + raw.length;
 }
 
-Page({
+definePage({
   data: {
     stageText: '正在准备…',
     progress: 2,
@@ -75,6 +76,8 @@ Page({
       }, 1200);
       return;
     }
+    // 账号切换防御：属于其他账号的待恢复会话/照片先清理，避免跨账号复用
+    try { auth.ensureFlowOwnerForCurrentUser(); } catch (e) {}
     this.run();
   },
 

@@ -2,6 +2,7 @@ var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var analytics = require('../../utils/analytics.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var SKIN_FEEL_OPTIONS = [
   { value: 'light', label: '清爽' },
@@ -16,7 +17,7 @@ var EFFECT_OPTIONS = [
   { value: 'worse', label: '变差' },
 ];
 
-Page({
+definePage({
   data: {
     loading: true,
     loadError: '',

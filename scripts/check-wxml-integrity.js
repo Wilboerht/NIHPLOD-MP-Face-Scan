@@ -64,7 +64,10 @@ function checkTextEncoding(file) {
 function checkWxml(file) {
   counts.wxml += 1;
   const raw = checkTextEncoding(file);
-  const content = raw.replace(/<!--[\s\S]*?-->/g, "");
+  // 先遮蔽 mustache 表达式内的 < / >，避免 {{a > b}} 被误当成标签边界
+  const content = raw
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\{\{[\s\S]*?\}\}/g, (expr) => expr.replace(/[<>]/g, "_"));
   const stack = [];
   const tagRe = /<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g;
   let match;
@@ -89,7 +92,7 @@ function checkWxml(file) {
   const jsPath = path.join(pageDir, pageName + ".js");
   if (!fs.existsSync(jsPath)) return;
   const js = read(jsPath);
-  const handlerRe = /\b(?:bind|catch|capture-bind|capture-catch)[:\-]?[a-zA-Z]+\s*=\s*"([^"]+)"/g;
+  const handlerRe = /\b(?:bind|catch|capture-bind|capture-catch)[:-]?[a-zA-Z]+\s*=\s*"([^"]+)"/g;
   let handler;
   while ((handler = handlerRe.exec(content))) {
     const name = handler[1].trim();

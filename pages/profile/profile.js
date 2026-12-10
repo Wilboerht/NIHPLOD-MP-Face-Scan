@@ -6,6 +6,7 @@ var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var account = require('../../utils/account.js');
 var uploadAvatar = require('../../utils/upload.js').uploadAvatar;
+var definePage = require('../../utils/page.js').definePage;
 
 // 会员等级文案（对齐 H5 member-badges.ts；历史值 ADVANCED 服务端已归一为 GOLD，保留兜底）
 var VIP_LEVEL_LABELS = {
@@ -16,7 +17,7 @@ var VIP_LEVEL_LABELS = {
   ADVANCED: '金卡会员',
 };
 
-Page({
+definePage({
   data: {
     loading: true,
     // 基础资料
@@ -357,6 +358,7 @@ Page({
   },
 
   onGoPointsMall: function () {
+    /** @type {{ appid?: string, path?: string }} */
     var points = config.POINTS_MP || {};
     if (!points.appid) return;
     wx.navigateToMiniProgram({
@@ -370,6 +372,10 @@ Page({
 
   onGoAccountDeletion: function () {
     wx.navigateTo({ url: '/pages/account-deletion/account-deletion' });
+  },
+
+  onGoConsent: function () {
+    wx.navigateTo({ url: '/pages/consent/consent' });
   },
 
   onGoPrivacy: function () {

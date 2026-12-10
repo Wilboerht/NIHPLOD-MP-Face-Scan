@@ -2,6 +2,7 @@ var config = require('../../config.js');
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var analytics = require('../../utils/analytics.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -28,7 +29,7 @@ function isQuestionVisible(q, answers) {
   return val === target;
 }
 
-Page({
+definePage({
   data: {
     loading: true,
     loadError: '',
@@ -43,6 +44,7 @@ Page({
     current: 0,
     question: null,
     displayOptions: [],   // 带 checked 标记的选项（WXML 不支持 indexOf，勾选态预算好）
+    /** @type {Record<string, any>} */
     answers: {},
     multiDraft: [],       // 多选题当前勾选
     maxSelect: 0,         // 多选上限（0 为不限）
@@ -54,6 +56,8 @@ Page({
       wx.reLaunch({ url: '/pages/index/index' });
       return;
     }
+    // 账号切换防御：保留的在途流程若属于其他账号，先清掉再读取草稿
+    try { auth.ensureFlowOwnerForCurrentUser(); } catch (e) {}
     this._advancing = false;
     this._advanceTimer = null;
     // 恢复未完成的问卷草稿；flow 轮换规则见下方（避免旧失败/已完成会话被复用）

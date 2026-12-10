@@ -15,6 +15,7 @@
     "pages/password/password",
     "pages/addresses/addresses",
     "pages/account-deletion/account-deletion",
+    "pages/consent/consent",
     "pages/legal/legal"
   ],
   "window": {

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "checkJs": true,
+    "noEmit": true,
+    "types": ["miniprogram-api-typings", "node"],
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false
+  },
+  "include": ["app.js", "config.js", "utils/**/*.js", "pages/**/*.js", "types/**/*.d.ts"],
+  "exclude": ["node_modules", "scripts"]
+}

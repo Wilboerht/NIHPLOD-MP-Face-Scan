@@ -34,6 +34,7 @@
 | 测肤档案 | `pages/archive` | 趋势 / 打卡 / 护肤历程 / 产品反馈入口 |
 | 产品反馈 | `pages/product-feedback` | 使用 28 天后对推荐产品评分、肤感、效果、回购意愿 |
 | 我的 | `pages/profile` | 用户中心：资料 / 手机号 / 密码 / 地址 / 会员用量 / 积分商城 / 账号注销 |
+| 隐私与授权 | `pages/consent` | 查看/撤回主站隐私政策、服务条款与护肤顾问 AI 处理同意 |
 | 账号注销 | `pages/account-deletion` | 短信验证 + 冷静期申请 / 撤回注销 |
 | 法务 | `pages/legal` | 隐私政策 / 用户协议（登录页与首页入口） |
 
@@ -66,7 +67,7 @@
 
 | 域名 | 用途 |
 | --- | --- |
-| `https://nihplod.cn` | 官网主站：登录（`/api/auth/wechat/miniprogram-login`）、token 刷新（`/api/oauth/token`）、撤销（`/api/oauth/revoke`）、资料/地址/密码/换绑、头像上传（`/api/oauth/userinfo/avatar`）、账号注销（`/api/oauth/account/deletion`，验证码端点 `/api/oauth/account/deletion/send-code`） |
+| `https://nihplod.cn` | 官网主站：登录（`/api/auth/wechat/miniprogram-login`）、token 刷新（`/api/oauth/token`）、撤销（`/api/oauth/revoke`）、资料/地址/密码/换绑、头像上传（`/api/oauth/userinfo/avatar`）、主站法律同意（`/api/oauth/consent`）、账号注销（`/api/oauth/account/deletion`，验证码端点 `/api/oauth/account/deletion/send-code`）、专属顾问会话（`/api/advisor/chat`、`/api/advisor/chat/messages`、`/api/advisor/chat/handoff`、`/api/advisor/consent`、`/api/advisor/profile`） |
 | `https://smart.nihplod.cn` | 测肤子站：`questions` / `face-analyze` / `analyze` / `session/status` / `advisor/reports/:id/view` / `advisor/reports/:id/feedback` / `advisor/history?view=1` / `user/diary` / `user/skin-trends` / `user/product-feedback/pending` / `user/product-feedback` / `score-percentile` |
 
 鉴权模型：登录拿到 `accessToken` + `refreshToken`，请求层自动注入 `Authorization: Bearer`；token 过期前 5 分钟主动预刷新，401 时静默刷新一次并重试原请求，仅服务端明确拒绝（4xx ≠ 429）才清登录态跳登录页。
@@ -75,16 +76,23 @@
 
 1. 用微信开发者工具「导入项目」选择本项目根目录（AppID：`wxb52753aa11ed6654`）
 2. 无需 npm 构建（`nodeModules: false`），直接编译运行
-3. 静态完整性检查（JS 语法 / JSON / WXML 标签与事件 / CSS 变量 / 编码）与核心逻辑测试：
+3. 静态完整性检查（JS 语法 / JSON / WXML 标签与事件 / CSS 变量 / 编码）、ESLint、
+   全量 JS 类型检查（`app/config/utils/pages`，基于 miniprogram-api-typings；页面自定义
+   实例属性通过 `utils/page.js` 的 `definePage` 放宽为索引签名）与核心逻辑测试：
    ```
    npm run check
+   npm run lint
+   npm run typecheck
    npm test
    ```
 4. 域名需在微信公众平台配置：
    - `request`：`https://nihplod.cn`、`https://smart.nihplod.cn`
    - `uploadFile`：`https://nihplod.cn`（头像上传）
    - `downloadFile`：`https://smart.nihplod.cn`、`https://nihplod.cn`（证书底图/图片）
-5. 调试注意：`config.js` 当前指向生产域名，开发调试会消耗真实 AI 配额并写入真实账号；如需隔离，请改为测试域名/测试环境。
+5. 环境矩阵（`config.js` 按 `wx.getAccountInfoSync().miniProgram.envVersion` 自动切换）：
+   - 开发版（develop）：`127.0.0.1:3000`（主站）/ `127.0.0.1:3002`（子站），需本地启动后端，并在
+     `project.private.config.json` 设置 `"urlCheck": false`（该文件不入库，需本地自建）；
+   - 体验版（trial）与正式版（release）：使用生产域名，会消耗真实 AI 配额并写入真实账号。
 
 ## 发版前置检查
 
@@ -95,6 +103,9 @@
   否则 `/api/oauth/addresses` 全部 403（用户中心显示「暂不可用」）。
 - **订阅消息**：`config.js` 中 `SUBSCRIBE_TEMPLATES` 的两个模板需已在小程序后台启用。
 - **隐私版本**：`config.js` 的 `PRIVACY_VERSION` 必须与子站 `CONSENT_VERSION` 兼容。
+- **同意撤回链路**：主站需先部署 `DELETE /api/oauth/consent` 与顾问接口，子站需部署
+  `/api/internal/user-data/consent`；否则“隐私与授权”页的撤回会因同步失败提示重试。
+- **发布顺序**：主站（鉴权/撤回/分页）→ 子站（internal consent + 埋点枚举）→ 小程序。
 - **法务文案**：`utils/legal-text.js` 为简明版，发版前与官网最新隐私政策/用户协议核对。
 - **真机验证**：摄像头 VisionKit 自动拍摄、相册保存证书、微信小店/第三方小程序短链跳转。
 
@@ -119,7 +130,7 @@
 
 ## 隐私与数据
 
-- 首页展示时由微信官方隐私弹窗完成授权；本地记录版本/时间，随 analyze 请求作为 privacyConsent 审计载荷（设备级存储，与账号无关，登出不清除）
+- 首页展示时由微信官方隐私弹窗完成授权；本地记录版本/时间，随 analyze 请求作为 privacyConsent 审计载荷（本地按 `userId` 校验归属：登录后同意绑定当前账号，登出后台保留但不跨账号复用；新用户登录后需再确认一次）
 - 登出会清理：token、用户信息、问卷答案、人脸照片路径、皮肤状态、报告缓存、失败分析暂存
 - 四步拍摄完成后仅保留正脸，正脸图片在前端压缩后以 base64 提交子站 `face-analyze`；侧脸/下巴照片仅用于姿态引导并即时清理；头像走主站 `/api/oauth/userinfo/avatar` 专用上传端点
 - 账号注销：用户中心 → 账号注销，先获取绑定手机号短信验证码，再走主站冷静期申请/撤回接口

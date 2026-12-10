@@ -2,6 +2,7 @@ var config = require('../../config.js');
 var util = require('../../utils/util.js');
 var auth = require('../../utils/auth.js');
 var analytics = require('../../utils/analytics.js');
+var definePage = require('../../utils/page.js').definePage;
 
 // ============================================================================
 // 真机校准开关
@@ -94,7 +95,7 @@ function clusterMean(points, idxList) {
   return n ? { x: sx / n, y: sy / n } : null;
 }
 
-Page({
+definePage({
   data: {
     skinStateOptions: util.SKIN_STATE_OPTIONS,
     skinState: 'bare',
@@ -236,7 +237,8 @@ Page({
     var session;
     try {
       // mode 2 才能用 detectFace（官方文档：detectFace 在 track.face.mode=2 时可用）
-      session = wx.createVKSession({ track: { face: { mode: 2 } } });
+      // 官方文档允许仅启用 face track；typings 把 plane 标为必填，这里按 API 实际用法传参
+      session = wx.createVKSession(/** @type {any} */ ({ track: { face: { mode: 2 } } }));
     } catch (e) {
       // 降级点 2：createVKSession 抛异常（设备不支持等）
       self.downgrade('VisionKit 初始化失败');

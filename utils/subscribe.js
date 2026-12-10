@@ -14,6 +14,7 @@ function requestSubscription(cb) {
     done();
     return;
   }
+  /** @type {{ REPORT_READY?: string, RETEST_REMINDER?: string }} */
   var templates = config.SUBSCRIBE_TEMPLATES || {};
   var ids = [];
   if (templates.REPORT_READY) ids.push(templates.REPORT_READY);

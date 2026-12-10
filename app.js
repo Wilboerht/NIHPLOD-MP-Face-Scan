@@ -19,6 +19,20 @@ function clearLocalConsent() {
   consentCheckedUserId = '';
 }
 
+// 旧请求返回时，本地同意记录可能已被用户重新写入：仅在记录未变化时允许清理
+function consentRecordUnchanged(original) {
+  try {
+    var latest = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
+    if (!latest || !original) return false;
+    return latest.consentedAt === original.consentedAt &&
+      String(latest.userId || '') === String(original.userId || '') &&
+      latest.version === original.version &&
+      !!latest.pendingSync === !!original.pendingSync;
+  } catch (e) {
+    return true;
+  }
+}
+
 function syncMainConsent(ownerId, force) {
   if (!ownerId) return;
   try {
@@ -101,14 +115,10 @@ App({
     if (!hasAllConsentScopes(current)) {
       return false;
     }
-    wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, {
-      version: current.version,
-      consentedAt: current.consentedAt,
+    wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, Object.assign({}, current, {
       userId: ownerId,
       scopes: ALL_CONSENT_SCOPES.slice(),
-      pendingSync: !!current.pendingSync,
-      contentHashes: current.contentHashes,
-    });
+    }));
     consentCheckedAt = 0;
     consentCheckedUserId = '';
     return true;
@@ -188,6 +198,11 @@ App({
         return;
       }
       if (Array.isArray(state.granted) || Array.isArray(state.missing)) {
+        // 请求期间用户可能已重新同意：记录变化时不要用旧响应清掉新记录
+        if (!consentRecordUnchanged(agreed)) {
+          done(true);
+          return;
+        }
         clearLocalConsent();
         done(false);
         return;
@@ -282,12 +297,14 @@ App({
         var serverHashes = state.contentHashes;
         if (localHashes.privacy !== serverHashes.privacy ||
             localHashes.terms !== serverHashes.terms) {
+          if (!consentRecordUnchanged(agreed)) return true;
           clearLocalConsent();
           return false;
         }
       }
       if (!pendingSync) {
         if (Array.isArray(state.granted) || Array.isArray(state.missing)) {
+          if (!consentRecordUnchanged(agreed)) return true;
           clearLocalConsent();
           return false;
         }

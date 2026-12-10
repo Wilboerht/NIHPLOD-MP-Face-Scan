@@ -140,11 +140,18 @@
     <view class="vip-usage">AI 测肤 {{vip.usageText}}</view>
     <view class="hint text-muted" wx:if="{{vip.todayText}}">{{vip.todayText}}</view>
     <view class="hint text-muted" wx:if="{{vip.exhaustedText}}">{{vip.exhaustedText}}</view>
+    <view class="hint text-muted">银卡及以上会员可使用专属护肤顾问</view>
   </view>
 
   <!-- 关于与支持 -->
   <view class="section-title">关于与支持</view>
   <view class="card">
+    <view class="row nav" bindtap="onGoConsent" hover-class="row-hover" aria-role="button">
+      <view class="row-label">隐私与授权管理</view>
+      <view class="row-value">查看 / 撤回</view>
+      <view class="arrow" aria-hidden="true">›</view>
+    </view>
+    <view class="divider"></view>
     <view class="row nav" bindtap="onGoPrivacy" hover-class="row-hover" aria-role="button">
       <view class="row-label">隐私政策</view>
       <view class="row-value">查看</view>

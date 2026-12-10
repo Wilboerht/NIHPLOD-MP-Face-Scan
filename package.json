@@ -4,11 +4,17 @@
   "private": true,
   "description": "肌智派 AI 测肤微信小程序",
   "scripts": {
-    "check": "node scripts/check-wxml-integrity.js && npm run typecheck",
-    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check-wxml-integrity.js",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.check.json",
     "test": "node scripts/test-core.js"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^26.6.11",
+    "eslint": "^9.39.4",
+    "globals": "^17.15.0",
+    "miniprogram-api-typings": "^5.3.1",
     "typescript": "^5.6.0"
   }
 }

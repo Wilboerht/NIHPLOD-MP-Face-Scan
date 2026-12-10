@@ -47,9 +47,15 @@ function saveSession(data, options) {
     });
   }
   wx.setStorageSync(KEYS.NEED_BINDING, !!data.needBinding);
-  if (data.bindToken) wx.setStorageSync('mp_bind_token', data.bindToken);
+  if (data.bindToken) {
+    wx.setStorageSync('mp_bind_token', data.bindToken);
+    wx.setStorageSync('mp_bind_token_at', Date.now());
+  }
   // 绑定完成/已绑定账号登录后清理一次性 bindToken，避免长期滞留
-  if (!data.needBinding) wx.removeStorageSync('mp_bind_token');
+  if (!data.needBinding) {
+    wx.removeStorageSync('mp_bind_token');
+    wx.removeStorageSync('mp_bind_token_at');
+  }
 }
 
 /**
@@ -136,7 +142,7 @@ function refresh() {
   }).then(function (res) {
     // 旧会话的刷新响应不能影响新登录：必须在解析业务状态前判断代际
     if (epoch !== sessionEpoch) {
-      var staleErr = new Error('登录状态已变更');
+      var staleErr = new Error('登录状态已更新，请重试');
       staleErr.isSessionStale = true;
       throw staleErr;
     }
@@ -144,12 +150,14 @@ function refresh() {
     var payload = body.data || body;
     var accessToken = payload.accessToken || payload.access_token;
     if (res.statusCode === 400 && (payload.consent_uri || body.consent_uri)) {
-      // 主站法律同意已升级：刷新端点被阻断，重新 wx.login 换取
-      // 新 access token 后，由业务侧弹出一致性同意并写入 /api/account/consent。
+      // 主站法律同意缺失/被撤回：重新 wx.login 换新 access token。
+      // 只有本地仍标记 pendingSync 时才允许补写同意；已同步过的记录不静默重授。
       return login().then(function (data) {
         try {
           var mainConsent = require('./main-consent.js');
-          if (mainConsent && mainConsent.syncMainLegalConsent) {
+          var record = wx.getStorageSync(KEYS.PRIVACY_AGREED) || null;
+          if (mainConsent && mainConsent.syncMainLegalConsent &&
+              record && record.pendingSync === true) {
             mainConsent.syncMainLegalConsent({ force: true });
           }
         } catch (e) {}
@@ -281,6 +289,7 @@ function clearSession(options) {
   wx.removeStorageSync(KEYS.USER_INFO);
   wx.removeStorageSync(KEYS.NEED_BINDING);
   wx.removeStorageSync('mp_bind_token');
+  wx.removeStorageSync('mp_bind_token_at');
 
   if (opts.preserveFlow) {
     if (previousUserId) {
@@ -350,6 +359,8 @@ function flushPendingRevocations() {
   if (revokeFlushPromise) return revokeFlushPromise;
   revokeFlushPromise = (async function () {
     var records = readPendingRevocations();
+    // 回写过滤后的列表：清除超过 30 天的过期记录，避免明文 token 长期滞留
+    writePendingRevocations(records);
     for (var i = 0; i < records.length; i++) {
       var record = records[i];
       var revoked = await attemptRevocation(record.token);
@@ -397,6 +408,21 @@ function isRecentLogout() {
 
 function getUser() {
   return wx.getStorageSync(KEYS.USER_INFO) || null;
+}
+
+// 一次性 bindToken 客户端 TTL：超时后视为过期并清理（服务端另有时效校验）
+var BIND_TOKEN_TTL_MS = 30 * 60 * 1000;
+
+function getBindToken() {
+  var token = wx.getStorageSync('mp_bind_token') || '';
+  if (!token) return '';
+  var savedAt = Number(wx.getStorageSync('mp_bind_token_at')) || 0;
+  if (savedAt && Date.now() - savedAt > BIND_TOKEN_TTL_MS) {
+    wx.removeStorageSync('mp_bind_token');
+    wx.removeStorageSync('mp_bind_token_at');
+    return '';
+  }
+  return token;
 }
 
 /** 短信兜底：向绑定手机号发送验证码（使用微信绑定专用通道）。 */
@@ -459,5 +485,6 @@ module.exports = {
   isLoggedIn: isLoggedIn,
   isRecentLogout: isRecentLogout,
   getUser: getUser,
+  getBindToken: getBindToken,
   getSessionEpoch: function () { return sessionEpoch; },
 };

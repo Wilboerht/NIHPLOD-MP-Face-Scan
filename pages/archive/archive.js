@@ -6,6 +6,7 @@ var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var account = require('../../utils/account.js');
 var trend = require('../../utils/trend.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var ENTRIES_PAGE_SIZE = 30;
 var TESTS_PAGE_SIZE = 50;
@@ -49,7 +50,7 @@ function fmtDateLabel(dateStr) {
   return parseInt(dateStr.slice(5, 7), 10) + '月' + parseInt(dateStr.slice(8, 10), 10) + '日';
 }
 
-Page({
+definePage({
   data: {
     notLoggedIn: false,
     loading: true,

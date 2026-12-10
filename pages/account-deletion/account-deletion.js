@@ -4,10 +4,11 @@ var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
 var util = require('../../utils/util.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var SERVICE_EMAIL = 'service@nihplod.cn';
 
-Page({
+definePage({
   data: {
     loading: true,
     loggedIn: false,
@@ -28,10 +29,12 @@ Page({
     this._loaded = false;
     this._submitting = false;
     this._cdTimer = null;
+    this._unloaded = false;
     this.check();
   },
 
   onUnload: function () {
+    this._unloaded = true;
     if (this._cdTimer) {
       clearInterval(this._cdTimer);
       this._cdTimer = null;
@@ -93,6 +96,7 @@ Page({
   },
 
   startCodeCountdown: function () {
+    if (this._unloaded) return;
     var self = this;
     if (this._cdTimer) clearInterval(this._cdTimer);
     this.setData({ codeCountdown: 60 });
@@ -185,7 +189,7 @@ Page({
       method: 'POST',
       data: payload,
       showError: false,
-    }).then(function (res) {
+    }).then(function () {
       self._submitting = false;
       self.stopCodeCountdown();
       self.setData({

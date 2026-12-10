@@ -12,7 +12,7 @@
       </view>
     </view>
     <button
-      wx:if="{{canHandoff && !membershipDenied && !notLoggedIn}}"
+      wx:if="{{canHandoff && !membershipDenied && !notLoggedIn && !loading && !error && !legalConsentRequired && !sending}}"
       class="handoff-btn"
       bindtap="onHandoff"
       disabled="{{handoffLoading}}"
@@ -90,9 +90,17 @@
       scroll-with-animation
       enhanced
       show-scrollbar="{{false}}"
+      bindscroll="onChatScroll"
+      bindscrolltolower="onChatScrollToLower"
+      lower-threshold="80"
     >
       <view class="chat-hint">
         顾问建议仅供护肤参考，不构成医疗诊断。如有严重过敏或皮肤问题，请及时就医。
+      </view>
+
+      <view wx:if="{{hasMoreHistory}}" class="load-earlier">
+        <text wx:if="{{loadingEarlier}}" class="load-earlier-text">加载中…</text>
+        <text wx:else class="load-earlier-text" bindtap="onLoadEarlier">查看更早消息</text>
       </view>
 
       <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}" class="msg-row {{item.isUser ? 'mine' : ''}} {{item.isSystem ? 'system' : ''}}">
@@ -106,24 +114,28 @@
             <view class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
               <text class="bubble-text" selectable>{{item.content}}</text>
             </view>
-            <view wx:if="{{item.failed}}" class="retry-line">
-              <text class="retry-text">发送失败</text>
-              <text class="retry-action" bindtap="onRetry">重试</text>
+            <view wx:if="{{item.failed || item.aiFailed}}" class="retry-line">
+              <text class="retry-text">{{item.aiFailed ? 'AI 暂时无法回复' : '发送失败'}}</text>
+              <text class="retry-action" catchtap="onRetry" data-client-message-id="{{item.clientMessageId}}">重试</text>
             </view>
           </view>
         </block>
       </view>
 
       <view wx:if="{{sending}}" class="typing-row">
-        <view class="msg-avatar">AI</view>
+        <view class="msg-avatar">{{status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE' ? '人' : 'AI'}}</view>
         <view class="typing-bubble">
-          <text>顾问正在思考</text>
+          <text>{{status === 'AI_ACTIVE' || status === 'CLOSED' ? '顾问正在思考' : '消息发送中'}}</text>
           <view class="typing-dots"><text></text><text></text><text></text></view>
         </view>
       </view>
 
       <view id="chat-bottom" class="chat-bottom"></view>
     </scroll-view>
+
+    <view wx:if="{{showJumpLatest}}" class="jump-latest" bindtap="onJumpToLatest" aria-role="button">
+      回到最新
+    </view>
 
     <view class="composer">
       <view class="composer-inner">
@@ -150,6 +162,22 @@
         <text wx:elif="{{status === 'CLOSED'}}">会话已结束，发送消息可重新开始</text>
         <text wx:else>AI 顾问 7×24 小时在线 · 可随时转人工</text>
       </view>
+      <view wx:if="{{consentNotice && !consentRequired}}" class="ai-notice-link" bindtap="onShowAiNotice" aria-role="button">
+        查看 AI 处理说明
+      </view>
     </view>
   </block>
+
+  <view wx:if="{{showAiNoticeSheet}}" class="notice-mask" bindtap="onCloseAiNoticeSheet" catchtouchmove="noop"></view>
+  <view wx:if="{{showAiNoticeSheet}}" class="notice-sheet">
+    <view class="notice-sheet-head">
+      <text class="notice-sheet-title">护肤顾问 AI 处理说明</text>
+      <text class="notice-sheet-close" bindtap="onCloseAiNoticeSheet">关闭</text>
+    </view>
+    <view class="notice-sheet-meta">版本：{{consentVersion || '—'}}</view>
+    <scroll-view scroll-y class="notice-sheet-body">
+      <text class="notice-sheet-text" selectable>{{consentNotice}}</text>
+    </scroll-view>
+    <button class="btn-primary notice-sheet-btn" bindtap="onCloseAiNoticeSheet">我知道了</button>
+  </view>
 </view>

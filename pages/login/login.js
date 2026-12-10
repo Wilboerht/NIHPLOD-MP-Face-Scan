@@ -1,5 +1,6 @@
 var config = require('../../config.js');
 var auth = require('../../utils/auth.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var PENDING_ROUTE_TTL_MS = 10 * 60 * 1000;
 
@@ -24,16 +25,27 @@ function consumePendingRoute() {
 }
 
 // 登录成功后的统一收尾：优先回到登录前页面，否则返回上一页/首页
+// 在途流程账号归属只校验一次：登录成功回调立即执行，避免 800ms 内退出导致跳过校验
+var flowOwnerChecked = false;
+var flowOwnerCleared = false;
+
+function ensureFlowOwnerOnce() {
+  if (flowOwnerChecked) return flowOwnerCleared;
+  flowOwnerChecked = true;
+  try {
+    flowOwnerCleared = auth.ensureFlowOwnerForCurrentUser();
+  } catch (e) {
+    flowOwnerCleared = false;
+  }
+  return flowOwnerCleared;
+}
+
 function finishLogin() {
   var app = getApp();
-  // 登录前可能已有设备级同意记录（userId 为空）；登录成功后重新绑定到当前账号，
-  // 再进行服务端同意同步，避免新用户主流程在 analyzing 阶段才失败。
+  // 已绑定当前账号的同意记录补齐 scopes/保留同步标记；游客（userId 为空）记录不跨账号绑定
   if (app && app.adoptPrivacyConsentForCurrentUser) app.adoptPrivacyConsentForCurrentUser();
   // 自动续期失败时保留的在途流程：只有同一账号才继续恢复，不同账号直接丢弃并回首页
-  var flowCleared = false;
-  try {
-    flowCleared = auth.ensureFlowOwnerForCurrentUser();
-  } catch (e) {}
+  var flowCleared = ensureFlowOwnerOnce();
   if (flowCleared) {
     try { wx.removeStorageSync(config.STORAGE_KEYS.PENDING_ROUTE); } catch (e) {}
   }
@@ -57,7 +69,7 @@ function finishLogin() {
   }
 }
 
-Page({
+definePage({
   data: {
     loading: false,
     needBinding: false,
@@ -70,9 +82,15 @@ Page({
 
   onLoad: function () {
     this._finishTimer = null;
+    this._unloaded = false;
+    this._smsBusy = false;
+    this._bindBusy = false;
+    flowOwnerChecked = false;
+    flowOwnerCleared = false;
   },
 
   onUnload: function () {
+    this._unloaded = true;
     if (this._finishTimer) {
       clearTimeout(this._finishTimer);
       this._finishTimer = null;
@@ -90,18 +108,23 @@ Page({
 
     function done() {
       wx.hideLoading();
+      if (self._unloaded) return;
       self.setData({ loading: false });
     }
 
     function startLogin() {
       wx.showLoading({ title: '登录中…', mask: true });
       auth.login().then(function (data) {
-        done();
+        wx.hideLoading();
+        if (self._unloaded) return;
+        self.setData({ loading: false });
         if (data.needBinding) {
           // 新用户：切换到手机号一键绑定 UI（免短信，getPhoneNumber 直验）
           self.setData({ needBinding: true });
           return;
         }
+        // 登录成功立即校验在途流程归属，避免 800ms 内退出导致跳过
+        ensureFlowOwnerOnce();
         wx.showToast({ title: '登录成功', icon: 'success' });
         self._finishTimer = setTimeout(function () {
           self._finishTimer = null;
@@ -109,6 +132,7 @@ Page({
         }, 800);
       }).catch(function (err) {
         done();
+        if (self._unloaded) return;
         wx.showToast({ title: (err && err.message) || '登录失败，请重试', icon: 'none' });
       });
     }
@@ -172,19 +196,24 @@ Page({
 
   onSendSms: function () {
     var self = this;
-    if (self.data.smsSending || self.data.smsCounting > 0) return;
+    if (self._smsBusy || self.data.smsSending || self.data.smsCounting > 0) return;
     if (!/^1[3-9]\d{9}$/.test(self.data.phone)) {
       wx.showToast({ title: '请输入正确手机号', icon: 'none' });
       return;
     }
-    var bindToken = wx.getStorageSync('mp_bind_token') || '';
+    var bindToken = auth.getBindToken();
+    self._smsBusy = true;
     self._ensurePrivacy().then(function (ok) {
+      if (self._unloaded) { self._smsBusy = false; return; }
       if (!ok) {
+        self._smsBusy = false;
         wx.showToast({ title: '需同意隐私政策后才能继续', icon: 'none' });
         return;
       }
       self.setData({ smsSending: true });
       auth.sendBindSmsCode(self.data.phone, bindToken).then(function () {
+        self._smsBusy = false;
+        if (self._unloaded) return;
         self.setData({ smsSending: false, smsCounting: 60 });
         wx.showToast({ title: '验证码已发送', icon: 'none' });
         if (self._smsTimer) clearInterval(self._smsTimer);
@@ -197,6 +226,8 @@ Page({
           }
         }, 1000);
       }).catch(function (err) {
+        self._smsBusy = false;
+        if (self._unloaded) return;
         self.setData({ smsSending: false });
         wx.showToast({ title: (err && err.message) || '验证码发送失败', icon: 'none' });
       });
@@ -205,26 +236,34 @@ Page({
 
   onSmsBind: function () {
     var self = this;
-    if (self.data.smsBinding) return;
+    if (self._bindBusy || self.data.smsBinding) return;
     if (!/^1[3-9]\d{9}$/.test(self.data.phone) || !/^\d{6}$/.test(self.data.smsCode)) {
       wx.showToast({ title: '请输入手机号和 6 位验证码', icon: 'none' });
       return;
     }
-    var bindToken = wx.getStorageSync('mp_bind_token') || '';
+    var bindToken = auth.getBindToken();
+    self._bindBusy = true;
     self._ensurePrivacy().then(function (ok) {
+      if (self._unloaded) { self._bindBusy = false; return; }
       if (!ok) {
+        self._bindBusy = false;
         wx.showToast({ title: '需同意隐私政策后才能继续', icon: 'none' });
         return;
       }
       self.setData({ smsBinding: true });
       auth.bindWithSms(self.data.phone, self.data.smsCode, bindToken).then(function () {
+        self._bindBusy = false;
+        if (self._unloaded) return;
         self.setData({ smsBinding: false });
+        ensureFlowOwnerOnce();
         wx.showToast({ title: '注册成功', icon: 'success' });
         self._finishTimer = setTimeout(function () {
           self._finishTimer = null;
           finishLogin();
         }, 800);
       }).catch(function (err) {
+        self._bindBusy = false;
+        if (self._unloaded) return;
         self.setData({ smsBinding: false });
         wx.showToast({ title: (err && err.message) || '绑定失败，请重试', icon: 'none' });
       });
@@ -248,7 +287,9 @@ Page({
 
     auth.bindPhoneAndLogin(code).then(function () {
       wx.hideLoading();
+      if (self._unloaded) return;
       self.setData({ loading: false });
+      ensureFlowOwnerOnce();
       wx.showToast({ title: '注册成功', icon: 'success' });
       self._finishTimer = setTimeout(function () {
         self._finishTimer = null;
@@ -256,6 +297,7 @@ Page({
       }, 800);
     }).catch(function (err) {
       wx.hideLoading();
+      if (self._unloaded) return;
       self.setData({ loading: false });
       wx.showToast({ title: (err && err.message) || '绑定失败，请重试', icon: 'none' });
     });

@@ -1,6 +1,7 @@
 var LEGAL_DOCS = require('../../utils/legal-text.js');
+var definePage = require('../../utils/page.js').definePage;
 
-Page({
+definePage({
   data: {
     doc: LEGAL_DOCS.privacy,
     fullUrl: 'https://nihplod.cn/privacy',

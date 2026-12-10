@@ -2,8 +2,9 @@
 // 成功后主站撤销全部 OAuth 会话 → 清本地态回登录页
 var request = require('../../utils/request.js').request;
 var account = require('../../utils/account.js');
+var definePage = require('../../utils/page.js').definePage;
 
-Page({
+definePage({
   data: {
     loading: true,
     hasPassword: null,
@@ -21,19 +22,23 @@ Page({
   onLoad: function () {
     var self = this;
     this._cdTimer = null;
+    this._unloaded = false;
     account.fetchProfile().then(function (p) {
+      if (self._unloaded) return;
       self.setData({
         loading: false,
         hasPassword: p.hasPassword,
         mode: p.hasPassword === false ? 'set' : 'change',
       });
     }).catch(function () {
+      if (self._unloaded) return;
       // 拉取失败按「修改」起步，靠 PASSWORD_NOT_SET 兜底切换（对齐 H5）
       self.setData({ loading: false });
     });
   },
 
   onUnload: function () {
+    this._unloaded = true;
     if (this._cdTimer) {
       clearInterval(this._cdTimer);
       this._cdTimer = null;
@@ -50,6 +55,7 @@ Page({
   },
 
   startCountdown: function () {
+    if (this._unloaded) return;
     var self = this;
     this.setData({ countdown: 60 });
     if (this._cdTimer) return;
@@ -75,6 +81,7 @@ Page({
       data: {},
       showError: false,
     }).then(function (res) {
+      if (self._unloaded) return;
       self.setData({ sending: false });
       if (res && res.success) {
         self.startCountdown();
@@ -83,6 +90,7 @@ Page({
         account.toast((res && res.error && res.error.message) || '验证码发送失败');
       }
     }).catch(function (err) {
+      if (self._unloaded) return;
       self.setData({ sending: false });
       if (account.isInsufficientScope(err)) {
         account.toast('当前登录未获得密码管理权限，请退出后重新登录；仍失败请联系客服');

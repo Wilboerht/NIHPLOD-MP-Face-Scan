@@ -119,9 +119,11 @@ function isAccountDisabledData(data) {
 
 function handleAccountDisabled(data) {
   var auth = require('./auth.js');
+  // 服务端返回的具体原因（冻结/封禁/注销）优先展示
+  var message = extractErrorMessage(data, '账号已被禁用，请联系客服');
   auth.clearSession();
-  redirectToLogin('账号已被禁用，请联系客服');
-  var err = new Error('账号已被禁用，请联系客服');
+  redirectToLogin(message);
+  var err = new Error(message);
   err.statusCode = 403;
   err.data = data;
   err.isAccountDisabled = true;
@@ -139,7 +141,7 @@ function shouldRefreshBeforeSend() {
   return expiresAt > 0 && Date.now() >= expiresAt;
 }
 
-function handleResponse(res, showError, base) {
+function handleResponse(res, showError, base, context) {
   var data = res.data;
   // 2xx 也可能带成功包装的业务失败（success:false），不能直接当成功
   if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -158,6 +160,13 @@ function handleResponse(res, showError, base) {
   }
   // 账号被禁用
   if (res.statusCode === 403 && isAccountDisabledData(data)) {
+    // 旧请求的 403 不能清掉之后建立的新登录态
+    if (context && context.isStale && context.isStale()) {
+      var staleDisabled = new Error('登录状态已更新，请重试');
+      staleDisabled.statusCode = 403;
+      staleDisabled.isSessionStale = true;
+      throw staleDisabled;
+    }
     // 子站单独禁用：只限制测肤功能，不清主站登录态（用户仍可使用积分/资料等主站能力）
     if (base === 'advisory') {
       var advisoryMessage = extractErrorMessage(data, '测肤功能已被限制，请联系客服');
@@ -175,6 +184,14 @@ function handleResponse(res, showError, base) {
     var disabledError = handleAccountDisabled(data);
     disabledError.headers = res.header || {};
     throw disabledError;
+  }
+  // 服务端明确告知同意缺失/已撤回：本地记录可能已在他端撤销，失效以便重新同意
+  var consentErrorCode =
+    data && typeof data === 'object' && data.error && typeof data.error === 'object'
+      ? data.error.code
+      : '';
+  if (res.statusCode === 403 && consentErrorCode === 'CONSENT_REQUIRED') {
+    try { wx.removeStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED); } catch (e) {}
   }
   var message = extractErrorMessage(data, '请求失败（' + res.statusCode + '）');
   var error = new Error(message);
@@ -207,6 +224,19 @@ function request(options) {
   var authModule = require('./auth.js');
   var requestEpoch = authModule.getSessionEpoch ? authModule.getSessionEpoch() : null;
 
+  // 请求发起后账号已切换/重新登录：禁止用新会话令牌重放旧请求
+  function isStale() {
+    return requestEpoch !== null && authModule.getSessionEpoch &&
+      authModule.getSessionEpoch() !== requestEpoch;
+  }
+
+  function staleSessionError() {
+    var stale = new Error('登录状态已更新，请重试');
+    stale.statusCode = 401;
+    stale.isSessionStale = true;
+    return stale;
+  }
+
   function send() {
     var header = Object.assign({}, opts.header || {});
     if (!skipAuth) {
@@ -220,12 +250,8 @@ function request(options) {
   // skipRedirect：埋点等旁路请求不希望 401 打断用户流程，只返回错误给调用方
   function sessionExpiredError(skipRedirect) {
     // 旧请求的 401 不能清掉之后建立的新登录态
-    if (requestEpoch !== null && authModule.getSessionEpoch &&
-        authModule.getSessionEpoch() !== requestEpoch) {
-      var stale = new Error('登录状态已变更');
-      stale.statusCode = 401;
-      stale.isSessionStale = true;
-      return stale;
+    if (isStale()) {
+      return staleSessionError();
     }
     if (skipRedirect) {
       var skipped = new Error('登录已过期，请重新登录');
@@ -234,8 +260,8 @@ function request(options) {
       return skipped;
     }
     var wasLoggedIn = authModule.isLoggedIn();
-    // 自动续期失败保留在途问卷/照片/分析会话，重新登录后再按账号归属决定是否清理
-    authModule.clearSession({ preserveFlow: true });
+    // 自动续期失败保留在途问卷/照片/分析会话与待恢复页面，重新登录后按账号归属决定是否清理
+    authModule.clearSession({ preserveFlow: true, preservePendingRoute: true });
     if (wasLoggedIn || !authModule.isRecentLogout()) redirectToLogin();
     var err = new Error('登录已过期，请重新登录');
     err.statusCode = 401;
@@ -252,18 +278,25 @@ function request(options) {
     });
   }
 
-  return preflight.then(send).then(function (res) {
+  var responseContext = { isStale: isStale };
+
+  return preflight.then(function () {
+    if (isStale()) throw staleSessionError();
+    return send();
+  }).then(function (res) {
     if (res.statusCode === 401 && !skipAuth && !opts._retried) {
       opts._retried = true;
       // 401 → 静默刷新一次并重试原请求
       return doRefresh().then(
         function () {
+          // 刷新期间账号可能已切换：禁止跨代际重放
+          if (isStale()) throw staleSessionError();
           return send().then(function (retryRes) {
             if (retryRes.statusCode === 401) {
               // 刷新后仍 401：登录态确实失效
               throw sessionExpiredError(opts.skipAuthRedirect);
             }
-            return handleResponse(retryRes, showError, base);
+            return handleResponse(retryRes, showError, base, responseContext);
           });
         },
         function (err) {
@@ -275,7 +308,7 @@ function request(options) {
         }
       );
     }
-    return handleResponse(res, showError, base);
+    return handleResponse(res, showError, base, responseContext);
   });
 }
 

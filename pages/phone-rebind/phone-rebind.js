@@ -2,8 +2,9 @@
 // 成功后主站撤销全部 OAuth 会话 → 清本地态回登录页
 var request = require('../../utils/request.js').request;
 var account = require('../../utils/account.js');
+var definePage = require('../../utils/page.js').definePage;
 
-Page({
+definePage({
   data: {
     loading: true,
     loadError: false,
@@ -27,12 +28,14 @@ Page({
     var self = this;
     self.setData({ loading: true, loadError: false });
     account.fetchProfile().then(function (p) {
+      if (self._unloaded) return;
       self.setData({
         loading: false,
         phoneLabel: p.phoneMasked || '未绑定',
         hasRealPhone: !!p.phoneMasked,
       });
     }).catch(function () {
+      if (self._unloaded) return;
       // 拉取失败未知是否已绑定：不进入表单（避免漏掉当前手机验证码），给重试
       self.setData({ loading: false, loadError: true });
     });
@@ -43,6 +46,7 @@ Page({
   },
 
   onUnload: function () {
+    this._unloaded = true;
     if (this._cdTimer) {
       clearInterval(this._cdTimer);
       this._cdTimer = null;
@@ -50,6 +54,7 @@ Page({
   },
 
   startCountdown: function (target) {
+    if (this._unloaded) return;
     var self = this;
     var patch = {};
     if (target === 'current') patch.cdCurrent = 60;
@@ -96,6 +101,7 @@ Page({
     }
     this.setData({ sending: target });
     function done() {
+      if (self._unloaded) return;
       self.setData({ sending: '' });
     }
     request({

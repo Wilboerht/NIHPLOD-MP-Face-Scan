@@ -2,10 +2,11 @@ var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var subscribe = require('../../utils/subscribe.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var PAGE_SIZE = 20;
 
-Page({
+definePage({
   data: {
     loading: true,
     loadError: '',

@@ -2,8 +2,21 @@ var config = require('../../config.js');
 var auth = require('../../utils/auth.js');
 var subscribe = require('../../utils/subscribe.js');
 var analytics = require('../../utils/analytics.js');
+var definePage = require('../../utils/page.js').definePage;
 
-Page({
+// 未登录进入受保护页面：记录目标页，登录成功后直接回到目标页
+function goLoginWithPending(route) {
+  try {
+    wx.setStorageSync(config.STORAGE_KEYS.PENDING_ROUTE, {
+      route: route,
+      options: {},
+      at: Date.now(),
+    });
+  } catch (e) {}
+  wx.navigateTo({ url: '/pages/login/login' });
+}
+
+definePage({
   data: {
     isLoggedIn: false,
     user: null,
@@ -183,7 +196,7 @@ Page({
 
   onGoAdvisor: function () {
     if (!auth.isLoggedIn()) {
-      wx.navigateTo({ url: '/pages/login/login' });
+      goLoginWithPending('/pages/advisor/advisor');
       return;
     }
     wx.navigateTo({ url: '/pages/advisor/advisor' });
@@ -191,13 +204,14 @@ Page({
 
   onGoArchive: function () {
     if (!auth.isLoggedIn()) {
-      wx.navigateTo({ url: '/pages/login/login' });
+      goLoginWithPending('/pages/archive/archive');
       return;
     }
     wx.navigateTo({ url: '/pages/archive/archive' });
   },
 
   onGoPointsMall: function () {
+    /** @type {{ appid?: string, path?: string }} */
     var points = config.POINTS_MP || {};
     if (!points.appid) return;
     wx.navigateToMiniProgram({

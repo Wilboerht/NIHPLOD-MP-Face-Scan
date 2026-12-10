@@ -8,6 +8,7 @@ var radar = require('../../utils/radar.js');
 var ingredients = require('../../utils/ingredients.js');
 var reportView = require('../../utils/report-view.js');
 var analytics = require('../../utils/analytics.js');
+var definePage = require('../../utils/page.js').definePage;
 
 var KEYS = config.STORAGE_KEYS;
 
@@ -150,7 +151,7 @@ function buildBuyOptions(links) {
   return options;
 }
 
-Page({
+definePage({
   data: {
     loading: true,
     loadError: '',
@@ -680,8 +681,21 @@ Page({
     var raw = self._rawResult || {};
     var gender = viewMeta.gender || (raw.faceAnalysis && raw.faceAnalysis.gender && raw.faceAnalysis.gender.value) || 'female';
     var url = config.ADVISORY_BASE_URL.replace(/\/+$/, '') + '/api/advisor/reports/' + encodeURIComponent(self.data.sessionId) + '/poster';
+    var requestEpoch = auth.getSessionEpoch ? auth.getSessionEpoch() : null;
+
+    function isStale() {
+      return requestEpoch !== null && auth.getSessionEpoch &&
+        auth.getSessionEpoch() !== requestEpoch;
+    }
+
+    function staleError() {
+      var err = new Error('登录状态已更新，请重试');
+      err.isSessionStale = true;
+      return err;
+    }
 
     function send() {
+      if (isStale()) return Promise.reject(staleError());
       var token = '';
       try { token = wx.getStorageSync(KEYS.ACCESS_TOKEN) || ''; } catch (e) {}
       return new Promise(function (resolve, reject) {
@@ -711,7 +725,8 @@ Page({
             try {
               wx.getFileSystemManager().writeFile({
                 filePath: filePath,
-                data: res.data,
+                // responseType=arraybuffer 时 res.data 为 ArrayBuffer，wx 类型未细分
+                data: /** @type {ArrayBuffer} */ (res.data),
                 success: function () { resolve(filePath); },
                 fail: function () { reject(new Error('海报保存失败')); },
               });
@@ -726,7 +741,10 @@ Page({
 
     return send().catch(function (err) {
       if (!err || !err.needRefresh) throw err;
-      return requestMod.refreshSession().then(send).catch(function (retryErr) {
+      return requestMod.refreshSession().then(function () {
+        if (isStale()) throw staleError();
+        return send();
+      }).catch(function (retryErr) {
         if (retryErr && retryErr.isSessionStale) throw retryErr;
         throw retryErr || err;
       });
