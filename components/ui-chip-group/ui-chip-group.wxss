@@ -1,0 +1,47 @@
+.ui-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.ui-chips-grid {
+  display: grid;
+  gap: 16rpx;
+}
+
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  min-height: 80rpx;
+  padding: 0 26rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.3;
+  border: 2rpx solid transparent;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.ui-chip-sm {
+  min-height: 72rpx;
+  padding: 0 20rpx;
+  font-size: 23rpx;
+}
+
+.ui-chip-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+.ui-chip-dot {
+  flex-shrink: 0;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+}

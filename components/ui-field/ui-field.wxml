@@ -1,0 +1,30 @@
+<view class="ui-field">
+  <view wx:if="{{label}}" class="ui-field-label">
+    {{label}}<text wx:if="{{required}}" class="ui-field-req">*</text>
+  </view>
+  <textarea
+    wx:if="{{type === 'textarea'}}"
+    class="ui-field-control ui-field-textarea"
+    value="{{value}}"
+    maxlength="{{maxlength}}"
+    placeholder="{{placeholder}}"
+    placeholder-class="ui-field-placeholder"
+    bindinput="onInput"
+    disabled="{{disabled}}"
+    cursor-spacing="24"
+    auto-height
+  />
+  <input
+    wx:else
+    class="ui-field-control"
+    type="{{type}}"
+    value="{{value}}"
+    maxlength="{{maxlength}}"
+    placeholder="{{placeholder}}"
+    placeholder-class="ui-field-placeholder"
+    bindinput="onInput"
+    disabled="{{disabled}}"
+    cursor-spacing="24"
+  />
+  <view wx:if="{{error}}" class="ui-field-error">{{error}}</view>
+</view>

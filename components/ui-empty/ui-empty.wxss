@@ -1,0 +1,68 @@
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 112rpx 48rpx;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.ui-empty-compact {
+  padding: 56rpx 32rpx;
+}
+
+.ui-empty-icon {
+  width: 96rpx;
+  height: 96rpx;
+  margin-bottom: 24rpx;
+  border-radius: 50%;
+  background: var(--color-warm);
+  position: relative;
+}
+
+.ui-empty-icon::before {
+  content: "";
+  position: absolute;
+  left: 28rpx;
+  top: 34rpx;
+  width: 40rpx;
+  height: 28rpx;
+  border: 3rpx solid var(--color-arrow);
+  border-radius: 12rpx 12rpx 16rpx 16rpx;
+  box-sizing: border-box;
+}
+
+.ui-empty-icon::after {
+  content: "";
+  position: absolute;
+  left: 34rpx;
+  top: 30rpx;
+  width: 28rpx;
+  height: 10rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg);
+  transform: rotate(-8deg);
+}
+
+.ui-empty-title {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.ui-empty-desc {
+  max-width: 520rpx;
+  margin-top: 12rpx;
+  font-size: var(--font-sm);
+  line-height: 1.7;
+  color: var(--color-muted-strong);
+}
+
+.ui-empty-btn {
+  width: 320rpx;
+  margin-top: 36rpx;
+}
+
+.ui-empty-btn::after {
+  border: none;
+}

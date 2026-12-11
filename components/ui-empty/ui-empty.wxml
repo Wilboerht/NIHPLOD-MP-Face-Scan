@@ -1,0 +1,12 @@
+<view wx:if="{{show}}" class="ui-empty {{compact ? 'ui-empty-compact' : ''}}">
+  <view class="ui-empty-icon" aria-hidden="true"></view>
+  <view wx:if="{{title}}" class="ui-empty-title">{{title}}</view>
+  <view wx:if="{{desc}}" class="ui-empty-desc">{{desc}}</view>
+  <button
+    wx:if="{{actionText}}"
+    class="ui-empty-btn {{actionType === 'plain' ? 'btn-plain' : 'btn-primary'}}"
+    bindtap="onAction"
+    hover-class="button-hover"
+  >{{actionText}}</button>
+  <slot></slot>
+</view>

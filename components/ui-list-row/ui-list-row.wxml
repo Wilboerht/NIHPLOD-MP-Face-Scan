@@ -1,0 +1,11 @@
+<view
+  class="ui-row {{clickable ? 'ui-row-clickable' : ''}}"
+  bindtap="onTap"
+  hover-class="{{clickable ? 'ui-row-hover' : 'none'}}"
+  aria-role="{{clickable ? 'button' : ''}}"
+>
+  <view class="ui-row-label {{danger ? 'ui-row-danger' : ''}}">{{label}}</view>
+  <view class="ui-row-value">{{value}}</view>
+  <slot></slot>
+  <view wx:if="{{arrow}}" class="ui-row-arrow" aria-hidden="true">›</view>
+</view>

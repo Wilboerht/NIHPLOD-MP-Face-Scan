@@ -1,0 +1,62 @@
+.ui-skeleton {
+  display: flex;
+  gap: 20rpx;
+  padding: 24rpx 0;
+}
+
+.ui-skeleton-avatar {
+  flex-shrink: 0;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: var(--color-placeholder);
+  animation: ui-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.ui-skeleton-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 16rpx 0;
+}
+
+.ui-skeleton-score {
+  flex-shrink: 0;
+  width: 96rpx;
+  height: 64rpx;
+  border-radius: var(--radius-sm);
+  background: var(--color-placeholder);
+  animation: ui-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.ui-skeleton-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-skeleton-line {
+  height: 24rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-placeholder);
+  animation: ui-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.ui-skeleton-line.short {
+  width: 62%;
+}
+
+.ui-skeleton-line.tiny {
+  width: 38%;
+  height: 20rpx;
+  margin-top: 12rpx;
+}
+
+@keyframes ui-skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}

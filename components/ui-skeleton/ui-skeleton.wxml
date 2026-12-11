@@ -1,0 +1,12 @@
+<view class="ui-skeleton" aria-hidden="true">
+  <view wx:if="{{avatar}}" class="ui-skeleton-avatar"></view>
+  <view class="ui-skeleton-main">
+    <view wx:for="{{rows}}" wx:key="*this" class="ui-skeleton-row">
+      <view wx:if="{{score}}" class="ui-skeleton-score"></view>
+      <view class="ui-skeleton-lines">
+        <view class="ui-skeleton-line {{index % 3 === 1 ? 'short' : ''}}"></view>
+        <view wx:if="{{index % 2 === 0}}" class="ui-skeleton-line tiny"></view>
+      </view>
+    </view>
+  </view>
+</view>

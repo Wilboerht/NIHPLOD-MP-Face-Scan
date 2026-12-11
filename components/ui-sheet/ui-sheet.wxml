@@ -1,0 +1,17 @@
+<view wx:if="{{show}}" class="ui-sheet-mask" bindtap="onMaskTap" catchtouchmove="noop">
+  <view class="ui-sheet" style="max-height: {{maxHeight}};" catchtap="noop">
+    <view class="ui-sheet-head">
+      <view class="ui-sheet-heading">
+        <view class="ui-sheet-title">{{title}}</view>
+        <view wx:if="{{subtitle}}" class="ui-sheet-subtitle">{{subtitle}}</view>
+      </view>
+      <view class="ui-sheet-close" bindtap="onClose" hover-class="tap-hover" aria-role="button" aria-label="关闭">✕</view>
+    </view>
+    <view class="ui-sheet-body">
+      <slot></slot>
+    </view>
+    <view wx:if="{{footer}}" class="ui-sheet-footer">
+      <slot name="footer"></slot>
+    </view>
+  </view>
+</view>

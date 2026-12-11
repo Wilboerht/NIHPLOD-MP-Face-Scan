@@ -1,0 +1,39 @@
+.ui-row {
+  display: flex;
+  align-items: center;
+  min-height: 100rpx;
+  padding: 0 4rpx;
+  box-sizing: border-box;
+}
+
+.ui-row-hover {
+  background: var(--color-hover);
+}
+
+.ui-row-label {
+  flex-shrink: 0;
+  font-size: var(--font-md);
+  color: var(--color-text);
+}
+
+.ui-row-danger {
+  color: var(--color-danger-strong);
+}
+
+.ui-row-value {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-3);
+  text-align: right;
+  font-size: var(--font-sm);
+  color: var(--color-muted-strong);
+  word-break: break-all;
+}
+
+.ui-row-arrow {
+  flex-shrink: 0;
+  margin-left: var(--space-1);
+  color: var(--color-arrow);
+  font-size: 36rpx;
+  line-height: 1;
+}

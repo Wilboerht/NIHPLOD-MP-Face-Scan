@@ -1,0 +1,41 @@
+.ui-field {
+  margin-top: 8rpx;
+}
+
+.ui-field-label {
+  margin: 20rpx 0 6rpx;
+  font-size: 26rpx;
+  color: var(--color-text-secondary);
+}
+
+.ui-field-req {
+  margin-left: 4rpx;
+  color: var(--color-danger-strong);
+}
+
+.ui-field-control {
+  width: 100%;
+  height: 88rpx;
+  padding: 0;
+  box-sizing: border-box;
+  border-bottom: 2rpx solid var(--color-border);
+  font-size: 30rpx;
+  color: var(--color-text);
+}
+
+.ui-field-textarea {
+  height: auto;
+  min-height: 120rpx;
+  padding: 16rpx 0;
+  line-height: 1.6;
+}
+
+.ui-field-placeholder {
+  color: var(--color-muted);
+}
+
+.ui-field-error {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-danger-strong);
+}

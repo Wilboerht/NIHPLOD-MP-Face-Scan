@@ -1,0 +1,18 @@
+<view
+  class="ui-chips {{columns > 0 ? 'ui-chips-grid' : ''}}"
+  style="{{columns > 0 ? 'grid-template-columns: repeat(' + columns + ', 1fr);' : ''}}"
+>
+  <view
+    wx:for="{{items}}"
+    wx:key="value"
+    class="ui-chip {{item.selected ? 'ui-chip-active' : ''}} {{size === 'sm' ? 'ui-chip-sm' : ''}}"
+    data-value="{{item.value}}"
+    bindtap="onTap"
+    hover-class="chip-hover"
+    aria-role="{{multiple ? 'checkbox' : 'radio'}}"
+    aria-checked="{{item.selected}}"
+  >
+    <view wx:if="{{item.color}}" class="ui-chip-dot" style="background: {{item.color}}"></view>
+    <text>{{item.label}}</text>
+  </view>
+</view>
