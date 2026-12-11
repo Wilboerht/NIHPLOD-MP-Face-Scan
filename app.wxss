@@ -18,15 +18,50 @@ page {
   --color-success: #3f8f5f;
   --color-success-strong: #357d51;
   --color-success-soft: rgba(63, 143, 95, 0.1);
+  --color-warning: #a56d18;
+  --color-warning-strong: #8a5a10;
+  --color-warning-soft: rgba(201, 145, 60, 0.12);
+  --color-info: #4e78b4;
+  --color-info-strong: #3f6194;
+  --color-info-soft: rgba(78, 120, 180, 0.12);
+  --color-hover: rgba(43, 43, 43, 0.03);
+  --color-overlay: rgba(24, 21, 18, 0.45);
   --color-border: rgba(43, 43, 43, 0.08);
   --color-warm: #f3ece4;
   --color-warm-soft: #f7f1e7;
   --color-placeholder: #efeae4;
   --color-logo-navy: #00263e;
+  /* 字号 */
+  --font-xs: 22rpx;
+  --font-sm: 24rpx;
+  --font-md: 28rpx;
+  --font-lg: 32rpx;
+  --font-xl: 40rpx;
+  /* 间距 */
+  --space-1: 8rpx;
+  --space-2: 16rpx;
+  --space-3: 24rpx;
+  --space-4: 32rpx;
+  --space-5: 40rpx;
+  --space-6: 48rpx;
+  --space-8: 64rpx;
+  /* 圆角 */
+  --radius-sm: 12rpx;
+  --radius-md: 16rpx;
+  --radius-lg: 24rpx;
+  --radius-xl: 32rpx;
+  --radius-pill: 999rpx;
   --radius-card: 20rpx;
   --radius-btn: 44rpx;
   --tap-min: 88rpx;
   --shadow-card: 0 2rpx 12rpx rgba(43, 43, 43, 0.03);
+  --shadow-float: 0 12rpx 32rpx rgba(43, 43, 43, 0.12);
+  /* 层级 */
+  --z-nav: 100;
+  --z-tabbar: 200;
+  --z-sheet: 900;
+  --z-toast: 1000;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
   background-color: var(--color-bg);
   color: var(--color-text);
   font-size: 28rpx;
@@ -45,6 +80,72 @@ page {
   padding: 28rpx;
   margin-bottom: 24rpx;
   box-shadow: var(--shadow-card);
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.card-subtitle {
+  margin-top: var(--space-1);
+  font-size: var(--font-sm);
+  line-height: 1.6;
+  color: var(--color-muted-strong);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row-between {
+  justify-content: space-between;
+}
+
+.row-label {
+  flex-shrink: 0;
+  font-size: var(--font-md);
+  color: var(--color-text);
+}
+
+.row-value {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-3);
+  text-align: right;
+  font-size: var(--font-sm);
+  color: var(--color-muted-strong);
+  word-break: break-all;
+}
+
+.row-arrow {
+  flex-shrink: 0;
+  margin-left: var(--space-1);
+  color: var(--color-arrow);
+  font-size: 36rpx;
+  line-height: 1;
+}
+
+.divider {
+  height: 1rpx;
+  background: var(--color-border);
+}
+
+.hint {
+  font-size: var(--font-sm);
+  line-height: 1.6;
+  color: var(--color-muted-strong);
+}
+
+.btn-text {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 8rpx;
+  color: var(--color-primary-strong);
+  font-size: var(--font-sm);
 }
 
 .btn-primary,
@@ -96,6 +197,20 @@ page {
   opacity: 0.5;
 }
 
+.btn-block,
+.btn-primary.btn-block,
+.btn-plain.btn-block,
+.btn-danger.btn-block {
+  width: 100%;
+}
+
+.btn-sm {
+  height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 24rpx;
+  font-size: var(--font-sm);
+}
+
 /* 去掉微信按钮默认描边，避免主色按钮上残留细线 */
 button::after {
   border: none;
@@ -104,6 +219,18 @@ button::after {
 .text-muted {
   color: var(--color-muted-strong);
   font-size: 24rpx;
+}
+
+.text-secondary {
+  color: var(--color-text-secondary);
+}
+
+.text-success {
+  color: var(--color-success-strong);
+}
+
+.text-danger {
+  color: var(--color-danger-strong);
 }
 
 .section-title {
@@ -158,6 +285,16 @@ button::after {
 }
 
 /* 通用表单输入与验证码行 */
+.field-label {
+  margin: 24rpx 0 8rpx;
+  font-size: 26rpx;
+  color: var(--color-text-secondary);
+}
+
+.req {
+  color: var(--color-danger-strong);
+}
+
 .field-input {
   display: flex;
   align-items: center;

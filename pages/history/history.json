@@ -1,6 +1,10 @@
 {
-  "navigationBarTitleText": "历史报告",
+  "navigationBarTitleText": "全部测肤报告",
   "enablePullDownRefresh": true,
   "onReachBottomDistance": 120,
-  "backgroundTextStyle": "dark"
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "ui-empty": "/components/ui-empty/ui-empty",
+    "ui-skeleton": "/components/ui-skeleton/ui-skeleton"
+  }
 }

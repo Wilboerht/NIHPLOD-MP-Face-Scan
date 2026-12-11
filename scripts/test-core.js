@@ -45,6 +45,7 @@ global.Page = (obj) => {
 };
 
 const config = require(path.join(ROOT, 'config.js'));
+const handoff = require(path.join(ROOT, 'utils/handoff.js'));
 const K = config.STORAGE_KEYS;
 const auth = require(path.join(ROOT, 'utils/auth.js'));
 const util = require(path.join(ROOT, 'utils/util.js'));
@@ -146,6 +147,44 @@ function baseSession() {
   storage['mp_flow_session_id'] = 'new';
   analyzingPage._faceAnalysis = null;
   assert(analyzingPage.loadPending('fp3') === true && analyzingPage._faceAnalysis === null && analyzingPage._faceReady === true, 'only faceReady loaded from pending');
+
+  // analyzing 重试回归：面部阶段已完成、本地照片被清理后，仍能只按答案 + 肤质复用 session
+  storage[K.PENDING_ANALYSIS] = {
+    sessionId: 's4',
+    fingerprint: 'fp-with-photo',
+    baseFingerprint: 'base4',
+    faceReady: true,
+    createdAt: Date.now(),
+  };
+  storage['mp_flow_session_id'] = 's4';
+  analyzingPage._faceAnalysis = null;
+  analyzingPage._faceReady = false;
+  assert(
+    analyzingPage.loadPending('fp-without-photo', 'base4', false) === true &&
+    analyzingPage._sessionId === 's4' &&
+    analyzingPage._faceReady === true &&
+    analyzingPage._needsNewSession === false,
+    'faceReady pending reused after local photo cleanup'
+  );
+  assert(
+    analyzingPage.loadPending('fp-with-another-photo', 'base4', true) === false &&
+    analyzingPage._needsNewSession === true,
+    'changed photo fingerprint still forces new session'
+  );
+  assert(
+    analyzingPage.loadPending('fp-without-photo', 'other-answers', false) === false,
+    'different answers do not reuse faceReady pending'
+  );
+  analyzingPage._sessionId = 's5';
+  analyzingPage._pendingFingerprint = 'fp5';
+  analyzingPage._pendingBaseFingerprint = 'base5';
+  analyzingPage.savePending();
+  assert(
+    storage[K.PENDING_ANALYSIS].sessionId === 's5' &&
+    storage[K.PENDING_ANALYSIS].baseFingerprint === 'base5',
+    'pending stores base fingerprint'
+  );
+
   assert(analyzingPage.errorActionFor({ isConsent: true }) === 'reconsent', 'consent error routed to reconsent');
   assert(analyzingPage.errorActionFor({ statusCode: 429 }) === 'home', 'quota error routed home');
   assert(analyzingPage.errorActionFor(null, 'FACE_REQUIRED') === 'retake', 'face error routed to retake');
@@ -272,6 +311,110 @@ function baseSession() {
   };
   const mergedMessages = advisorPage.mergeMessages.call(optimisticCtx, [mappedImage]);
   assert(mergedMessages.length === 1 && mergedMessages[0].id === 'm-img', 'advisor merge replaces optimistic image');
+
+  // 转人工意图：只识别明确命令，不把咨询/否定/转述误判为转人工
+  for (const text of [
+    '转人工',
+    '帮我转人工',
+    '麻烦帮我转接人工客服',
+    '请转人工，谢谢',
+    '我要人工客服',
+    '能帮我转人工吗？',
+    '人工客服在吗',
+    '找人工',
+    '真人客服',
+    '转人工吧',
+  ]) {
+    assert(handoff.isAdvisorHandoffRequest(text) === true, `handoff true: ${text}`);
+  }
+  for (const text of [
+    '人工客服几点上班？',
+    '人工客服周末在吗',
+    '人工客服怎么联系',
+    '你们有人工客服吗',
+    '我不想转人工',
+    '不用转人工',
+    '不需要人工客服',
+    '先不转人工',
+    '人工客服说让我等消息',
+    '转人工后还需要等多久',
+    '怎么转人工',
+    '如何转人工',
+  ]) {
+    assert(handoff.isAdvisorHandoffRequest(text) === false, `handoff false: ${text}`);
+  }
+
+  // 法律同意成功必须清掉卡片/loading，否则会停在“提交中”且无法再次提交
+  resetStorage(); baseSession();
+  advisorPage.data.legalConsentRequired = true;
+  advisorPage.data.legalConsentLoading = false;
+  advisorPage.data.error = 'old-error';
+  advisorPage._reportSessionId = '';
+  const originalFetchChat = advisorPage.fetchChat;
+  const originalStartPolling = advisorPage.startPolling;
+  advisorPage.fetchChat = function () { return Promise.resolve(); };
+  advisorPage.startPolling = function () {};
+  queue.push({ data: { success: true, data: {} } });
+  queue.push({ data: { success: true, data: {} } });
+  advisorPage.onAgreeLegalConsent();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert(
+    advisorPage.data.legalConsentRequired === false &&
+    advisorPage.data.legalConsentLoading === false &&
+    advisorPage.data.error === '',
+    'legal consent success clears card/loading'
+  );
+  advisorPage.fetchChat = originalFetchChat;
+  advisorPage.startPolling = originalStartPolling;
+
+  // 退出登录/401：清空头部权益、档案、待发图片与草稿
+  advisorPage.data.messages = [{ id: 'm1' }];
+  advisorPage.data.membershipLabel = '金卡会员';
+  advisorPage.data.membershipLevel = 'GOLD';
+  advisorPage.data.profileEntries = [{ key: '肤质', value: '干性' }];
+  advisorPage.data.pendingImage = { localPath: 'x' };
+  advisorPage.data.input = 'draft';
+  advisorPage.data.hasReportContext = true;
+  advisorPage._userId = 'u1';
+  advisorPage._sendSeq = 0;
+  advisorPage._fetchSeq = 0;
+  advisorPage._pendingImageSeq = 0;
+  advisorPage._failedPayloads = { c1: { content: 'x' } };
+  advisorPage.clearSignedOutState({
+    clearMessages: true,
+    clearIdentity: true,
+    clearReportContext: true,
+  });
+  assert(advisorPage.data.notLoggedIn === true, 'signed-out sets login state');
+  assert(advisorPage.data.messages.length === 0, 'signed-out clears messages');
+  assert(advisorPage.data.membershipLabel === '' && advisorPage.data.membershipLevel === '', 'signed-out clears membership header');
+  assert(advisorPage.data.profileEntries.length === 0 && advisorPage.data.showProfile === false, 'signed-out clears profile');
+  assert(advisorPage.data.pendingImage === null && advisorPage.data.input === '', 'signed-out clears draft and pending image');
+  assert(advisorPage.data.hasReportContext === false, 'signed-out hides report context');
+  assert(advisorPage._userId === '', 'signed-out clears identity');
+
+  // 同一账号重新登录：只清 transient loading，不清消息
+  advisorPage.data.messages = [{ id: 'm2' }];
+  advisorPage.data.sending = true;
+  advisorPage.data.sendingImage = true;
+  advisorPage.data.handoffLoading = true;
+  advisorPage.data.consentLoading = true;
+  advisorPage.data.legalConsentLoading = true;
+  advisorPage.data.loadingEarlier = true;
+  advisorPage._sending = true;
+  advisorPage._pendingHandoffAt = Date.now();
+  advisorPage.resetTransientLoadingState();
+  assert(advisorPage.data.messages.length === 1, 'same-user epoch change keeps messages');
+  assert(
+    advisorPage.data.sending === false &&
+    advisorPage.data.sendingImage === false &&
+    advisorPage.data.handoffLoading === false &&
+    advisorPage.data.consentLoading === false &&
+    advisorPage.data.legalConsentLoading === false &&
+    advisorPage.data.loadingEarlier === false,
+    'same-user epoch change clears transient loading'
+  );
+  assert(advisorPage._pendingHandoffAt === 0, 'same-user epoch change clears handoff marker');
 
   if (failures > 0) {
     console.error(`\n${failures} test(s) failed`);

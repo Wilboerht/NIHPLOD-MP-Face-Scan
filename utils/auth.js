@@ -212,6 +212,7 @@ function clearFlowState() {
   wx.removeStorageSync(KEYS.ANSWERS_SAVED_AT);
   wx.removeStorageSync(KEYS.SKIN_STATE);
   wx.removeStorageSync(KEYS.LATEST_SESSION);
+  wx.removeStorageSync(KEYS.LATEST_SESSION_OWNER);
   wx.removeStorageSync(KEYS.PENDING_ANALYSIS);
   wx.removeStorageSync('mp_flow_session_id');
   wx.removeStorageSync('mp_analytics_session_id');

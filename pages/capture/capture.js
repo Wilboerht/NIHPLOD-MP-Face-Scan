@@ -57,10 +57,10 @@ var VK_POINTS = {
 // 步骤：front（正脸）→ right（右转）→ left（左转）→ chin（抬头）
 var STEP_ORDER = ['front', 'right', 'left', 'chin'];
 var STEP_CONFIG = {
-  front: { label: '正脸', instruction: '请正对镜头' },
-  right: { label: '右转', instruction: '请缓慢向右转头' },
-  left: { label: '左转', instruction: '请缓慢向左转头' },
-  chin: { label: '抬头', instruction: '请微微抬头露出下颚' },
+  front: { label: '正脸', instruction: '请正对镜头', arrow: '', tip: '眼睛平视，面部居中' },
+  right: { label: '右转', instruction: '请缓慢向右转头', arrow: '→', tip: '鼻尖转向画面右侧' },
+  left: { label: '左转', instruction: '请缓慢向左转头', arrow: '←', tip: '鼻尖转向画面左侧' },
+  chin: { label: '抬头', instruction: '请微微抬头露出下颚', arrow: '↑', tip: '下巴微抬，不要耸肩' },
 };
 
 // 基础库版本比较：v1 < v2 返回 -1
@@ -103,6 +103,8 @@ definePage({
     steps: [],
     stepIndex: 0,
     instruction: '',
+    poseArrow: '',
+    poseTip: '',
     statusHint: '',       // searching / adjusting / holding 的展示文案
     mode: 'auto',         // auto（VK 自动拍摄）| manual（降级：全手动）
     showManualBtn: false, // 5s 未到位或手动模式下显示快门
@@ -481,6 +483,8 @@ definePage({
       steps: steps,
       stepIndex: index,
       instruction: STEP_CONFIG[order[index]].instruction,
+      poseArrow: STEP_CONFIG[order[index]].arrow,
+      poseTip: STEP_CONFIG[order[index]].tip,
       statusHint: '',
       showManualBtn: this.data.mode === 'manual',
     });
@@ -682,7 +686,8 @@ definePage({
     }
   },
 
-  onSkinStateTap: function (e) {
-    this.setData({ skinState: e.currentTarget.dataset.value });
+  onSkinStateChange: function (event) {
+    var value = event && event.detail ? event.detail.value : '';
+    if (value) this.setData({ skinState: value });
   },
 });

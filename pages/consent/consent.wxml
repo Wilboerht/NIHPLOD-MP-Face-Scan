@@ -1,20 +1,24 @@
 <view class="page">
-  <view wx:if="{{loading}}" class="loading-card">
-    <view class="skeleton"></view>
-    <view class="skeleton short"></view>
+  <view wx:if="{{loading}}" class="card consent-skeleton">
+    <ui-skeleton rows="{{[1,2]}}" />
   </view>
 
-  <view wx:elif="{{notLoggedIn}}" class="card empty-card">
-    <view class="empty-title">登录后管理授权</view>
-    <view class="hint">登录后可以查看并撤回隐私政策、服务条款与护肤顾问 AI 处理同意。</view>
-    <button class="btn-primary" bindtap="onGoLogin">去登录</button>
-  </view>
+  <ui-empty
+    wx:elif="{{notLoggedIn}}"
+    title="登录后管理授权"
+    desc="登录后可以查看并撤回隐私政策、服务条款与护肤顾问 AI 处理同意"
+    action-text="微信一键登录"
+    bind:action="onGoLogin"
+  />
 
-  <view wx:elif="{{error}}" class="card empty-card">
-    <view class="empty-title">加载失败</view>
-    <view class="hint">{{error}}</view>
-    <button class="btn-plain" bindtap="onRetry">重新加载</button>
-  </view>
+  <ui-empty
+    wx:elif="{{error}}"
+    title="加载失败"
+    desc="{{error}}"
+    action-text="重新加载"
+    action-type="plain"
+    bind:action="onRetry"
+  />
 
   <block wx:else>
     <view class="section-title">隐私政策与服务条款</view>

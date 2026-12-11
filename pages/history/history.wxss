@@ -1,3 +1,7 @@
+.history-skeleton {
+  padding: 32rpx 28rpx;
+}
+
 .item {
   display: flex;
   align-items: center;

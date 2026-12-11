@@ -29,6 +29,10 @@ definePage({
     ratingStars: [1, 2, 3, 4, 5],
     skinFeelOptions: SKIN_FEEL_OPTIONS,
     effectOptions: EFFECT_OPTIONS,
+    repurchaseOptions: [
+      { value: 'yes', label: '愿意' },
+      { value: 'no', label: '暂不' },
+    ],
     skinFeel: '',
     effect: '',
     repurchase: null,
@@ -36,20 +40,13 @@ definePage({
     submitting: false,
   },
 
-  onLoad: function () {
-    this._authRedirected = false;
-  },
+  onLoad: function () {},
 
   onShow: function () {
     if (!auth.isLoggedIn()) {
       this.setData({ loading: false, notLoggedIn: true, items: [] });
-      if (!this._authRedirected) {
-        this._authRedirected = true;
-        wx.navigateTo({ url: '/pages/login/login' });
-      }
       return;
     }
-    this._authRedirected = false;
     this.setData({ notLoggedIn: false });
     this.loadPending();
   },
@@ -106,19 +103,19 @@ definePage({
     this.setData({ rating: Number(e.currentTarget.dataset.value) || 0 });
   },
 
-  onSkinFeel: function (e) {
-    var value = e.currentTarget.dataset.value;
-    this.setData({ skinFeel: this.data.skinFeel === value ? '' : value });
+  onSkinFeelChange: function (event) {
+    var value = event && event.detail ? event.detail.value : '';
+    this.setData({ skinFeel: typeof value === 'string' ? value : '' });
   },
 
-  onEffect: function (e) {
-    var value = e.currentTarget.dataset.value;
-    this.setData({ effect: this.data.effect === value ? '' : value });
+  onEffectChange: function (event) {
+    var value = event && event.detail ? event.detail.value : '';
+    this.setData({ effect: typeof value === 'string' ? value : '' });
   },
 
-  onRepurchase: function (e) {
-    var value = e.currentTarget.dataset.value === 'yes';
-    this.setData({ repurchase: this.data.repurchase === value ? null : value });
+  onRepurchaseChange: function (event) {
+    var value = event && event.detail ? event.detail.value : '';
+    this.setData({ repurchase: value === 'yes' ? true : value === 'no' ? false : null });
   },
 
   noop: function () {},

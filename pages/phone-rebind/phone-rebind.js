@@ -1,12 +1,14 @@
 // 换绑手机号：双向短信验证（当前号验证身份 + 新号验证归属）
 // 成功后主站撤销全部 OAuth 会话 → 清本地态回登录页
 var request = require('../../utils/request.js').request;
+var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
 var definePage = require('../../utils/page.js').definePage;
 
 definePage({
   data: {
     loading: true,
+    notLoggedIn: false,
     loadError: false,
     phoneLabel: '',
     hasRealPhone: false,
@@ -21,7 +23,22 @@ definePage({
 
   onLoad: function () {
     this._cdTimer = null;
+    if (!auth.isLoggedIn()) {
+      this.setData({ loading: false, notLoggedIn: true });
+      return;
+    }
     this.load();
+  },
+
+  onShow: function () {
+    if (!this.data.notLoggedIn) return;
+    if (!auth.isLoggedIn()) return;
+    this.setData({ notLoggedIn: false, loading: true });
+    this.load();
+  },
+
+  onGoLogin: function () {
+    wx.navigateTo({ url: '/pages/login/login' });
   },
 
   load: function () {

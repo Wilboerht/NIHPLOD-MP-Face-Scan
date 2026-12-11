@@ -1,10 +1,14 @@
+.index-page {
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+}
+
 .hero {
   text-align: center;
-  padding: 72rpx 0 48rpx;
+  padding: 40rpx 0 32rpx;
 }
 
 .brand {
-  font-size: 72rpx;
+  font-size: 68rpx;
   font-weight: 700;
   letter-spacing: 8rpx;
   color: var(--color-logo-navy);
@@ -12,57 +16,127 @@
 
 .slogan {
   font-size: 30rpx;
-  margin-top: 24rpx;
+  margin-top: 20rpx;
   color: var(--color-text-secondary);
 }
 
 .desc {
   font-size: 24rpx;
-  margin-top: 16rpx;
+  margin-top: 12rpx;
+  color: var(--color-muted-strong);
+}
+
+.greeting {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52rpx;
+  margin-top: 24rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft-2);
+  color: var(--color-primary-strong);
+  font-size: 24rpx;
+}
+
+.recent-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 24rpx;
+  padding: 24rpx 28rpx;
+  border: 1rpx solid rgba(138, 109, 75, 0.1);
+}
+
+.recent-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.recent-label {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.recent-meta {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: var(--color-text-secondary);
+}
+
+.recent-time {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+}
+
+.recent-score {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  color: var(--color-logo-navy);
+}
+
+.recent-score-num {
+  font-size: 56rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.recent-score-unit {
+  margin-left: 4rpx;
+  font-size: 22rpx;
   color: var(--color-muted-strong);
 }
 
 .start-btn {
-  margin: 0;
+  margin: 8rpx 0 0;
 }
 
-.privacy-line {
-  margin: 20rpx 0 0;
+.start-hint {
+  margin: 12rpx 0 4rpx;
   text-align: center;
-  line-height: 1.7;
-}
-
-.privacy-link {
-  color: var(--color-primary-strong);
-}
-
-.privacy-warn {
-  margin: 20rpx 0 0;
-  padding: 20rpx 24rpx;
-  border-radius: 16rpx;
-  background: var(--color-warm);
-  color: var(--color-primary-strong);
-  font-size: 24rpx;
-  text-align: center;
-}
-
-.privacy-agree {
-  margin-left: 12rpx;
-  color: var(--color-primary-strong);
-  text-decoration: underline;
+  font-size: 22rpx;
 }
 
 .prep-card {
-  margin-top: 24rpx;
-  margin-bottom: 24rpx;
+  margin-top: 28rpx;
   background: var(--color-warm);
   box-shadow: none;
+}
+
+.prep-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88rpx;
 }
 
 .prep-title {
   font-size: 28rpx;
   font-weight: 600;
-  margin-bottom: 12rpx;
+}
+
+.prep-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  color: var(--color-primary-strong);
+  font-size: 24rpx;
+}
+
+.prep-chevron {
+  display: inline-block;
+  font-size: 32rpx;
+  line-height: 1;
+  transition: transform 0.2s var(--ease-out);
+}
+
+.prep-chevron.open {
+  transform: rotate(90deg);
+}
+
+.prep-list {
+  padding: 2rpx 0 8rpx;
 }
 
 .prep-row {
@@ -84,55 +158,65 @@
   background: var(--color-primary);
 }
 
-.history-entry {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 100rpx;
-  margin: 0 0 16rpx;
-  padding: 0 28rpx;
-  background: var(--color-card);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+.ai-disclaimer {
+  margin: 32rpx 8rpx 8rpx;
+  text-align: center;
+  font-size: 22rpx;
+  line-height: 1.7;
 }
 
-.history-entry:last-of-type {
-  margin-bottom: 0;
+.privacy-line {
+  margin: 8rpx 0 0;
+  text-align: center;
+  line-height: 1.8;
+  font-size: 22rpx;
 }
 
-.arrow {
-  color: var(--color-arrow);
-  font-size: 36rpx;
-}
-
-.hello {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 16rpx;
-  margin-top: 40rpx;
-}
-
-.edit-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap-min);
-  padding: 0 20rpx;
-  font-size: 24rpx;
+.privacy-link {
   color: var(--color-primary-strong);
-  border: 2rpx solid var(--color-primary-strong);
-  border-radius: 999rpx;
+  padding: 0 2rpx;
 }
 
-.sensitive-consent {
+/* 底部同意 Sheet */
+.consent-block {
+  padding-top: 4rpx;
+}
+
+.consent-row {
   display: flex;
   align-items: flex-start;
-  gap: 12rpx;
-  margin: 24rpx 24rpx 8rpx;
-  padding: 20rpx 24rpx;
-  border-radius: 16rpx;
-  background: rgba(61, 68, 48, 0.06);
+  gap: 16rpx;
+  min-height: 96rpx;
+  margin-bottom: 16rpx;
+  padding: 20rpx 22rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-warm-soft);
+  box-sizing: border-box;
+}
+
+.consent-row checkbox {
+  flex-shrink: 0;
+  margin-top: 3rpx;
+  transform: scale(0.88);
+  transform-origin: left top;
+}
+
+.consent-text {
+  flex: 1;
+  min-width: 0;
   font-size: 24rpx;
-  line-height: 1.6;
+  line-height: 1.7;
   color: var(--color-text-secondary);
+}
+
+.consent-actions {
+  padding-top: 4rpx;
+}
+
+.consent-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80rpx;
+  font-size: 24rpx;
 }

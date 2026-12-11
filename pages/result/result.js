@@ -154,6 +154,7 @@ function buildBuyOptions(links) {
 definePage({
   data: {
     loading: true,
+    notLoggedIn: false,
     loadError: '',
     sessionId: '',
     nickname: '',
@@ -184,6 +185,7 @@ definePage({
     skinAgeRange: '',
     dataSourceLabel: '',
     skinStateLabel: '',
+    activeSection: 'sec-overview',
   },
 
   onLoad: function (options) {
@@ -194,11 +196,32 @@ definePage({
 
     var sessionId = (options && options.sessionId) || wx.getStorageSync(KEYS.LATEST_SESSION) || '';
     this.setData({ sessionId: sessionId });
+
+    if (!auth.isLoggedIn()) {
+      this.setData({ loading: false, notLoggedIn: true });
+      return;
+    }
     if (!sessionId) {
       this.setData({ loading: false, loadError: '缺少报告参数' });
       return;
     }
+    this.loadReport(sessionId);
+  },
 
+  onShow: function () {
+    if (!this.data.notLoggedIn) return;
+    if (!auth.isLoggedIn()) return;
+    this.setData({ notLoggedIn: false, loading: true, loadError: '' });
+    var sessionId = this.data.sessionId || wx.getStorageSync(KEYS.LATEST_SESSION) || '';
+    if (!sessionId) {
+      this.setData({ loading: false, loadError: '缺少报告参数' });
+      return;
+    }
+    this.setData({ sessionId: sessionId });
+    this.loadReport(sessionId);
+  },
+
+  loadReport: function (sessionId) {
     var cachedView = reportView.getCachedView(sessionId);
     if (cachedView) {
       this.renderView(cachedView);
@@ -962,12 +985,58 @@ definePage({
 
   onGoAdvisor: function () {
     var sessionId = this.data.sessionId || '';
-    var url = '/pages/advisor/advisor' + (sessionId ? '?reportSessionId=' + encodeURIComponent(sessionId) : '');
-    wx.navigateTo({ url: url });
+    if (sessionId) {
+      try {
+        var currentUser = auth.getUser() || {};
+        wx.setStorageSync(config.STORAGE_KEYS.ADVISOR_REPORT_CONTEXT, {
+          sessionId: sessionId,
+          at: Date.now(),
+          owner: currentUser.id ? String(currentUser.id) : '',
+        });
+      } catch (e) {}
+    }
+    wx.switchTab({
+      url: '/pages/advisor/advisor',
+      fail: function () {
+        wx.reLaunch({ url: '/pages/advisor/advisor' });
+      },
+    });
+  },
+
+  onGoLogin: function () {
+    wx.navigateTo({ url: '/pages/login/login' });
   },
 
   onBackHome: function () {
-    wx.reLaunch({ url: '/pages/index/index' });
+    wx.switchTab({
+      url: '/pages/index/index',
+      fail: function () {
+        wx.reLaunch({ url: '/pages/index/index' });
+      },
+    });
+  },
+
+  onJumpSection: function (e) {
+    var target = e && e.currentTarget && e.currentTarget.dataset
+      ? e.currentTarget.dataset.target
+      : '';
+    if (!target) return;
+    this.setData({ activeSection: target });
+    wx.createSelectorQuery()
+      .select('#' + target)
+      .boundingClientRect()
+      .selectViewport()
+      .scrollOffset()
+      .exec(function (res) {
+        var rect = res && res[0];
+        var viewport = res && res[1];
+        if (!rect || !viewport) return;
+        var navOffset = 56;
+        wx.pageScrollTo({
+          scrollTop: Math.max(0, rect.top + (viewport.scrollTop || 0) - navOffset),
+          duration: 280,
+        });
+      });
   },
 
   onShareAppMessage: function () {

@@ -43,6 +43,12 @@ function hashString(value) {
   return (hash >>> 0).toString(16);
 }
 
+// 答案 + 肤质指纹：照片已被本地清理时，用它判断是否还能复用已完成的人脸结果
+function buildBaseFingerprint(answers, skinState) {
+  var raw = stableStringify(answers || {}) + '|' + (skinState || '');
+  return 'fp:' + hashString(raw) + ':' + raw.length;
+}
+
 function buildFingerprint(answers, skinState, faceImagePath) {
   var raw = stableStringify(answers || {}) + '|' + (skinState || '') + '|' + (faceImagePath || '');
   return 'fp:' + hashString(raw) + ':' + raw.length;
@@ -67,13 +73,11 @@ definePage({
     this._faceReady = false;
     this._needsNewSession = false;
     this._pendingFingerprint = '';
+    this._pendingBaseFingerprint = '';
     this._textAttempts = 0;
     this._faceRequiredRetried = false;
     if (!auth.isLoggedIn()) {
-      this.setData({ running: false, error: '请先登录后开始分析', stageText: '分析未完成' });
-      setTimeout(function () {
-        wx.reLaunch({ url: '/pages/index/index' });
-      }, 1200);
+      wx.reLaunch({ url: '/pages/index/index' });
       return;
     }
     // 账号切换防御：属于其他账号的待恢复会话/照片先清理，避免跨账号复用
@@ -129,13 +133,20 @@ definePage({
   // --------------------------------------------------------------------------
   // 失败会话暂存：退出页面/重试时复用同一个 sessionId 与服务端预占
   // --------------------------------------------------------------------------
-  loadPending: function (fingerprint) {
+  loadPending: function (fingerprint, baseFingerprint, hasPhoto) {
     this._needsNewSession = false;
     try {
       var pending = wx.getStorageSync(KEYS.PENDING_ANALYSIS);
       if (!pending || !pending.sessionId) return false;
       var flowId = analytics.getFlowSessionId();
-      if (pending.fingerprint !== fingerprint) {
+      var exactMatch = pending.fingerprint === fingerprint;
+      // 面部阶段完成后本地照片会被立即清理：照片缺失时允许仅按答案 + 肤质复用，
+      // 避免 analyze 失败后的重试被“照片数据缺失”阻断，也避免重复调用人脸 AI。
+      var faceOnlyMatch = !hasPhoto &&
+        pending.faceReady === true &&
+        !!baseFingerprint &&
+        pending.baseFingerprint === baseFingerprint;
+      if (!exactMatch && !faceOnlyMatch) {
         // 旧会话与当前答题/照片不一致；若 flow 也指向旧会话，必须换新的分析 session
         if (flowId && pending.sessionId === flowId) this._needsNewSession = true;
         return false;
@@ -145,9 +156,15 @@ definePage({
         if (flowId && pending.sessionId === flowId) this._needsNewSession = true;
         return false;
       }
-      this._sessionId = pending.sessionId;
-      this._faceReady = pending.faceReady === true ||
+      var faceReady = pending.faceReady === true ||
         !!(pending.faceAnalysis && pending.faceAnalysis.status !== 'analyzing');
+      if (!hasPhoto && !faceReady) {
+        // 没有照片且面部阶段未完成，无法继续；交给 run() 统一提示重拍
+        if (flowId && pending.sessionId === flowId) this._needsNewSession = true;
+        return false;
+      }
+      this._sessionId = pending.sessionId;
+      this._faceReady = faceReady;
       return true;
     } catch (e) {
       return false;
@@ -158,13 +175,17 @@ definePage({
     if (!this._sessionId || !this._pendingFingerprint) return;
     try {
       var previous = wx.getStorageSync(KEYS.PENDING_ANALYSIS) || null;
-      var createdAt = previous && previous.fingerprint === this._pendingFingerprint
-        ? (previous.createdAt || Date.now())
-        : Date.now();
-      // 只持久化“面部阶段已完成”标记，不落完整面部分析健康数据；重试由服务端复用结果
+      var sameFlow = previous && (
+        previous.fingerprint === this._pendingFingerprint ||
+        (!!this._pendingBaseFingerprint && previous.baseFingerprint === this._pendingBaseFingerprint)
+      );
+      var createdAt = sameFlow ? (previous.createdAt || Date.now()) : Date.now();
+      // 只持久化“面部阶段已完成”标记，不落完整面部分析健康数据；重试由服务端复用结果。
+      // baseFingerprint 用于照片清理后（面部分析已完成）继续复用同一 session。
       wx.setStorageSync(KEYS.PENDING_ANALYSIS, {
         sessionId: this._sessionId,
         fingerprint: this._pendingFingerprint,
+        baseFingerprint: this._pendingBaseFingerprint || '',
         faceReady: !!(this._faceReady || this._faceAnalysis),
         createdAt: createdAt,
       });
@@ -225,16 +246,19 @@ definePage({
 
     var skinState = wx.getStorageSync(KEYS.SKIN_STATE) || undefined;
     var faceImagePath = wx.getStorageSync(KEYS.FACE_IMAGE_PATH) || '';
-    if (!faceImagePath) {
-      self.fail('照片数据缺失，请返回重拍', 'retake');
-      return;
-    }
     var fingerprint = buildFingerprint(answers, skinState, faceImagePath);
+    var baseFingerprint = buildBaseFingerprint(answers, skinState);
 
     // 同一份答案 + 同一张照片 + 未过期：复用失败会话（服务端幂等，不重复扣次）。
+    // 面部阶段已完成但本地照片已清理时，按答案 + 肤质复用（loadPending 内判断）。
     // 指纹不一致（改答案/重拍）必须走新会话，否则服务端会复用旧的面部结果/旧报告。
-    var reused = self.loadPending(fingerprint);
+    var reused = self.loadPending(fingerprint, baseFingerprint, !!faceImagePath);
     if (!reused) {
+      if (!faceImagePath) {
+        // 没有照片且没有可复用的已完成面部结果：只能重拍
+        self.fail('照片数据缺失，请返回重拍', 'retake');
+        return;
+      }
       if (self._needsNewSession) {
         // pending 已过期/已被旧流占用：生成全新分析 session，避免命中旧报告或旧面部结果
         self._sessionId = uuid();
@@ -249,6 +273,7 @@ definePage({
 
     var sessionId = self._sessionId;
     self._pendingFingerprint = fingerprint;
+    self._pendingBaseFingerprint = baseFingerprint;
     self.savePending();
     if (!self._analyticsStarted) {
       self._analyticsStarted = true;
@@ -341,7 +366,11 @@ definePage({
         if (self._faceAnalysis && !result.faceAnalysis) result.faceAnalysis = self._faceAnalysis;
         result.sessionId = sessionId;
         // 只记录最近会话；完整报告不再写入本地，减少敏感数据留存
-        try { wx.setStorageSync(KEYS.LATEST_SESSION, sessionId); } catch (e) {}
+        try {
+          wx.setStorageSync(KEYS.LATEST_SESSION, sessionId);
+          var latestUser = auth.getUser() || {};
+          if (latestUser.id) wx.setStorageSync(KEYS.LATEST_SESSION_OWNER, String(latestUser.id));
+        } catch (e) {}
         try {
           var cacheKeys = wx.getStorageInfoSync().keys || [];
           for (var ci = 0; ci < cacheKeys.length; ci++) {

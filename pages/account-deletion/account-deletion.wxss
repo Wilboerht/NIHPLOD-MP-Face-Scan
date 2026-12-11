@@ -104,3 +104,7 @@
 .warn-card .card-title {
   color: var(--color-danger-strong);
 }
+
+.deletion-skeleton {
+  padding: 32rpx 28rpx;
+}

@@ -13,6 +13,7 @@
   width: 100%;
   flex: 1;
   min-height: 360rpx;
+  overflow: hidden;
   background: var(--color-text);
 }
 
@@ -50,6 +51,7 @@
   height: 560rpx;
   border: 4rpx dashed rgba(255, 255, 255, 0.9);
   border-radius: 50%;
+  box-shadow: 0 0 0 2000rpx rgba(20, 18, 16, 0.18);
   pointer-events: none;
 }
 
@@ -87,6 +89,18 @@
   font-size: 34rpx;
   font-weight: 600;
   padding: 28rpx 32rpx 4rpx;
+}
+
+.instruction-arrow {
+  display: inline-block;
+  margin-right: 12rpx;
+  color: var(--color-primary);
+}
+
+.pose-tip {
+  text-align: center;
+  font-size: 24rpx;
+  padding: 0 32rpx;
 }
 
 .status-hint {

@@ -119,7 +119,7 @@ definePage({
   },
 
   onGoAdvisor: function () {
-    wx.navigateTo({ url: '/pages/advisor/advisor' });
+    wx.switchTab({ url: '/pages/advisor/advisor' });
   },
 
   onRevokeLegal: function () {
@@ -173,7 +173,7 @@ definePage({
     if (self.data.actionLoading) return;
     wx.showModal({
       title: '撤回 AI 处理同意',
-      content: '撤回后，护肤顾问将停止使用 AI 生成建议；人工顾问不受影响，可随时重新同意。是否撤回？',
+      content: '撤回后，护肤顾问将停止使用 AI 生成建议；钻石卡人工专属顾问不受影响，可随时重新同意。是否撤回？',
       confirmText: '撤回',
       confirmColor: '#b84b47',
       success: function (result) {

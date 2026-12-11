@@ -10,7 +10,7 @@
     <view class="value-row">同步会员权益和测肤次数</view>
   </view>
 
-  <button wx:if="{{!needBinding}}" class="btn-primary" loading="{{loading}}" disabled="{{loading}}" bindtap="onLogin">
+  <button wx:if="{{!needBinding}}" class="btn-primary btn-block" loading="{{loading}}" disabled="{{loading}}" bindtap="onLogin">
     微信一键登录
   </button>
 
@@ -20,7 +20,7 @@
       <view class="bind-title">还差一步</view>
       <view class="bind-desc">首次使用需要绑定手机号，用于保存你的测肤档案</view>
     </view>
-    <button class="btn-primary" loading="{{loading}}" disabled="{{loading}}" open-type="getPhoneNumber" bindgetphonenumber="onGetPhoneNumber">
+    <button class="btn-primary btn-block" loading="{{loading}}" disabled="{{loading}}" open-type="getPhoneNumber" bindgetphonenumber="onGetPhoneNumber">
       手机号一键绑定
     </button>
 
@@ -33,14 +33,14 @@
           {{smsCounting > 0 ? smsCounting + 's' : '获取验证码'}}
         </button>
       </view>
-      <button class="btn-secondary sms-bind" loading="{{smsBinding}}" disabled="{{smsBinding}}" bindtap="onSmsBind">
+      <button class="btn-plain btn-block sms-bind" loading="{{smsBinding}}" disabled="{{smsBinding}}" bindtap="onSmsBind">
         使用短信验证码绑定
       </button>
     </view>
   </block>
 
   <view class="text-muted protocol">
-    登录即代表你同意
+    登录后需阅读并同意
     <text class="protocol-link" bindtap="onOpenTerms">《用户协议》</text>
     与
     <text class="protocol-link" bindtap="onOpenPrivacy">《隐私政策》</text>

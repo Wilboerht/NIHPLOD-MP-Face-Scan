@@ -67,8 +67,10 @@ module.exports = {
     FACE_IMAGE_SIDE_PATHS: 'mp_face_image_side_paths',
     RESULT_PREFIX: 'mp_result_',
     LATEST_SESSION: 'mp_latest_session',
+    LATEST_SESSION_OWNER: 'mp_latest_session_owner',
     PENDING_ANALYSIS: 'mp_pending_analysis',
     PENDING_ROUTE: 'mp_pending_route',
     FLOW_OWNER: 'mp_flow_owner',
+    ADVISOR_REPORT_CONTEXT: 'mp_advisor_report_context',
   },
 };

@@ -1,12 +1,14 @@
 // 密码管理：修改（旧密码验证）/ 首次设置（短信验证码）
 // 成功后主站撤销全部 OAuth 会话 → 清本地态回登录页
 var request = require('../../utils/request.js').request;
+var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
 var definePage = require('../../utils/page.js').definePage;
 
 definePage({
   data: {
     loading: true,
+    notLoggedIn: false,
     hasPassword: null,
     mode: 'change', // change（修改）| set（短信验证码设置）
     oldPassword: '',
@@ -20,9 +22,28 @@ definePage({
   },
 
   onLoad: function () {
-    var self = this;
     this._cdTimer = null;
     this._unloaded = false;
+    if (!auth.isLoggedIn()) {
+      this.setData({ loading: false, notLoggedIn: true });
+      return;
+    }
+    this.loadProfile();
+  },
+
+  onShow: function () {
+    if (!this.data.notLoggedIn) return;
+    if (!auth.isLoggedIn()) return;
+    this.setData({ notLoggedIn: false, loading: true });
+    this.loadProfile();
+  },
+
+  onGoLogin: function () {
+    wx.navigateTo({ url: '/pages/login/login' });
+  },
+
+  loadProfile: function () {
+    var self = this;
     account.fetchProfile().then(function (p) {
       if (self._unloaded) return;
       self.setData({

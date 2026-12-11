@@ -3,6 +3,30 @@
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
+.archive-skeleton {
+  padding: 32rpx 28rpx;
+}
+
+.checkin-form {
+  padding-bottom: 8rpx;
+}
+
+.form-tag-group {
+  margin-top: 12rpx;
+}
+
+.checkin-actions {
+  padding-top: 4rpx;
+}
+
+.checkin-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80rpx;
+  font-size: 24rpx;
+}
+
 .state-btn {
   margin: 40rpx auto 0;
   width: 300rpx;
@@ -129,6 +153,17 @@
 
 .more-arrow {
   font-size: 30rpx;
+  color: var(--color-arrow);
+}
+
+.all-tests-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 100rpx;
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  color: var(--color-primary-strong);
 }
 
 /* 打卡色带 */

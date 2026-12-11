@@ -2,7 +2,11 @@
   min-height: 100vh;
   padding: 24rpx 28rpx calc(40rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
-  background: #f7f5f2;
+  background: var(--color-bg);
+}
+
+.consent-skeleton {
+  padding: 32rpx 28rpx;
 }
 
 .loading-card {
@@ -32,7 +36,7 @@
 .empty-title {
   font-size: 32rpx;
   font-weight: 600;
-  color: #2b2b2b;
+  color: var(--color-text);
   margin-bottom: 16rpx;
 }
 
@@ -80,7 +84,7 @@
 }
 
 .link {
-  color: #8a6d4b;
+  color: var(--color-primary);
   text-decoration: underline;
   font-size: 26rpx;
 }

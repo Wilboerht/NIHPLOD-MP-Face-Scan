@@ -25,20 +25,41 @@
     "backgroundColor": "#f7f5f2",
     "backgroundTextStyle": "dark"
   },
-  "permission": {
-    "scope.camera": {
-      "desc": "用于拍摄面部照片进行 AI 肤质分析"
-    },
-    "scope.writePhotosAlbum": {
-      "desc": "用于保存测肤证书到相册"
-    }
+  "tabBar": {
+    "color": "#8a837b",
+    "selectedColor": "#8a6d4b",
+    "backgroundColor": "#f7f5f2",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "images/tabbar/home-normal.png",
+        "selectedIconPath": "images/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/archive/archive",
+        "text": "档案",
+        "iconPath": "images/tabbar/archive-normal.png",
+        "selectedIconPath": "images/tabbar/archive-active.png"
+      },
+      {
+        "pagePath": "pages/advisor/advisor",
+        "text": "顾问",
+        "iconPath": "images/tabbar/advisor-normal.png",
+        "selectedIconPath": "images/tabbar/advisor-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+        "iconPath": "images/tabbar/profile-normal.png",
+        "selectedIconPath": "images/tabbar/profile-active.png"
+      }
+    ]
   },
   "style": "v2",
   "__usePrivacyCheck__": true,
   "lazyCodeLoading": "requiredComponents",
-  "navigateToMiniProgramAppIdList": [
-    "wx9fb8f3d1c719c4ed"
-  ],
   "networkTimeout": {
     "request": 100000,
     "uploadFile": 100000,

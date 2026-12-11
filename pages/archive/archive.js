@@ -96,8 +96,8 @@ definePage({
     formIsEdit: false,
     saving: false,
     stateOptions: [],
-    skinTagList: [],
-    situationTagList: [],
+    skinTagOptions: [],
+    situationTagOptions: [],
   },
 
   onLoad: function () {
@@ -108,14 +108,24 @@ definePage({
     this._deleting = false;
     this._seq = { entries: 0, tests: 0, trends: 0, form: 0 };
     var stateOptions = STATE_KEYS.map(function (key) {
-      return { key: key, label: STATE_META[key].label, color: STATE_META[key].color };
+      return { key: key, value: key, label: STATE_META[key].label, color: STATE_META[key].color };
     });
-    this.setData({ stateOptions: stateOptions });
-    this.refreshTagList([]);
+    var toChipOptions = function (list) {
+      return list.map(function (label) {
+        return { value: label, label: label };
+      });
+    };
+    this.setData({
+      stateOptions: stateOptions,
+      skinTagOptions: toChipOptions(SKIN_TAGS),
+      situationTagOptions: toChipOptions(SITUATION_TAGS),
+    });
   },
 
   onShow: function () {
     // "今天"快照：每次进入刷新；跨午夜后同步刷新依赖日历日的视图与统计
+    if (this._sheetOpen) this.hideTabBar();
+    else this.showTabBar();
     var todayStr = util.clientDateStr(new Date());
     var dateChanged = !!this._todayStr && this._todayStr !== todayStr;
     this._todayStr = todayStr;
@@ -143,6 +153,35 @@ definePage({
 
   onHide: function () {
     if (this._loaded) this._needsRefresh = true;
+    this.showTabBar();
+  },
+
+  // 未登录点击底部 tab：直接把登录页推到最上层（登录成功后返回本页）
+  onTabItemTap: function () {
+    if (auth.isLoggedIn()) return;
+    if (this._loginOpening) return;
+    this._loginOpening = true;
+    var self = this;
+    wx.navigateTo({
+      url: '/pages/login/login',
+      complete: function () {
+        setTimeout(function () { self._loginOpening = false; }, 300);
+      },
+    });
+  },
+
+  onUnload: function () {
+    this.showTabBar();
+  },
+
+  hideTabBar: function () {
+    this._sheetOpen = true;
+    if (wx.hideTabBar) wx.hideTabBar({ animation: false, fail: function () {} });
+  },
+
+  showTabBar: function () {
+    this._sheetOpen = false;
+    if (wx.showTabBar) wx.showTabBar({ animation: false, fail: function () {} });
   },
 
   onPullDownRefresh: function () {
@@ -652,17 +691,14 @@ definePage({
   // 打卡表单（新建 / 编辑 / 补打卡）
   // --------------------------------------------------------------------------
 
-  refreshTagList: function (selected) {
-    var tags = selected || this.data.formTags || [];
-    function build(list) {
-      return list.map(function (label) {
-        return { label: label, selected: tags.indexOf(label) > -1 };
-      });
-    }
-    this.setData({
-      skinTagList: build(SKIN_TAGS),
-      situationTagList: build(SITUATION_TAGS),
-    });
+  onFormTagsChange: function (event) {
+    var value = event && event.detail ? event.detail.value : [];
+    this.setData({ formTags: Array.isArray(value) ? value : [] });
+  },
+
+  onFormTagsOverflow: function (event) {
+    var max = event && event.detail ? event.detail.max : MAX_TAGS;
+    account.toast('最多选择 ' + max + ' 个标签');
   },
 
   refreshToday: function () {
@@ -705,6 +741,7 @@ definePage({
       if (seq !== self._seq.form) return;
       var existing = serverEntry || self.findManualEntry(dateStr);
       self.applyFormForDate(dateStr, existing);
+      self.hideTabBar();
       self.setData({ formOpen: true });
     }).catch(function () {
       if (seq !== self._seq.form) return;
@@ -723,13 +760,13 @@ definePage({
       formNote: existing ? (existing.note || '') : '',
       formIsEdit: !!existing,
     });
-    this.refreshTagList(tags);
   },
 
   onFormClose: function () {
     if (this.data.saving) return;
     var self = this;
     this._seq.form += 1;
+    this.showTabBar();
     this.setData({ formOpen: false }, function () {
       self.redrawTrend();
     });
@@ -755,26 +792,9 @@ definePage({
     });
   },
 
-  onFormState: function (e) {
-    var key = e.currentTarget.dataset.key;
-    if (STATE_META[key]) this.setData({ formState: key });
-  },
-
-  onFormTag: function (e) {
-    var label = e.currentTarget.dataset.label;
-    var tags = this.data.formTags.slice();
-    var idx = tags.indexOf(label);
-    if (idx > -1) {
-      tags.splice(idx, 1);
-    } else {
-      if (tags.length >= MAX_TAGS) {
-        account.toast('最多选择 ' + MAX_TAGS + ' 个标签');
-        return;
-      }
-      tags.push(label);
-    }
-    this.setData({ formTags: tags });
-    this.refreshTagList(tags);
+  onFormStateChange: function (event) {
+    var value = event && event.detail ? event.detail.value : '';
+    if (STATE_META[value]) this.setData({ formState: value });
   },
 
   onFormNote: function (e) {
@@ -809,6 +829,7 @@ definePage({
       showError: false,
     }).then(function (res) {
       self._submitting = false;
+      self.showTabBar();
       self.setData({ saving: false, formOpen: false }, function () {
         self.redrawTrend();
       });
@@ -862,6 +883,7 @@ definePage({
           showError: false,
         }).then(function () {
           self._submitting = false;
+          self.showTabBar();
           self.setData({ saving: false, formOpen: false }, function () {
             self.redrawTrend();
           });
@@ -926,7 +948,7 @@ definePage({
   },
 
   onGoAdvisor: function () {
-    wx.navigateTo({ url: '/pages/advisor/advisor' });
+    wx.switchTab({ url: '/pages/advisor/advisor' });
   },
 
   onGoLogin: function () {

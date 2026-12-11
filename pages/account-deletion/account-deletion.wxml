@@ -1,5 +1,7 @@
 <view class="container safe-bottom">
-  <view wx:if="{{loading}}" class="state text-muted">加载中…</view>
+  <view wx:if="{{loading}}" class="card deletion-skeleton">
+    <ui-skeleton rows="{{[1,2]}}" />
+  </view>
 
   <block wx:elif="{{loggedIn}}">
     <block wx:if="{{request}}">
@@ -96,10 +98,13 @@
     </view>
   </block>
 
-  <view wx:else class="card state">
-    <view class="text-muted">登录后管理账号注销</view>
-    <button class="btn-primary login-btn" bindtap="goLogin">去登录</button>
-  </view>
+  <ui-empty
+    wx:else
+    title="登录后管理账号注销"
+    desc="注销申请、冷静期撤回与数据删除都需要先登录"
+    action-text="微信一键登录"
+    bind:action="goLogin"
+  />
 
   <view wx:if="{{error}}" class="card error-card">
     <view>{{error}}</view>

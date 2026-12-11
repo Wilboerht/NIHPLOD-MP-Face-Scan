@@ -1,3 +1,6 @@
 {
-  "navigationStyle": "custom"
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "ui-sheet": "/components/ui-sheet/ui-sheet"
+  }
 }

@@ -1,3 +1,9 @@
 {
-  "navigationBarTitleText": "产品使用反馈"
+  "navigationBarTitleText": "产品使用反馈",
+  "usingComponents": {
+    "ui-chip-group": "/components/ui-chip-group/ui-chip-group",
+    "ui-empty": "/components/ui-empty/ui-empty",
+    "ui-sheet": "/components/ui-sheet/ui-sheet",
+    "ui-skeleton": "/components/ui-skeleton/ui-skeleton"
+  }
 }

@@ -16,7 +16,6 @@ definePage({
     totalPages: 1,
     hasMore: true,
     loadingMore: false,
-    skeletonRows: [1, 2, 3],
   },
 
   onLoad: function () {

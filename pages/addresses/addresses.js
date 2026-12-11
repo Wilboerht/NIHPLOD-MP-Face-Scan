@@ -1,6 +1,7 @@
 // 收货地址簿（积分兑礼寄送用）：列表 / 新增 / 编辑 / 删除
 // 直连主站 /api/oauth/addresses（Bearer；编辑用 PUT 别名，wx.request 不支持 PATCH）
 var request = require('../../utils/request.js').request;
+var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
 var definePage = require('../../utils/page.js').definePage;
 
@@ -9,6 +10,7 @@ var MAX_ADDRESSES = 20;
 definePage({
   data: {
     loading: true,
+    notLoggedIn: false,
     loadError: false,
     loadErrorMessage: '地址加载失败',
     list: [],
@@ -30,7 +32,22 @@ definePage({
   onLoad: function () {
     this._saving = false;
     this._deleting = false;
+    if (!auth.isLoggedIn()) {
+      this.setData({ loading: false, notLoggedIn: true });
+      return;
+    }
     this.load();
+  },
+
+  onShow: function () {
+    if (!this.data.notLoggedIn) return;
+    if (!auth.isLoggedIn()) return;
+    this.setData({ notLoggedIn: false, loading: true });
+    this.load();
+  },
+
+  onGoLogin: function () {
+    wx.navigateTo({ url: '/pages/login/login' });
   },
 
   load: function () {

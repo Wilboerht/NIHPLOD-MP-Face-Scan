@@ -1,10 +1,24 @@
 <view class="container safe-bottom">
-  <view wx:if="{{loading}}" class="state text-muted">加载中…</view>
+  <ui-empty
+    wx:if="{{notLoggedIn}}"
+    title="登录后管理收货地址"
+    desc="积分兑礼寄送前需要先登录并添加地址"
+    action-text="微信一键登录"
+    bind:action="onGoLogin"
+  />
 
-  <view wx:elif="{{loadError}}" class="state">
-    <view class="text-muted">{{loadErrorMessage}}</view>
-    <button class="btn-plain retry" bindtap="onRetry">重试</button>
+  <view wx:elif="{{loading}}" class="card addr-skeleton">
+    <ui-skeleton rows="{{[1,2,3]}}" />
   </view>
+
+  <ui-empty
+    wx:elif="{{loadError}}"
+    title="地址加载失败"
+    desc="{{loadErrorMessage}}"
+    action-text="重试"
+    action-type="plain"
+    bind:action="onRetry"
+  />
 
   <!-- 表单视图 -->
   <block wx:elif="{{view === 'form'}}">
@@ -12,27 +26,23 @@
       <view class="form-title">{{editingId ? '编辑收货地址' : '新增收货地址'}}</view>
       <view class="tip text-muted">地址仅用于积分兑礼礼品寄送，不会用于其他用途；可随时修改或删除。</view>
 
-      <view class="field-label">收货人 <text class="req">*</text></view>
-      <input
-        class="field-input"
+      <ui-field
+        label="收货人"
+        required="{{true}}"
         value="{{form.recipient}}"
-        maxlength="20"
-        cursor-spacing="24"
-        placeholder-class="input-placeholder"
+        maxlength="{{20}}"
         placeholder="收货人姓名"
-        bindinput="onRecipientInput"
+        bind:fieldinput="onRecipientInput"
       />
 
-      <view class="field-label">手机号 <text class="req">*</text></view>
-      <input
-        class="field-input"
+      <ui-field
+        label="手机号"
+        required="{{true}}"
         type="number"
         value="{{form.phone}}"
-        maxlength="11"
-        cursor-spacing="24"
-        placeholder-class="input-placeholder"
+        maxlength="{{11}}"
         placeholder="收货手机号"
-        bindinput="onPhoneInput"
+        bind:fieldinput="onPhoneInput"
       />
 
       <view class="field-label">省市区 <text class="req">*</text></view>
@@ -42,15 +52,14 @@
         </view>
       </picker>
 
-      <view class="field-label">详细地址 <text class="req">*</text></view>
-      <input
-        class="field-input"
+      <ui-field
+        label="详细地址"
+        required="{{true}}"
+        type="textarea"
         value="{{form.detail}}"
-        maxlength="120"
-        cursor-spacing="24"
-        placeholder-class="input-placeholder"
+        maxlength="{{120}}"
         placeholder="街道、门牌号等"
-        bindinput="onDetailInput"
+        bind:fieldinput="onDetailInput"
       />
 
       <view class="default-row">
@@ -70,7 +79,14 @@
 
   <!-- 列表视图 -->
   <block wx:else>
-    <view wx:if="{{list.length === 0}}" class="state text-muted">暂无收货地址，积分兑礼寄送前请先添加</view>
+    <ui-empty
+      wx:if="{{list.length === 0}}"
+      compact="{{true}}"
+      title="暂无收货地址"
+      desc="积分兑礼寄送前请先添加"
+      action-text="新增地址"
+      bind:action="onAdd"
+    />
 
     <view class="card addr" wx:for="{{list}}" wx:key="id">
       <view class="addr-main">
@@ -99,10 +115,5 @@
       bindtap="onAdd"
     >新增地址</button>
     <view class="text-muted limit-tip" wx:if="{{list.length >= 20}}">最多保存 20 个收货地址</view>
-    <button
-      class="btn-plain add-btn"
-      wx:if="{{list.length === 0}}"
-      bindtap="onAdd"
-    >新增地址</button>
   </block>
 </view>

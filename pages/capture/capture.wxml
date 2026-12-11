@@ -21,21 +21,22 @@
     </view>
   </view>
 
-  <view class="instruction">{{instruction}}</view>
+  <view class="instruction">
+    <text wx:if="{{poseArrow}}" class="instruction-arrow">{{poseArrow}}</text>{{instruction}}
+  </view>
+  <view class="pose-tip text-muted" wx:if="{{poseTip}}">{{poseTip}}</view>
   <view class="status-hint" wx:if="{{statusHint}}">{{statusHint}}</view>
   <view class="text-muted mode-tip" wx:if="{{mode === 'manual'}}">当前为手动模式：摆好姿势后点击快门</view>
 
   <view class="skin-state">
     <view class="ss-label text-muted">拍摄时的肌肤状态</view>
-    <view class="ss-options">
-      <view
-        wx:for="{{skinStateOptions}}"
-        wx:key="value"
-        class="ss-item {{skinState === item.value ? 'ss-active' : ''}}"
-        data-value="{{item.value}}"
-        bindtap="onSkinStateTap"
-      >{{item.label}}</view>
-    </view>
+    <ui-chip-group
+      options="{{skinStateOptions}}"
+      value="{{skinState}}"
+      columns="{{3}}"
+      size="sm"
+      bind:change="onSkinStateChange"
+    />
   </view>
 
   <view class="shutter-area">

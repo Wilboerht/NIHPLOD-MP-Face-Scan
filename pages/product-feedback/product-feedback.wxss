@@ -2,6 +2,24 @@
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
+.feedback-skeleton {
+  padding: 24rpx 28rpx;
+}
+
+.pf-form {
+  padding-bottom: 8rpx;
+}
+
+.pf-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.pf-actions button {
+  flex: 1;
+  margin: 0;
+}
+
 .page-hint {
   margin: 8rpx 0 20rpx;
   font-size: 24rpx;

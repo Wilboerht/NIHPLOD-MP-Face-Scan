@@ -60,6 +60,10 @@
 }
 
 /* 地址卡片 */
+.addr-skeleton {
+  padding: 32rpx 28rpx;
+}
+
 .addr {
   display: flex;
   align-items: flex-start;

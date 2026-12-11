@@ -1,10 +1,22 @@
 <view class="container safe-bottom">
-  <view wx:if="{{loading}}" class="state text-muted">加载中…</view>
+  <ui-empty
+    wx:if="{{notLoggedIn}}"
+    title="登录后换绑手机号"
+    desc="为保障账户安全，换绑手机号需要先登录并完成双向短信验证"
+    action-text="微信一键登录"
+    bind:action="onGoLogin"
+  />
 
-  <view wx:elif="{{loadError}}" class="state">
-    <view class="text-muted">信息加载失败，请重试</view>
-    <button class="btn-plain retry" bindtap="onRetry">重试</button>
-  </view>
+  <view wx:elif="{{loading}}" class="state text-muted">加载中…</view>
+
+  <ui-empty
+    wx:elif="{{loadError}}"
+    title="信息加载失败"
+    desc="可能是网络波动，请稍后重试"
+    action-text="重试"
+    action-type="plain"
+    bind:action="onRetry"
+  />
 
   <block wx:else>
     <view class="card">

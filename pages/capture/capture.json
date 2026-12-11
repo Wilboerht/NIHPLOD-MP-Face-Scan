@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "拍摄面部照片"
+  "navigationBarTitleText": "拍摄面部照片",
+  "usingComponents": {
+    "ui-chip-group": "/components/ui-chip-group/ui-chip-group"
+  }
 }

@@ -20,6 +20,7 @@ var VIP_LEVEL_LABELS = {
 definePage({
   data: {
     loading: true,
+    notLoggedIn: false,
     // 基础资料
     nickname: '',
     avatarUrl: '',
@@ -64,11 +65,34 @@ definePage({
   },
 
   onShow: function () {
+    if (!auth.isLoggedIn()) {
+      this.setData({ loading: false, notLoggedIn: true });
+      return;
+    }
+    if (this.data.notLoggedIn) this.setData({ notLoggedIn: false });
     // 首次进入/从子页面返回时刷新；行内编辑或保存中不打断（避免覆盖头像预览等中间态）
     if (this._saving || this.data.editingNickname || this.data.editingGender || this.data.editingBirthday) return;
     this.loadProfile();
     this.loadAddressLabel();
     this.checkVipUsage();
+  },
+
+  // 未登录点击底部 tab：直接把登录页推到最上层（登录成功后返回本页）
+  onTabItemTap: function () {
+    if (auth.isLoggedIn()) return;
+    if (this._loginOpening) return;
+    this._loginOpening = true;
+    var self = this;
+    wx.navigateTo({
+      url: '/pages/login/login',
+      complete: function () {
+        setTimeout(function () { self._loginOpening = false; }, 300);
+      },
+    });
+  },
+
+  onGoLogin: function () {
+    wx.navigateTo({ url: '/pages/login/login' });
   },
 
   // 拉取主站资料（BFF 同源：GET /api/oauth/userinfo，按 token scope 裁剪返回）
@@ -350,11 +374,11 @@ definePage({
   },
 
   onGoArchive: function () {
-    wx.navigateTo({ url: '/pages/archive/archive' });
+    wx.switchTab({ url: '/pages/archive/archive' });
   },
 
   onGoAdvisor: function () {
-    wx.navigateTo({ url: '/pages/advisor/advisor' });
+    wx.switchTab({ url: '/pages/advisor/advisor' });
   },
 
   onGoPointsMall: function () {

@@ -1,18 +1,24 @@
 <view class="container archive-page safe-bottom">
-  <!-- 未登录 -->
-  <view wx:if="{{notLoggedIn}}" class="state">
-    <view class="text-muted">登录后可查看你的测肤档案</view>
-    <button class="btn-primary state-btn" bindtap="onGoLogin">去登录</button>
-  </view>
+  <ui-empty
+    wx:if="{{notLoggedIn}}"
+    title="登录后查看测肤档案"
+    desc="记录每天肌肤状态，回看测肤趋势与护肤历程"
+    action-text="微信一键登录"
+    bind:action="onGoLogin"
+  />
 
-  <!-- 加载失败 -->
-  <view wx:elif="{{loadError}}" class="state">
-    <view class="text-muted">档案加载失败，请重试</view>
-    <button class="btn-plain state-btn" bindtap="onRetryEntries">重试</button>
-  </view>
+  <ui-empty
+    wx:elif="{{loadError}}"
+    title="档案加载失败"
+    desc="可能是网络波动，稍后再试一次"
+    action-text="重试"
+    action-type="plain"
+    bind:action="onRetryEntries"
+  />
 
-  <!-- 首屏加载 -->
-  <view wx:elif="{{loading}}" class="state text-muted">加载中…</view>
+  <view wx:elif="{{loading}}" class="card archive-skeleton">
+    <ui-skeleton rows="{{[1,2,3]}}" score="{{true}}" />
+  </view>
 
   <block wx:else>
     <!-- 统计卡 -->
@@ -33,14 +39,6 @@
         <view class="stat-num">{{summary.testCount}}<text class="stat-unit">次</text></view>
         <view class="stat-label text-muted">测肤次数</view>
       </view>
-    </view>
-
-    <view class="advisor-entry" bindtap="onGoAdvisor" hover-class="row-hover" aria-role="button">
-      <view class="advisor-entry-main">
-        <view class="advisor-entry-title">咨询护肤顾问</view>
-        <view class="advisor-entry-desc">结合您的测肤记录和护肤档案，获得连续性的护理建议</view>
-      </view>
-      <view class="advisor-entry-arrow">›</view>
     </view>
 
     <!-- 肌肤变化 -->
@@ -89,19 +87,6 @@
           <canvas wx:if="{{!formOpen}}" type="2d" id="trendCanvas" class="trend-canvas"></canvas>
         </view>
       </block>
-
-      <view class="more-row" wx:if="{{testsTotal > 0}}" bindtap="onGoHistory" hover-class="chip-hover" aria-role="button">
-        <text>全部测肤记录</text>
-        <text class="more-arrow">›</text>
-      </view>
-    </view>
-
-    <!-- 产品反馈 -->
-    <view class="section-title">产品使用反馈</view>
-    <view class="card feedback-entry" bindtap="onGoProductFeedback" hover-class="row-hover" aria-role="button">
-      <view class="feedback-entry-title">记录产品使用感受</view>
-      <view class="text-muted">使用推荐产品 28 天后，告诉顾问真实效果</view>
-      <view class="feedback-entry-arrow">›</view>
     </view>
 
     <!-- 打卡 -->
@@ -200,83 +185,89 @@
       <view class="load-more text-muted" wx:elif="{{testsHasMore || entriesHasMore}}" bindtap="onLoadMore" hover-class="row-hover" aria-role="button">上滑加载更早</view>
       <view class="load-more text-muted" wx:else>没有更多了</view>
     </block>
+
+    <!-- 全部测肤报告：档案仍是主入口，历史列表作为二级页 -->
+    <view
+      wx:if="{{testsTotal > 0}}"
+      class="card all-tests-row"
+      bindtap="onGoHistory"
+      hover-class="row-hover"
+      aria-role="button"
+    >
+      <text>全部测肤报告</text>
+      <text class="more-arrow" aria-hidden="true">›</text>
+    </view>
+
+    <!-- 产品反馈（低频入口，放在档案末尾） -->
+    <view class="section-title">产品使用反馈</view>
+    <view class="card feedback-entry" bindtap="onGoProductFeedback" hover-class="row-hover" aria-role="button">
+      <view class="feedback-entry-title">记录产品使用感受</view>
+      <view class="text-muted">使用推荐产品 28 天后，告诉顾问真实效果</view>
+      <view class="feedback-entry-arrow">›</view>
+    </view>
   </block>
 
-  <!-- 打卡表单（底部弹层，滚动区 + 固定底部操作） -->
-  <view class="sheet-mask" wx:if="{{formOpen}}" bindtap="onFormClose" catchtouchmove="noop">
-    <view class="sheet" catchtap="noop">
-      <view class="sheet-head">
-        <view class="sheet-title">{{formIsEdit ? '编辑记录' : '打卡'}}</view>
-        <view class="sheet-close" bindtap="onFormClose" hover-class="chip-hover" aria-role="button" aria-label="关闭">✕</view>
+  <!-- 打卡表单（统一下拉 Sheet） -->
+  <ui-sheet
+    show="{{formOpen}}"
+    title="{{formIsEdit ? '编辑记录' : '打卡'}}"
+    subtitle="{{formDateLabel}}"
+    footer="{{true}}"
+    bind:close="onFormClose"
+  >
+    <view class="checkin-form">
+      <view class="sheet-row">
+        <text class="sheet-label">日期</text>
+        <picker mode="date" value="{{formDate}}" start="{{minDate}}" end="{{todayStr}}" bindchange="onFormDateChange">
+          <view class="sheet-date">{{formDateLabel}}</view>
+        </picker>
       </view>
 
-      <scroll-view scroll-y class="sheet-body">
-        <view class="sheet-row">
-          <text class="sheet-label">日期</text>
-          <picker mode="date" value="{{formDate}}" start="{{minDate}}" end="{{todayStr}}" bindchange="onFormDateChange">
-            <view class="sheet-date">{{formDateLabel}}</view>
-          </picker>
-        </view>
+      <view class="sheet-label">肌肤状态</view>
+      <ui-chip-group
+        options="{{stateOptions}}"
+        value="{{formState}}"
+        columns="{{3}}"
+        bind:change="onFormStateChange"
+      />
 
-        <view class="sheet-label">肌肤状态</view>
-        <view class="state-row">
-          <view
-            class="state-item {{formState === item.key ? 'state-active' : ''}}"
-            wx:for="{{stateOptions}}"
-            wx:key="key"
-            data-key="{{item.key}}"
-            bindtap="onFormState"
-            hover-class="chip-hover"
-            aria-role="radio"
-            aria-checked="{{formState === item.key}}"
-          >
-            <view class="state-dot" style="background: {{item.color}}"></view>
-            <text>{{item.label}}</text>
-          </view>
-        </view>
-
-        <view class="sheet-label">标签（最多 5 个）</view>
-        <view class="tag-row">
-          <text
-            class="tag {{item.selected ? 'tag-active' : ''}}"
-            wx:for="{{skinTagList}}"
-            wx:key="label"
-            data-label="{{item.label}}"
-            bindtap="onFormTag"
-            hover-class="chip-hover"
-            aria-role="checkbox"
-            aria-checked="{{item.selected}}"
-          >{{item.label}}</text>
-        </view>
-        <view class="tag-row">
-          <text
-            class="tag {{item.selected ? 'tag-active' : ''}}"
-            wx:for="{{situationTagList}}"
-            wx:key="label"
-            data-label="{{item.label}}"
-            bindtap="onFormTag"
-          >{{item.label}}</text>
-        </view>
-
-        <view class="sheet-label">备注（选填）</view>
-        <textarea
-          class="sheet-note"
-          value="{{formNote}}"
-          maxlength="200"
-          placeholder="记录今天的肌肤感受"
-          bindinput="onFormNote"
-          auto-height
+      <view class="sheet-label">标签（最多 5 个）</view>
+      <ui-chip-group
+        options="{{skinTagOptions}}"
+        value="{{formTags}}"
+        multiple="{{true}}"
+        max="{{5}}"
+        bind:change="onFormTagsChange"
+        bind:overflow="onFormTagsOverflow"
+      />
+      <view class="form-tag-group">
+        <ui-chip-group
+          options="{{situationTagOptions}}"
+          value="{{formTags}}"
+          multiple="{{true}}"
+          max="{{5}}"
+          bind:change="onFormTagsChange"
+          bind:overflow="onFormTagsOverflow"
         />
-
-        <view class="sheet-delete" wx:if="{{formIsEdit}}" bindtap="onFormDelete" hover-class="chip-hover" aria-role="button">删除这天的记录</view>
-      </scroll-view>
-
-      <view class="sheet-foot">
-        <button class="btn-primary sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="onFormSave">
-          {{formIsEdit ? '保存修改' : '打卡'}}
-        </button>
-        <view class="sheet-cancel text-muted" bindtap="onFormClose" hover-class="chip-hover" aria-role="button">取消</view>
       </view>
+
+      <view class="sheet-label">备注（选填）</view>
+      <textarea
+        class="sheet-note"
+        value="{{formNote}}"
+        maxlength="200"
+        placeholder="记录今天的肌肤感受"
+        bindinput="onFormNote"
+        auto-height
+      />
+
+      <view class="sheet-delete" wx:if="{{formIsEdit}}" bindtap="onFormDelete" hover-class="chip-hover" aria-role="button">删除这天的记录</view>
     </view>
-  </view>
+    <view slot="footer" class="checkin-actions">
+      <button class="btn-primary btn-block" loading="{{saving}}" disabled="{{saving}}" bindtap="onFormSave">
+        {{formIsEdit ? '保存修改' : '打卡'}}
+      </button>
+      <view class="checkin-cancel text-muted" bindtap="onFormClose" hover-class="chip-hover" aria-role="button">取消</view>
+    </view>
+  </ui-sheet>
 </view>
