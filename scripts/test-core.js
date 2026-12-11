@@ -54,6 +54,8 @@ require(path.join(ROOT, 'pages/analyzing/analyzing.js'));
 const analyzingPage = capturedPage;
 require(path.join(ROOT, 'pages/history/history.js'));
 const historyPage = capturedPage;
+require(path.join(ROOT, 'pages/advisor/advisor.js'));
+const advisorPage = capturedPage;
 
 function baseSession() {
   storage[K.USER_INFO] = { id: 'u1', name: 'A' };
@@ -220,6 +222,56 @@ function baseSession() {
     pendingSync: false,
   };
   assert(app.adoptPrivacyConsentForCurrentUser() === false, 'guest consent not adopted');
+
+  // 顾问图片消息映射：相对 URL 绝对化、[图片] 占位不重复展示
+  const mappedImage = advisorPage.mapMessage.call({}, {
+    id: 'm-img',
+    senderType: 'USER',
+    clientMessageId: 'c_img',
+    content: '[图片]',
+    attachments: [{
+      id: 'att1',
+      type: 'image',
+      url: '/api/advisor/chat/media/att1?exp=1&sig=x',
+      width: 720,
+      height: 960,
+    }],
+    createdAt: '2026-12-11T10:00:00.000Z',
+  });
+  assert(mappedImage.isImage === true && mappedImage.attachments.length === 1, 'advisor maps image attachment');
+  assert(
+    mappedImage.attachments[0].url.indexOf(config.OFFICIAL_BASE_URL + '/api/advisor/chat/media/') === 0,
+    'advisor absolutizes image URL'
+  );
+  assert(mappedImage.showText === false, 'advisor hides [图片] fallback text');
+
+  const mappedCaption = advisorPage.mapMessage.call({}, {
+    id: 'm-img-2',
+    senderType: 'USER',
+    clientMessageId: 'c_img_2',
+    content: '看看这个',
+    attachments: [{ id: 'att2', type: 'image', url: '/x.webp', width: 1, height: 1 }],
+    createdAt: '2026-12-11T10:01:00.000Z',
+  });
+  assert(mappedCaption.showText === true, 'advisor keeps image caption text');
+
+  // 服务端消息到达后按 clientMessageId 替换乐观图片消息，不重复
+  const optimisticCtx = {
+    data: {
+      messages: [{
+        id: 'local_1',
+        clientMessageId: 'c_img',
+        content: '[图片]',
+        attachments: [{ id: 'local_1', type: 'image', url: 'wxfile://tmp.jpg' }],
+        createdAt: '2026-12-11T09:59:00.000Z',
+        failed: false,
+        aiFailed: false,
+      }],
+    },
+    _failedPayloads: {},
+  };
+  const mergedMessages = advisorPage.mergeMessages.call(optimisticCtx, [mappedImage]);
+  assert(mergedMessages.length === 1 && mergedMessages[0].id === 'm-img', 'advisor merge replaces optimistic image');
 
   if (failures > 0) {
     console.error(`\n${failures} test(s) failed`);

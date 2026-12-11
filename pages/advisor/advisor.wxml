@@ -111,7 +111,26 @@
           <view wx:if="{{!item.isUser}}" class="msg-avatar">{{item.senderType === 'ADMIN' ? '人工' : 'AI'}}</view>
           <view class="bubble-wrap">
             <view class="msg-meta {{item.isUser ? 'right' : ''}}">{{item.senderLabel}} · {{item.timeLabel}}</view>
-            <view class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
+            <block wx:if="{{item.isImage}}">
+              <view class="msg-image-wrap">
+                <image
+                  wx:for="{{item.attachments}}"
+                  wx:for-item="attachment"
+                  wx:key="id"
+                  src="{{attachment.url}}"
+                  mode="widthFix"
+                  class="msg-image"
+                  data-url="{{attachment.url}}"
+                  bindtap="onPreviewImage"
+                  bindload="onImageLoad"
+                  binderror="onImageError"
+                ></image>
+              </view>
+              <view wx:if="{{item.showText}}" class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
+                <text class="bubble-text" selectable>{{item.content}}</text>
+              </view>
+            </block>
+            <view wx:else class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
               <text class="bubble-text" selectable>{{item.content}}</text>
             </view>
             <view wx:if="{{item.failed || item.aiFailed}}" class="retry-line">
@@ -125,7 +144,7 @@
       <view wx:if="{{sending}}" class="typing-row">
         <view class="msg-avatar">{{status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE' ? '人' : 'AI'}}</view>
         <view class="typing-bubble">
-          <text>{{status === 'AI_ACTIVE' || status === 'CLOSED' ? '顾问正在思考' : '消息发送中'}}</text>
+          <text>{{sendingImage && (status === 'AI_ACTIVE' || status === 'CLOSED') ? '顾问正在看图' : (status === 'AI_ACTIVE' || status === 'CLOSED' ? '顾问正在思考' : '消息发送中')}}</text>
           <view class="typing-dots"><text></text><text></text><text></text></view>
         </view>
       </view>
@@ -138,7 +157,25 @@
     </view>
 
     <view class="composer">
+      <view wx:if="{{pendingImage}}" class="pending-image">
+        <view class="pending-thumb">
+          <image class="pending-thumb-img" src="{{pendingImage.localPath}}" mode="aspectFill"></image>
+          <view wx:if="{{pendingImage.uploading}}" class="pending-mask">{{pendingImage.progress}}%</view>
+        </view>
+        <view class="pending-info">
+          <text wx:if="{{pendingImage.uploading}}">图片上传中 {{pendingImage.progress}}%</text>
+          <text wx:elif="{{pendingImage.error}}" class="pending-error" bindtap="onRetryPendingImage">上传失败，点击重试</text>
+          <text wx:else>图片已就绪，可附加文字后发送</text>
+        </view>
+        <text class="pending-remove" bindtap="onRemovePendingImage">移除</text>
+      </view>
       <view class="composer-inner">
+        <view
+          class="image-btn {{sending || consentRequired || (pendingImage && pendingImage.uploading) ? 'disabled' : ''}}"
+          bindtap="onChooseImage"
+          aria-role="button"
+          aria-label="发送图片"
+        >＋</view>
         <textarea
           class="composer-input"
           value="{{input}}"
@@ -152,7 +189,11 @@
           confirm-type="send"
           bindconfirm="onSend"
         />
-        <button class="send-btn" bindtap="onSend" disabled="{{sending || !input || consentRequired}}">
+        <button
+          class="send-btn"
+          bindtap="onSend"
+          disabled="{{sending || consentRequired || (!input && !pendingImage) || (pendingImage && (pendingImage.uploading || pendingImage.error))}}"
+        >
           {{sending ? '回复中' : '发送'}}
         </button>
       </view>
@@ -161,6 +202,10 @@
         <text wx:elif="{{status === 'HUMAN_ACTIVE'}}">人工顾问接待中，AI 顾问已暂停</text>
         <text wx:elif="{{status === 'CLOSED'}}">会话已结束，发送消息可重新开始</text>
         <text wx:else>AI 顾问 7×24 小时在线 · 可随时转人工</text>
+        <block wx:if="{{imageQuota && (status === 'AI_ACTIVE' || status === 'CLOSED')}}">
+          <text wx:if="{{imageQuota.remaining <= 0}}"> · 今日 AI 看图额度已用完，发图将转人工</text>
+          <text wx:else> · 今日 AI 看图剩余 {{imageQuota.remaining}} 张</text>
+        </block>
       </view>
       <view wx:if="{{consentNotice && !consentRequired}}" class="ai-notice-link" bindtap="onShowAiNotice" aria-role="button">
         查看 AI 处理说明

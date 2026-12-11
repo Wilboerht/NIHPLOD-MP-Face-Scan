@@ -41,6 +41,7 @@
   ],
   "networkTimeout": {
     "request": 100000,
+    "uploadFile": 100000,
     "downloadFile": 100000
   },
   "sitemapLocation": "sitemap.json"

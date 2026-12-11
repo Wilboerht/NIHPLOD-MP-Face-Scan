@@ -3,7 +3,11 @@ var auth = require('../../utils/auth.js');
 var request = require('../../utils/request.js').request;
 var util = require('../../utils/util.js');
 var analytics = require('../../utils/analytics.js');
+var upload = require('../../utils/upload.js');
+var config = require('../../config.js');
 var definePage = require('../../utils/page.js').definePage;
+
+var MESSAGE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
 var STATUS_LABELS = {
   AI_ACTIVE: 'AI 顾问在线',
@@ -44,6 +48,9 @@ definePage({
     showProfile: false,
     input: '',
     sending: false,
+    sendingImage: false,
+    pendingImage: null,
+    imageQuota: null,
     handoffLoading: false,
     canHandoff: true,
     scrollIntoView: '',
@@ -78,6 +85,8 @@ definePage({
     this._unloaded = false;
     this._chatAtBottom = true;
     this._chatViewHeight = 0;
+    this._pendingImageSeq = 0;
+    this._imageScrollTimer = null;
     this._onWindowResize = function () {
       self.measureChatView();
     };
@@ -145,6 +154,10 @@ definePage({
   onUnload: function () {
     this._unloaded = true;
     this._fetching = false;
+    if (this._imageScrollTimer) {
+      clearTimeout(this._imageScrollTimer);
+      this._imageScrollTimer = null;
+    }
     if (wx.offWindowResize && this._onWindowResize) {
       wx.offWindowResize(this._onWindowResize);
     }
@@ -277,6 +290,7 @@ definePage({
       profileEntries: entries,
       membershipLevel: level,
       membershipLabel: MEMBERSHIP_LABELS[level] || level,
+      imageQuota: data.imageQuota || this.data.imageQuota,
       // 仅当从报告页带入（URL 参数）时展示“已带入本次报告”；服务端历史报告上下文不冒充“本次”
       hasReportContext: !!this._reportSessionId,
       hasMoreHistory: this._reachedStart
@@ -330,7 +344,9 @@ definePage({
     var existing = this.data.messages || [];
     var older = existing.filter(function (msg) {
       return msg.createdAt && !msg.failed && !msg.aiFailed &&
-        !serverMessageIds[msg.id] && (!firstCreatedAt || msg.createdAt < firstCreatedAt);
+        !serverMessageIds[msg.id] &&
+        !(msg.clientMessageId && serverClientIds[msg.clientMessageId]) &&
+        (!firstCreatedAt || msg.createdAt < firstCreatedAt);
     });
     // 发送中的乐观消息（local_ 前缀）可能尚未落库：不能被在途轮询响应吞掉
     var localPending = existing.filter(function (msg) {
@@ -342,16 +358,40 @@ definePage({
       return (msg.failed || msg.aiFailed) && msg.clientMessageId &&
         !serverClientIds[msg.clientMessageId] && !serverMessageIds[msg.id];
     });
-    return older.concat(serverMessages, localPending, pendingFailed);
+    return older.concat(serverMessages, localPending, pendingFailed).sort(function (a, b) {
+      var at = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      var bt = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (Number.isNaN(at)) at = 0;
+      if (Number.isNaN(bt)) bt = 0;
+      return at - bt;
+    });
   },
 
   mapMessage: function (message) {
+    var attachments = (message.attachments || []).map(function (attachment) {
+      var url = attachment && attachment.url ? String(attachment.url) : '';
+      if (url && url.charAt(0) === '/') url = config.OFFICIAL_BASE_URL + url;
+      return {
+        id: attachment && attachment.id ? String(attachment.id) : '',
+        type: 'image',
+        url: url,
+        width: Number(attachment && attachment.width) || 0,
+        height: Number(attachment && attachment.height) || 0,
+      };
+    }).filter(function (attachment) {
+      return !!attachment.url;
+    });
+    var content = message.content || '';
+    var isImage = attachments.length > 0;
     return {
       id: message.id,
       senderType: message.senderType,
       clientMessageId: message.clientMessageId || '',
       senderLabel: SENDER_LABELS[message.senderType] || message.senderType,
-      content: message.content,
+      content: content,
+      attachments: attachments,
+      isImage: isImage,
+      showText: !isImage || (!!content && content !== '[图片]'),
       createdAt: message.createdAt || '',
       timeLabel: util.formatTime(message.createdAt),
       isUser: message.senderType === 'USER',
@@ -492,6 +532,171 @@ definePage({
     this.setData({ input: event.detail.value });
   },
 
+  onChooseImage: function () {
+    var self = this;
+    if (this.data.sending || this.data.consentRequired || this.data.legalConsentRequired) return;
+    if (this.data.pendingImage && this.data.pendingImage.uploading) return;
+
+    function choose() {
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sourceType: ['album', 'camera'],
+        sizeType: ['compressed'],
+        success: function (res) {
+          var file = res.tempFiles && res.tempFiles[0];
+          if (!file || !file.tempFilePath) return;
+          self.prepareImage(file.tempFilePath, file.size, file.width, file.height);
+        },
+        fail: function (err) {
+          if (err && err.errMsg && err.errMsg.indexOf('cancel') !== -1) return;
+          wx.showToast({ title: '选择图片失败，请重试', icon: 'none' });
+        },
+      });
+    }
+
+    if (wx.requirePrivacyAuthorize) {
+      wx.requirePrivacyAuthorize({
+        success: choose,
+        fail: function () {
+          wx.showToast({ title: '需同意隐私政策后才能选择图片', icon: 'none' });
+        },
+      });
+      return;
+    }
+    choose();
+  },
+
+  prepareImage: function (localPath, size, width, height) {
+    var self = this;
+    if (!localPath) return;
+    if (Number(size) > MESSAGE_IMAGE_MAX_BYTES) {
+      wx.showToast({ title: '图片不能超过 5MB', icon: 'none' });
+      return;
+    }
+    if (!wx.compressImage) {
+      this.checkAndStartImageUpload(localPath, width, height);
+      return;
+    }
+    wx.compressImage({
+      src: localPath,
+      quality: 80,
+      success: function (res) {
+        self.checkAndStartImageUpload(res.tempFilePath || localPath, width, height);
+      },
+      fail: function () {
+        self.checkAndStartImageUpload(localPath, width, height);
+      },
+    });
+  },
+
+  checkAndStartImageUpload: function (path, width, height) {
+    var self = this;
+    var fs = wx.getFileSystemManager && wx.getFileSystemManager();
+    function start() {
+      self.startImageUpload(path, width, height);
+    }
+    if (fs && fs.getFileInfo) {
+      fs.getFileInfo({
+        filePath: path,
+        success: function (info) {
+          if (info && Number(info.size) > MESSAGE_IMAGE_MAX_BYTES) {
+            wx.showToast({ title: '图片不能超过 5MB', icon: 'none' });
+            return;
+          }
+          start();
+        },
+        fail: start,
+      });
+      return;
+    }
+    start();
+  },
+
+  startImageUpload: function (localPath, width, height) {
+    var self = this;
+    var seq = ++this._pendingImageSeq;
+    this.setData({
+      pendingImage: {
+        localPath: localPath,
+        width: width || 0,
+        height: height || 0,
+        uploading: true,
+        progress: 0,
+        attachmentId: '',
+        error: false,
+      },
+    });
+
+    upload.uploadAdvisorChatImage(localPath, function (progress) {
+      if (seq !== self._pendingImageSeq) return;
+      var current = self.data.pendingImage;
+      if (!current) return;
+      self.setData({ pendingImage: Object.assign({}, current, { progress: progress }) });
+    }).then(function (data) {
+      if (seq !== self._pendingImageSeq || self._unloaded) return;
+      var attachment = (data && data.attachment) || {};
+      self.setData({
+        pendingImage: {
+          localPath: localPath,
+          width: attachment.width || width || 0,
+          height: attachment.height || height || 0,
+          uploading: false,
+          progress: 100,
+          attachmentId: attachment.id || '',
+          error: !attachment.id,
+        },
+        imageQuota: (data && data.imageQuota) || self.data.imageQuota,
+      });
+      if (!attachment.id) {
+        wx.showToast({ title: '图片上传失败，请重试', icon: 'none' });
+      }
+    }).catch(function (err) {
+      if (seq !== self._pendingImageSeq || self._unloaded) return;
+      var current = self.data.pendingImage;
+      if (current) {
+        self.setData({
+          pendingImage: Object.assign({}, current, { uploading: false, error: true }),
+        });
+      }
+      if (err && err.statusCode === 401) return;
+      wx.showToast({ title: (err && err.message) || '图片上传失败，请重试', icon: 'none' });
+    });
+  },
+
+  onRemovePendingImage: function () {
+    this._pendingImageSeq += 1;
+    this.setData({ pendingImage: null });
+  },
+
+  onRetryPendingImage: function () {
+    var pending = this.data.pendingImage;
+    if (!pending || pending.uploading) return;
+    this.startImageUpload(pending.localPath, pending.width, pending.height);
+  },
+
+  onPreviewImage: function (event) {
+    var url = event && event.currentTarget && event.currentTarget.dataset
+      ? event.currentTarget.dataset.url
+      : '';
+    if (!url) return;
+    wx.previewImage({ current: url, urls: [url] });
+  },
+
+  onImageLoad: function () {
+    if (!this._chatAtBottom) return;
+    if (this._imageScrollTimer) return;
+    var self = this;
+    this._imageScrollTimer = setTimeout(function () {
+      self._imageScrollTimer = null;
+      if (self._chatAtBottom) self.scrollToBottom();
+    }, 80);
+  },
+
+  onImageError: function () {
+    wx.showToast({ title: '图片加载失败，请稍后重试', icon: 'none' });
+  },
+
   // 查看 AI 处理说明（同意后仍可回看；用页内半屏弹层展示长文本）
   onShowAiNotice: function () {
     if (!this.data.consentNotice) return;
@@ -592,18 +797,38 @@ definePage({
   },
 
   onSend: function () {
+    if (this._sending) return;
     var content = (this.data.input || '').trim();
-    if (!content || this._sending) return;
+    var pending = this.data.pendingImage;
     if (this.data.consentRequired) {
       wx.showToast({ title: '请先阅读并同意 AI 处理说明', icon: 'none' });
       return;
     }
+    if (pending && pending.uploading) {
+      wx.showToast({ title: '图片上传中，请稍候', icon: 'none' });
+      return;
+    }
+    if (pending && pending.error) {
+      wx.showToast({ title: '图片上传失败，请重试或移除', icon: 'none' });
+      return;
+    }
+    if (!content && !(pending && pending.attachmentId)) return;
+
     var clientMessageId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
-    this.sendPayload({
+    var payload = {
       content: content,
       clientMessageId: clientMessageId,
       reportSessionId: this._reportSessionId,
-    }, true);
+    };
+    if (pending && pending.attachmentId) {
+      payload.attachmentId = pending.attachmentId;
+      payload.localImage = {
+        localPath: pending.localPath,
+        width: pending.width || 0,
+        height: pending.height || 0,
+      };
+    }
+    this.sendPayload(payload, true);
   },
 
   // 每条失败消息独立重试：按 clientMessageId 找到对应 payload
@@ -630,18 +855,38 @@ definePage({
     this._sending = true;
     // 本次发送的状态优先于任何在途轮询响应
     this.invalidateFetches();
-    this.setData({ sending: true, input: '' });
+    this.setData({
+      sending: true,
+      sendingImage: Boolean(payload.attachmentId),
+      input: '',
+      pendingImage: null,
+    });
 
     var optimisticId = '';
     if (appendOptimistic) {
       optimisticId = 'local_' + Date.now();
+      var localImage = payload.localImage && payload.localImage.localPath
+        ? [{
+            id: 'local_' + optimisticId,
+            type: 'image',
+            url: payload.localImage.localPath,
+            width: payload.localImage.width || 0,
+            height: payload.localImage.height || 0,
+          }]
+        : [];
+      var nowIso = new Date().toISOString();
       var messages = self.data.messages.concat([{
         id: optimisticId,
         senderType: 'USER',
         clientMessageId: payload.clientMessageId,
         senderLabel: '我',
-        content: payload.content,
-        timeLabel: util.formatTime(new Date().toISOString()),
+        content: payload.content || '',
+        attachments: localImage,
+        isImage: localImage.length > 0,
+        showText: localImage.length === 0 ||
+          (!!payload.content && payload.content !== '[图片]'),
+        createdAt: nowIso,
+        timeLabel: util.formatTime(nowIso),
         isUser: true,
         isSystem: false,
         failed: false,
@@ -659,9 +904,10 @@ definePage({
         content: payload.content,
         clientMessageId: payload.clientMessageId,
         reportSessionId: payload.reportSessionId || undefined,
+        ...(payload.attachmentId ? { attachmentId: payload.attachmentId } : {}),
       },
       showError: false,
-      timeout: 90000,
+      timeout: payload.attachmentId ? 120000 : 90000,
     }).then(function (res) {
       if (self._unloaded) {
         self._sending = false;
@@ -674,14 +920,24 @@ definePage({
       var serverMessages = (data.messages || []).map(self.mapMessage.bind(self));
       self.setData({
         sending: false,
+        sendingImage: false,
         messages: self.mergeMessages(serverMessages),
         status: nextStatus,
         statusLabel: STATUS_LABELS[nextStatus] || self.data.statusLabel,
         canHandoff: nextStatus === 'AI_ACTIVE' || nextStatus === 'CLOSED',
+        imageQuota: (data && data.imageQuota) || self.data.imageQuota,
       });
+      if (data && data.aiSkipReason === 'AI_IMAGE_QUOTA') {
+        wx.showToast({
+          title: '今日 AI 看图额度已用完，已转接人工顾问',
+          icon: 'none',
+          duration: 3000,
+        });
+      }
       analytics.track('advisor_message_sent', {
         aiReplied: !!(data.reply),
         aiSkipped: !!data.aiSkipped,
+        hasImage: !!payload.attachmentId,
       }, self._reportSessionId);
       if (data.aiConsentRevoked) {
         // 生成期间 AI 同意被撤回或版本升级：服务端已丢弃回复，刷新后展示同意卡
@@ -704,7 +960,7 @@ definePage({
         }
         return message;
       });
-      self.setData({ sending: false, messages: messages });
+      self.setData({ sending: false, sendingImage: false, messages: messages });
       if (err && err.statusCode === 403) {
         self.handleError(err, {});
       } else if (err && err.data && err.data.error && err.data.error.code === 'ADVISOR_AI_BUSY') {

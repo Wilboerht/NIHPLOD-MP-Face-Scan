@@ -38,6 +38,13 @@
 | 账号注销 | `pages/account-deletion` | 短信验证 + 冷静期申请 / 撤回注销 |
 | 法务 | `pages/legal` | 隐私政策 / 用户协议（登录页与首页入口） |
 
+### 护肤顾问图片消息
+
+- 支持发送图片：单条 1 张，JPG / PNG / WebP，≤5MB，服务端压缩为 WebP。
+- AI 看图：每天 5 张（成功得到 AI 回复才计数）；超出后图片自动转人工，人工收图不设产品日额度（有防滥用上限）。
+- 图片走私有存储 + 短时签名 URL；上传接口 `POST /api/advisor/chat/upload`，消息接口新增 `attachmentId`。
+- 旧版本客户端兼容：图片消息内容兜底为 `[图片]`。
+
 ## 目录结构
 
 ```
@@ -49,7 +56,7 @@
 └── utils/
     ├── auth.js                    # 登录 / 绑手机 / token 刷新 / 登出（OAuth public client）
     ├── request.js                 # 统一请求封装：双 base、401 静默刷新重试、错误解析
-    ├── upload.js                  # 头像上传（官网 /api/oauth/userinfo/avatar）
+    ├── upload.js                  # 通用上传（头像 / 顾问会话图片），401 刷新重试与进度回调
     ├── account.js                 # 用户中心共享逻辑（资料 / 换绑 / 密码 / 重新登录）
     ├── subscribe.js               # 报告完成 / 复测提醒订阅消息
     ├── legal-text.js              # 隐私政策 / 用户协议简明版文案
@@ -67,7 +74,7 @@
 
 | 域名 | 用途 |
 | --- | --- |
-| `https://nihplod.cn` | 官网主站：登录（`/api/auth/wechat/miniprogram-login`）、token 刷新（`/api/oauth/token`）、撤销（`/api/oauth/revoke`）、资料/地址/密码/换绑、头像上传（`/api/oauth/userinfo/avatar`）、主站法律同意（`/api/oauth/consent`）、账号注销（`/api/oauth/account/deletion`，验证码端点 `/api/oauth/account/deletion/send-code`）、专属顾问会话（`/api/advisor/chat`、`/api/advisor/chat/messages`、`/api/advisor/chat/handoff`、`/api/advisor/consent`、`/api/advisor/profile`） |
+| `https://nihplod.cn` | 官网主站：登录（`/api/auth/wechat/miniprogram-login`）、token 刷新（`/api/oauth/token`）、撤销（`/api/oauth/revoke`）、资料/地址/密码/换绑、头像上传（`/api/oauth/userinfo/avatar`）、顾问会话图片上传（`/api/advisor/chat/upload`）、主站法律同意（`/api/oauth/consent`）、账号注销（`/api/oauth/account/deletion`，验证码端点 `/api/oauth/account/deletion/send-code`）、专属顾问会话（`/api/advisor/chat`、`/api/advisor/chat/messages`、`/api/advisor/chat/handoff`、`/api/advisor/consent`、`/api/advisor/profile`） |
 | `https://smart.nihplod.cn` | 测肤子站：`questions` / `face-analyze` / `analyze` / `session/status` / `advisor/reports/:id/view` / `advisor/reports/:id/feedback` / `advisor/history?view=1` / `user/diary` / `user/skin-trends` / `user/product-feedback/pending` / `user/product-feedback` / `score-percentile` |
 
 鉴权模型：登录拿到 `accessToken` + `refreshToken`，请求层自动注入 `Authorization: Bearer`；token 过期前 5 分钟主动预刷新，401 时静默刷新一次并重试原请求，仅服务端明确拒绝（4xx ≠ 429）才清登录态跳登录页。
@@ -87,8 +94,8 @@
    ```
 4. 域名需在微信公众平台配置：
    - `request`：`https://nihplod.cn`、`https://smart.nihplod.cn`
-   - `uploadFile`：`https://nihplod.cn`（头像上传）
-   - `downloadFile`：`https://smart.nihplod.cn`、`https://nihplod.cn`（证书底图/图片）
+   - `uploadFile`：`https://nihplod.cn`（头像与顾问会话图片上传）
+   - `downloadFile`：`https://smart.nihplod.cn`、`https://nihplod.cn`（证书底图/图片、顾问图片预览）
 5. 环境矩阵（`config.js` 按 `wx.getAccountInfoSync().miniProgram.envVersion` 自动切换）：
    - 开发版（develop）：`127.0.0.1:3000`（主站）/ `127.0.0.1:3002`（子站），需本地启动后端，并在
      `project.private.config.json` 设置 `"urlCheck": false`（该文件不入库，需本地自建）；
@@ -103,6 +110,9 @@
   否则 `/api/oauth/addresses` 全部 403（用户中心显示「暂不可用」）。
 - **订阅消息**：`config.js` 中 `SUBSCRIBE_TEMPLATES` 的两个模板需已在小程序后台启用。
 - **隐私版本**：`config.js` 的 `PRIVACY_VERSION` 必须与子站 `CONSENT_VERSION` 兼容。
+- **顾问图片**：主站需配置私有图片存储（私有 OSS 或 `ALLOW_LOCAL_CHAT_MEDIA_STORAGE=true`）；
+  微信后台隐私保护指引需声明「选中的照片或视频信息」用途；`uploadFile` 域名需包含 `https://nihplod.cn`。
+- **AI 同意版本**：主站 `ADVISOR_AI_CONSENT_VERSION` 已升级（图片会发送给第三方 AI）；发布后存量用户需重新确认一次。
 - **同意撤回链路**：主站需先部署 `DELETE /api/oauth/consent` 与顾问接口，子站需部署
   `/api/internal/user-data/consent`；否则“隐私与授权”页的撤回会因同步失败提示重试。
 - **发布顺序**：主站（鉴权/撤回/分页）→ 子站（internal consent + 埋点枚举）→ 小程序。

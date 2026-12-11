@@ -1,11 +1,27 @@
-// 头像上传：主站 OAuth 专用端点（/api/oauth/userinfo/avatar）
-// wx.uploadFile 固定 multipart/form-data，字段名 file；401 时刷新 token 重试一次
+// 通用文件上传（小程序 wx.uploadFile）
+// - 主站 OAuth Bearer 鉴权；401 静默刷新一次并重试
+// - 头像：/api/oauth/userinfo/avatar
+// - 顾问会话图片：/api/advisor/chat/upload
 var config = require('../config.js');
 var requestMod = require('./request.js');
 var auth = require('./auth.js');
 
-function uploadAvatar(filePath) {
-  if (!filePath) return Promise.reject(new Error('未选择头像图片'));
+/**
+ * @param {{
+ *   path: string,
+ *   filePath: string,
+ *   name?: string,
+ *   formData?: Record<string, string>,
+ *   timeout?: number,
+ *   onProgress?: (progress: number) => void
+ * }} options
+ * @returns {Promise<any>} 服务端 body.data
+ */
+function uploadFile(options) {
+  var path = options && options.path;
+  var filePath = options && options.filePath;
+  if (!path) return Promise.reject(new Error('上传地址无效'));
+  if (!filePath) return Promise.reject(new Error('未选择图片'));
 
   var requestEpoch = auth.getSessionEpoch ? auth.getSessionEpoch() : null;
 
@@ -22,25 +38,24 @@ function uploadAvatar(filePath) {
   }
 
   function send() {
-    // 请求发起后账号已切换：禁止用新会话上传旧请求
     if (isStale()) return Promise.reject(staleError());
     var token = wx.getStorageSync(config.STORAGE_KEYS.ACCESS_TOKEN) || '';
     return new Promise(function (resolve, reject) {
-      wx.uploadFile({
-        url: config.OFFICIAL_BASE_URL + '/api/oauth/userinfo/avatar',
+      var task = wx.uploadFile({
+        url: config.OFFICIAL_BASE_URL + path,
         filePath: filePath,
-        name: 'file',
+        name: options.name || 'file',
+        formData: options.formData || {},
         header: token ? { Authorization: 'Bearer ' + token } : {},
-        timeout: 60000,
+        timeout: options.timeout || 60000,
         success: function (res) {
           var body = {};
           try { body = JSON.parse(res.data || '{}'); } catch (e) {}
-          if (res.statusCode >= 200 && res.statusCode < 300 && body.success && body.data && body.data.url) {
-            resolve(body.data.url);
+          if (res.statusCode >= 200 && res.statusCode < 300 && body.success && body.data) {
+            resolve(body.data);
             return;
           }
           if (res.statusCode === 403 && requestMod.isAccountDisabledData(body)) {
-            // 旧请求的 403 不能清掉之后建立的新登录态
             if (isStale()) {
               reject(staleError());
               return;
@@ -49,17 +64,25 @@ function uploadAvatar(filePath) {
             return;
           }
           var err = new Error(
-            requestMod.extractErrorMessage(body, '头像上传失败（' + res.statusCode + '）')
+            requestMod.extractErrorMessage(body, '图片上传失败（' + res.statusCode + '）')
           );
           err.statusCode = res.statusCode;
           err.data = body;
           err.needRefresh = res.statusCode === 401;
           reject(err);
         },
-        fail: function () {
-          reject(new Error('网络连接异常，头像上传失败，请重试'));
+        fail: function (err) {
+          var msg = err && err.errMsg && err.errMsg.indexOf('timeout') > -1
+            ? '上传超时，请检查网络后重试'
+            : '网络连接异常，图片上传失败，请重试';
+          reject(new Error(msg));
         },
       });
+      if (task && task.onProgressUpdate && options.onProgress) {
+        task.onProgressUpdate(function (event) {
+          options.onProgress(event.progress || 0);
+        });
+      }
     });
   }
 
@@ -82,6 +105,28 @@ function uploadAvatar(filePath) {
   });
 }
 
+function uploadAvatar(filePath) {
+  return uploadFile({
+    path: '/api/oauth/userinfo/avatar',
+    filePath: filePath,
+  }).then(function (data) {
+    if (!data || !data.url) throw new Error('头像上传失败');
+    return data.url;
+  });
+}
+
+function uploadAdvisorChatImage(filePath, onProgress) {
+  return uploadFile({
+    path: '/api/advisor/chat/upload',
+    filePath: filePath,
+    name: 'file',
+    timeout: 60000,
+    onProgress: onProgress,
+  });
+}
+
 module.exports = {
+  uploadFile: uploadFile,
   uploadAvatar: uploadAvatar,
+  uploadAdvisorChatImage: uploadAdvisorChatImage,
 };
