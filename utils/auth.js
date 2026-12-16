@@ -42,7 +42,7 @@ function saveSession(data, options) {
       id: u.id,
       name: u.name || u.nickname || '',
       avatarUrl: rawAvatar,
-      membershipLevel: u.membershipLevel,
+      membershipLevel: u.membershipLevel || u.membership_level || '',
       phoneBound: u.phoneBound,
     });
   }
@@ -150,15 +150,22 @@ function refresh() {
     var payload = body.data || body;
     var accessToken = payload.accessToken || payload.access_token;
     if (res.statusCode === 400 && (payload.consent_uri || body.consent_uri)) {
-      // 主站法律同意缺失/被撤回：重新 wx.login 换新 access token。
-      // 只有本地仍标记 pendingSync 时才允许补写同意；已同步过的记录不静默重授。
+      // 主站法律同意缺失/被撤回：重新 wx.login 换新 access token，并在本地仍有
+      // 有效同意记录时补写主站同意（即使 pendingSync 已被 SKIN 同步置为 false，
+      // 只要主站同步标记缺失/失败也应重试，避免刷新循环卡死在 consent_uri）。
       return login().then(function (data) {
         try {
           var mainConsent = require('./main-consent.js');
           var record = wx.getStorageSync(KEYS.PRIVACY_AGREED) || null;
+          var user = wx.getStorageSync(KEYS.USER_INFO) || {};
           if (mainConsent && mainConsent.syncMainLegalConsent &&
-              record && record.pendingSync === true) {
-            mainConsent.syncMainLegalConsent({ force: true });
+              record && record.version === config.PRIVACY_VERSION &&
+              String(record.userId || '') === String(user.id || '') &&
+              record.mainConsentVersion !== config.PRIVACY_VERSION) {
+            return mainConsent.syncMainLegalConsent({ force: true }).then(
+              function () { return data; },
+              function () { return data; }
+            );
           }
         } catch (e) {}
         return data;
@@ -291,6 +298,7 @@ function clearSession(options) {
   wx.removeStorageSync(KEYS.NEED_BINDING);
   wx.removeStorageSync('mp_bind_token');
   wx.removeStorageSync('mp_bind_token_at');
+  wx.removeStorageSync(KEYS.ADVISOR_REPORT_CONTEXT);
 
   if (opts.preserveFlow) {
     if (previousUserId) {
@@ -466,8 +474,14 @@ function bindWithSms(phone, code, bindToken) {
       throw new Error(typeof err === 'string' ? err : '绑定失败，请重试');
     }
     clearSession({ preservePendingRoute: true, preserveFlow: true });
-    saveSession(body.data);
-    return body.data;
+    // 绑定成功后重新静默登录换取 OAuth 双 Token（与积分小程序同口径），
+    // 避免直接使用 bind 返回的内部会话 token 导致后续 OAuth 刷新/资源接口 401。
+    return login().then(function (loginData) {
+      if (!loginData || loginData.needBinding || !loginData.accessToken) {
+        throw new Error('绑定已完成，请重新登录');
+      }
+      return body.data;
+    });
   });
 }
 

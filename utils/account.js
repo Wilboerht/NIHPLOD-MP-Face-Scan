@@ -54,6 +54,10 @@ function updateLocalUser(patch) {
   if (!user || !user.id) return;
   if (patch && patch.name) user.name = patch.name;
   if (patch && patch.avatarUrl) user.avatarUrl = patch.avatarUrl;
+  if (patch && patch.membershipLevel) user.membershipLevel = patch.membershipLevel;
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'phoneBound')) {
+    user.phoneBound = patch.phoneBound;
+  }
   wx.setStorageSync(config.STORAGE_KEYS.USER_INFO, user);
 }
 

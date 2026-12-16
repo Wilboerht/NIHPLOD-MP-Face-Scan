@@ -241,6 +241,11 @@ definePage({
         self.setData({ loading: false, loadError: '报告已归档或不存在' });
         return;
       }
+      // 401/403/429 等明确业务错误不回落旧接口，避免二次请求与误导性提示
+      if (err && (err.statusCode === 401 || err.statusCode === 403 || err.statusCode === 429)) {
+        self.setData({ loading: false, loadError: (err && err.message) || '报告加载失败，请稍后重试' });
+        return;
+      }
       self.fetchResult(sessionId);
     });
   },
@@ -789,10 +794,12 @@ definePage({
         wx.showToast({ title: '已保存到相册', icon: 'success' });
       },
       fail: function (err) {
-        cleanup();
         var errMsg = (err && err.errMsg) || '';
-        if (errMsg.indexOf('cancel') > -1) return;
-        // 相册授权被拒 → 引导去设置页开启；其它失败给出真实提示
+        if (errMsg.indexOf('cancel') > -1) {
+          cleanup();
+          return;
+        }
+        // 相册授权被拒 → 保留临时文件以便用户授权后重试，并引导去设置页开启；其它失败清理并提示
         if (errMsg.indexOf('auth') > -1 || errMsg.indexOf('deny') > -1 || errMsg.indexOf('permission') > -1) {
           wx.showModal({
             title: '需要相册权限',
@@ -804,6 +811,7 @@ definePage({
           });
           return;
         }
+        cleanup();
         wx.showToast({ title: '保存失败，请重试', icon: 'none' });
       },
     });
@@ -941,7 +949,8 @@ definePage({
   onReportFeedback: function (e) {
     var self = this;
     var verdict = e.currentTarget.dataset.verdict;
-    if (!verdict || !self.data.sessionId) return;
+    if (!verdict || !self.data.sessionId || self._feedbackPending) return;
+    self._feedbackPending = true;
     request({
       base: 'advisory',
       url: '/api/advisor/reports/' + encodeURIComponent(self.data.sessionId) + '/feedback',
@@ -957,6 +966,8 @@ definePage({
       wx.showToast({ title: '感谢反馈', icon: 'success' });
     }).catch(function (err) {
       wx.showToast({ title: (err && err.message) || '反馈失败，请重试', icon: 'none' });
+    }).then(function () {
+      self._feedbackPending = false;
     });
   },
 
@@ -964,7 +975,8 @@ definePage({
     var self = this;
     var targetType = e.currentTarget.dataset.targetType;
     var targetKey = e.currentTarget.dataset.targetKey;
-    if (!targetType || !targetKey || !self.data.sessionId) return;
+    if (!targetType || !targetKey || !self.data.sessionId || self._feedbackPending) return;
+    self._feedbackPending = true;
     request({
       base: 'advisory',
       url: '/api/advisor/reports/' + encodeURIComponent(self.data.sessionId) + '/feedback',
@@ -980,6 +992,8 @@ definePage({
       wx.showToast({ title: '感谢反馈', icon: 'success' });
     }).catch(function (err) {
       wx.showToast({ title: (err && err.message) || '反馈失败，请重试', icon: 'none' });
+    }).then(function () {
+      self._feedbackPending = false;
     });
   },
 
@@ -988,11 +1002,13 @@ definePage({
     if (sessionId) {
       try {
         var currentUser = auth.getUser() || {};
-        wx.setStorageSync(config.STORAGE_KEYS.ADVISOR_REPORT_CONTEXT, {
-          sessionId: sessionId,
-          at: Date.now(),
-          owner: currentUser.id ? String(currentUser.id) : '',
-        });
+        if (currentUser.id) {
+          wx.setStorageSync(config.STORAGE_KEYS.ADVISOR_REPORT_CONTEXT, {
+            sessionId: sessionId,
+            at: Date.now(),
+            owner: String(currentUser.id),
+          });
+        }
       } catch (e) {}
     }
     wx.switchTab({

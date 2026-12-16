@@ -312,6 +312,66 @@ function baseSession() {
   const mergedMessages = advisorPage.mergeMessages.call(optimisticCtx, [mappedImage]);
   assert(mergedMessages.length === 1 && mergedMessages[0].id === 'm-img', 'advisor merge replaces optimistic image');
 
+  const mappedProduct = advisorPage.mapMessage.call({}, {
+    id: 'm-prod',
+    senderType: 'AI',
+    content: '可以看看这两款。',
+    productCards: {
+      version: 1,
+      catalogVersion: 'c1',
+      items: [{
+        id: 'p1',
+        name: '净透温和洁面慕斯',
+        category: '洁面',
+        price: '680',
+        image: 'https://smart.nihplod.cn/uploads/products/cleanser.webp',
+        benefits: ['温和清洁'],
+        keyIngredients: ['椰油酰甘氨酸钾'],
+        purchaseLinks: [{
+          platformKey: 'tmall',
+          platform: '天猫国际',
+          url: 'https://detail.tmall.com/item.htm?id=1',
+        }],
+      }],
+    },
+    createdAt: '2026-12-11T10:00:00.000Z',
+  });
+  assert(mappedProduct.productCards.length === 1, 'advisor maps product cards');
+  assert(mappedProduct.productCards[0].priceText === '¥680', 'advisor keeps product price text');
+  assert(mappedProduct.productCards[0].purchaseLinks.length === 1, 'advisor keeps safe product links');
+
+  const adminWithCards = advisorPage.mapMessage.call({}, {
+    id: 'm-admin-cards',
+    senderType: 'ADMIN',
+    content: '人工推荐',
+    productCards: {
+      version: 1,
+      catalogVersion: 'c1',
+      items: [{
+        id: 'pa1',
+        name: '人工推荐面霜',
+        category: '面霜',
+        price: '980',
+        image: 'https://nihplod.cn/uploads/products/cream.webp',
+      }],
+    },
+    createdAt: '2026-12-11T10:00:00.000Z',
+  });
+  assert(adminWithCards.productCards.length === 1, 'advisor maps admin product cards');
+
+  const userWithCards = advisorPage.mapMessage.call({}, {
+    id: 'm-user-cards',
+    senderType: 'USER',
+    content: '不要显示卡片',
+    productCards: {
+      version: 1,
+      catalogVersion: 'c1',
+      items: [{ id: 'p1', name: '恶意卡片', category: '洁面', price: '1', image: 'https://x.test/a.webp' }],
+    },
+    createdAt: '2026-12-11T10:00:00.000Z',
+  });
+  assert(userWithCards.productCards.length === 0, 'advisor never renders user product cards');
+
   // 转人工意图：只识别明确命令，不把咨询/否定/转述误判为转人工
   for (const text of [
     '转人工',

@@ -119,8 +119,12 @@ definePage({
       if (p.birthday && self.data.editingBirthday) {
         self.setData({ editingBirthday: false });
       }
-      if (p.nickname || p.avatarUrl) {
-        account.updateLocalUser({ name: p.nickname, avatarUrl: p.avatarUrl });
+      var localPatch = {};
+      if (p.nickname) localPatch.name = p.nickname;
+      if (p.avatarUrl) localPatch.avatarUrl = p.avatarUrl;
+      if (p.membershipLevel) localPatch.membershipLevel = p.membershipLevel;
+      if (Object.keys(localPatch).length > 0) {
+        account.updateLocalUser(localPatch);
       }
     }).catch(function () {
       if (seq !== self._seq.profile) return;

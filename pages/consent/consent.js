@@ -51,7 +51,8 @@ definePage({
         legalStatusText: legal.required
           ? (labels.length ? '待同意：' + labels.join('、') : '待同意')
           : '已同意',
-        aiVisible: !!ADVISOR_LEVELS[user.membershipLevel] || !!(ai && ai.granted),
+        aiVisible: !!(ai && (ai.granted || ai.required || ai.notice || ai.version)) ||
+          !!ADVISOR_LEVELS[user.membershipLevel],
         aiGranted: !!(ai && ai.granted),
         aiVersion: (ai && ai.version) || '',
         aiGrantedAtText: ai && ai.grantedAt ? util.formatTime(ai.grantedAt) : '',

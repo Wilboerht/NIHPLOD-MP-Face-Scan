@@ -215,9 +215,11 @@ definePage({
       current: safeIndex,
       question: question,
       multiDraft: initialDraft,
-      maxSelect: question && typeof question.maxSelect === 'number'
-        ? question.maxSelect
-        : (question && question.id === 'primaryConcern' ? 3 : 0),
+      maxSelect: question && typeof question.maxSelections === 'number'
+        ? question.maxSelections
+        : question && typeof question.maxSelect === 'number'
+          ? question.maxSelect
+          : (question && question.id === 'primaryConcern' ? 3 : 0),
       progressPercent: percent,
     }, function () {
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });

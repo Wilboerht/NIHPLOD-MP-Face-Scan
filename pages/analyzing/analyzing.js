@@ -327,6 +327,7 @@ definePage({
           },
         }).then(function (faceAnalysis) {
           self.cleanupFaceImage();
+          if (self._finished) return null;
           if (faceAnalysis && faceAnalysis.status === 'analyzing') {
             // 兼容服务端异步视觉任务：等 phase 进入 face_completed 后再补发 analyze
             self._faceAnalysis = null;

@@ -50,6 +50,7 @@ App({
     try {
       require('./utils/auth.js').cleanupStaleFlowState();
       require('./utils/auth.js').flushPendingRevocations();
+      require('./utils/report-view.js').cleanupExpiredCache();
     } catch (e) {}
   },
 

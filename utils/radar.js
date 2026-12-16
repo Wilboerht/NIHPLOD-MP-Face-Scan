@@ -25,7 +25,7 @@ function drawRadar(canvas, size, dpr, data, centerScore) {
 
   var cx = size / 2;
   var cy = size / 2;
-  var R = size / 2 - 74; // 留出维度标签的空间，避免“粉刺/痤疮控制度”等长标签裁切
+  var R = size / 2 - 64; // 留出维度标签空间；左右长标签按两行绘制避免裁切
   var startAngle = -Math.PI / 2; // 第一维在正上方
   var step = (Math.PI * 2) / n;
 
@@ -57,10 +57,33 @@ function drawRadar(canvas, size, dpr, data, centerScore) {
     ctx.lineTo(edge.x, edge.y);
     ctx.stroke();
 
-    var lp = pointAt(cx, cy, R + 14, a);
-    ctx.textAlign = Math.abs(Math.cos(a)) < 0.3 ? 'center' : (Math.cos(a) > 0 ? 'left' : 'right');
-    ctx.textBaseline = Math.abs(Math.sin(a)) < 0.3 ? 'middle' : (Math.sin(a) > 0 ? 'top' : 'bottom');
-    ctx.fillText(data[j].label, lp.x, lp.y);
+    var lp = pointAt(cx, cy, R + 8, a);
+    var align = Math.abs(Math.cos(a)) < 0.3 ? 'center' : (Math.cos(a) > 0 ? 'left' : 'right');
+    var baseline = Math.abs(Math.sin(a)) < 0.3 ? 'middle' : (Math.sin(a) > 0 ? 'top' : 'bottom');
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+    var label = data[j].label || '';
+    var maxWidth = align === 'center' ? size - 24 : Math.max(44, size / 2 - (R + 8) - 6);
+    var lines = [label];
+    if (align !== 'center' && label.length > 5) {
+      var parts = label.split('/');
+      if (parts.length === 2 && parts[0] && parts[1]) {
+        lines = [parts[0], parts[1]];
+      } else {
+        var mid = Math.ceil(label.length / 2);
+        lines = [label.slice(0, mid), label.slice(mid)];
+      }
+    }
+    var lineH = 12;
+    if (lines.length === 1) {
+      ctx.fillText(lines[0], lp.x, lp.y, maxWidth);
+    } else {
+      var firstY = baseline === 'bottom' ? lp.y - lineH
+        : baseline === 'top' ? lp.y
+          : lp.y - lineH / 2;
+      ctx.fillText(lines[0], lp.x, firstY, maxWidth);
+      ctx.fillText(lines[1], lp.x, firstY + lineH, maxWidth);
+    }
   }
 
   // 数据多边形（半透明填充 + 描边）

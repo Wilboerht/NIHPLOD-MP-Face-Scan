@@ -19,7 +19,7 @@
       class="handoff-btn"
       bindtap="onHandoff"
       disabled="{{handoffLoading}}"
-    >{{handoffLoading ? '转接中' : '转人工'}}</button>
+    >{{handoffLoading ? '处理中' : handoffButtonLabel}}</button>
   </view>
 
   <view wx:if="{{loading}}" class="state-card advisor-skeleton">
@@ -94,8 +94,8 @@
     <view wx:if="{{consentRequired}}" class="consent-card">
       <view class="consent-title">开始前请确认</view>
       <text class="consent-text" selectable>{{consentNotice}}</text>
-      <view wx:if="{{humanAdvisor}}" class="consent-tip">钻石卡专属：如需人工服务，可直接点击右上角「转人工」，无需同意 AI 处理。</view>
-      <view wx:else class="consent-tip">当前等级仅提供 AI 顾问服务；人工专属护肤顾问为钻石卡权益。</view>
+      <view wx:if="{{humanAdvisor}}" class="consent-tip">钻石卡专属：人工服务时间为{{humanServiceLabel}}；如需人工服务，可直接点击右上角「转人工」或「留言人工」，无需同意 AI 处理。</view>
+      <view wx:else class="consent-tip">当前等级仅提供 AI 顾问服务；人工专属护肤顾问为钻石卡权益（{{humanServiceLabel}}）。</view>
       <button
         class="btn-primary consent-btn"
         bindtap="onAgreeConsent"
@@ -156,6 +156,32 @@
               <view wx:else class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
                 <text class="bubble-text" selectable>{{item.content}}</text>
               </view>
+              <block wx:if="{{((item.senderType === 'AI' && !consentRequired) || item.senderType === 'ADMIN') && item.productCards.length}}">
+                <view class="msg-product-list">
+                  <view
+                    class="msg-product-card"
+                    wx:for="{{item.productCards}}"
+                    wx:for-item="product"
+                    wx:key="id"
+                    data-message-id="{{item.id}}"
+                    data-product-id="{{product.id}}"
+                    catchtap="onOpenProductCard"
+                    hover-class="tap-hover"
+                    aria-role="button"
+                    aria-label="查看{{product.name}}详情"
+                  >
+                    <image class="msg-product-thumb" src="{{product.image}}" mode="aspectFill" lazy-load />
+                    <view class="msg-product-body">
+                      <view class="msg-product-name">{{product.name}}</view>
+                      <view class="msg-product-meta">{{product.category}}<text wx:if="{{product.capacity}}"> · {{product.capacity}}</text></view>
+                      <view class="msg-product-price">{{product.priceText}}</view>
+                      <view wx:if="{{product.benefits[0]}}" class="msg-product-benefit">{{product.benefits[0]}}</view>
+                    </view>
+                    <text class="msg-product-arrow">›</text>
+                  </view>
+                  <view class="msg-product-disclaimer">推荐商品仅供参考，价格和活动以官方页面为准。</view>
+                </view>
+              </block>
               <view wx:if="{{item.failed || item.aiFailed}}" class="retry-line">
                 <text class="retry-text">{{item.aiFailed ? 'AI 暂时无法回复' : '发送失败'}}</text>
                 <text class="retry-action" catchtap="onRetry" data-client-message-id="{{item.clientMessageId}}" aria-role="button" aria-label="重试发送该消息">重试</text>
@@ -226,15 +252,18 @@
         </button>
       </view>
       <view class="composer-tip">
-        <text wx:if="{{status === 'HUMAN_REQUESTED'}}">已通知人工顾问，请稍候</text>
+        <text wx:if="{{status === 'HUMAN_REQUESTED'}}">{{humanServiceOpen ? '已转接人工顾问，请稍候' : '已记录人工请求，人工服务时间为' + humanServiceLabel + '，将在下个服务时段处理'}}<text wx:if="{{queuePosition}}"> · 当前第 {{queuePosition}} 位</text></text>
         <text wx:elif="{{status === 'HUMAN_ACTIVE'}}">人工顾问接待中，AI 顾问已暂停</text>
         <text wx:elif="{{status === 'CLOSED'}}">会话已结束，发送消息可重新开始</text>
-        <text wx:else>{{humanAdvisor ? 'AI 顾问 7×24 小时在线 · 可转人工专属顾问' : 'AI 顾问 7×24 小时在线 · 人工专属顾问为钻石卡权益'}}</text>
+        <text wx:else>{{humanAdvisor ? 'AI 顾问 7×24 小时在线 · 人工服务 ' + humanServiceLabel : 'AI 顾问 7×24 小时在线 · 人工专属顾问为钻石卡权益'}}</text>
         <block wx:if="{{imageQuota && (status === 'AI_ACTIVE' || status === 'CLOSED')}}">
           <text wx:if="{{imageQuota.remaining <= 0}}">{{humanAdvisor ? ' · 今日 AI 看图额度已用完，发图将转人工' : ' · 今日 AI 看图额度已用完'}}</text>
           <text wx:else> · 今日 AI 看图剩余 {{imageQuota.remaining}} 张</text>
         </block>
         <text wx:if="{{input.length >= 1800}}"> · 已输入 {{input.length}}/2000</text>
+      </view>
+      <view wx:if="{{!humanAdvisor}}" class="ai-notice-link" bindtap="onGoProfile" hover-class="tap-hover" aria-role="button" aria-label="查看钻石卡会员权益">
+        人工专属为钻石卡权益 · 查看升级
       </view>
       <view wx:if="{{consentNotice && !consentRequired}}" class="ai-notice-link" bindtap="onShowAiNotice" hover-class="tap-hover" aria-role="button" aria-label="查看 AI 处理说明">
         查看 AI 处理说明
@@ -252,6 +281,51 @@
     <text class="notice-sheet-text" selectable>{{consentNotice}}</text>
     <view slot="footer">
       <button class="btn-primary btn-block" bindtap="onCloseAiNoticeSheet">我知道了</button>
+    </view>
+  </ui-sheet>
+
+  <ui-sheet
+    show="{{showProductSheet && !notLoggedIn && !membershipDenied && !legalConsentRequired && !loading && !error}}"
+    title="{{detailProduct.name || '产品详情'}}"
+    subtitle="{{detailProduct.category}}"
+    footer="{{detailProduct && detailProduct.purchaseLinks.length > 0}}"
+    bind:close="onCloseProductSheet"
+  >
+    <block wx:if="{{detailProduct}}">
+      <image wx:if="{{detailProduct.image}}" class="product-sheet-image" src="{{detailProduct.image}}" mode="aspectFill" lazy-load />
+      <view class="product-sheet-price">{{detailProduct.priceText}}<text wx:if="{{detailProduct.capacity}}" class="product-sheet-capacity"> · {{detailProduct.capacity}}</text></view>
+      <view wx:if="{{detailProduct.reason}}" class="product-sheet-reason">{{detailProduct.reason}}</view>
+      <view wx:if="{{detailProduct.benefits.length}}" class="product-sheet-section">
+        <view class="product-sheet-title">主要功效</view>
+        <view class="product-sheet-tags">
+          <text wx:for="{{detailProduct.benefits}}" wx:for-item="benefit" wx:key="*this" class="product-sheet-tag">{{benefit}}</text>
+        </view>
+      </view>
+      <view wx:if="{{detailProduct.description}}" class="product-sheet-section">
+        <view class="product-sheet-title">产品简介</view>
+        <text class="product-sheet-text" selectable>{{detailProduct.description}}</text>
+      </view>
+      <view wx:if="{{detailProduct.keyIngredients.length}}" class="product-sheet-section">
+        <view class="product-sheet-title">核心成分</view>
+        <view class="product-sheet-tags">
+          <text wx:for="{{detailProduct.keyIngredients}}" wx:for-item="ingredient" wx:key="*this" class="product-sheet-tag">{{ingredient}}</text>
+        </view>
+      </view>
+      <view wx:if="{{detailProduct.howToUse}}" class="product-sheet-section">
+        <view class="product-sheet-title">使用方法</view>
+        <text class="product-sheet-text" selectable>{{detailProduct.howToUse}}</text>
+      </view>
+      <view class="product-sheet-disclaimer">产品信息仅供参考，价格、库存和活动以官方购买页面为准。</view>
+    </block>
+    <view slot="footer" wx:if="{{detailProduct && detailProduct.purchaseLinks.length}}">
+      <button
+        wx:for="{{detailProduct.purchaseLinks}}"
+        wx:for-item="purchase"
+        wx:key="platformKey"
+        class="btn-primary btn-block product-buy-btn"
+        data-platform-key="{{purchase.platformKey}}"
+        catchtap="onProductPurchase"
+      >{{purchase.platform || '查看购买'}}</button>
     </view>
   </ui-sheet>
 </view>

@@ -4,6 +4,7 @@ var request = require('../../utils/request.js').request;
 var analytics = require('../../utils/analytics.js');
 var upload = require('../../utils/upload.js');
 var handoff = require('../../utils/handoff.js');
+var util = require('../../utils/util.js');
 var config = require('../../config.js');
 var definePage = require('../../utils/page.js').definePage;
 
@@ -11,10 +12,83 @@ var MESSAGE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
 var STATUS_LABELS = {
   AI_ACTIVE: 'AI 顾问在线',
-  HUMAN_REQUESTED: '已转接，等待人工',
+  HUMAN_REQUESTED: '等待人工',
   HUMAN_ACTIVE: '人工顾问接待中',
   CLOSED: '会话已结束',
 };
+
+function statusLabelFor(status, humanServiceOpen) {
+  if (status === 'HUMAN_REQUESTED') {
+    return humanServiceOpen ? '已转接，等待人工' : '已记录，等待人工';
+  }
+  return STATUS_LABELS[status] || status;
+}
+
+var PRODUCT_PLATFORM_KEYS = ['wechat-shop', 'tmall', 'xiaohongshu', 'douyin'];
+
+function productImageUrl(value) {
+  var url = util.absUrl(value || '', 'advisory');
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+
+function normalizeProductCard(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  var id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  var name = util.plainText(raw.name || '');
+  var price = util.plainText(raw.price || '');
+  if (!id || !name || !price) return null;
+  var image = productImageUrl(raw.image);
+  if (!image) return null;
+  var benefits = Array.isArray(raw.benefits)
+    ? raw.benefits.map(function (item) { return util.plainText(item); }).filter(Boolean).slice(0, 4)
+    : [];
+  var keyIngredients = Array.isArray(raw.keyIngredients)
+    ? raw.keyIngredients.map(function (item) { return util.plainText(item); }).filter(Boolean).slice(0, 5)
+    : [];
+  var purchaseLinks = Array.isArray(raw.purchaseLinks)
+    ? raw.purchaseLinks.map(function (link) {
+        if (!link || PRODUCT_PLATFORM_KEYS.indexOf(link.platformKey) === -1) return null;
+        var url = typeof link.url === 'string' && /^https?:\/\//i.test(link.url) ? link.url : '';
+        var shortLink = typeof link.miniProgramShortLink === 'string' &&
+          link.miniProgramShortLink.indexOf('#小程序://') === 0
+          ? link.miniProgramShortLink
+          : '';
+        if (!url && !shortLink) return null;
+        return {
+          platformKey: link.platformKey,
+          platform: util.plainText(link.platform || ''),
+          url: url,
+          miniProgramShortLink: shortLink,
+        };
+      }).filter(Boolean).slice(0, 4)
+    : [];
+  return {
+    id: id,
+    name: name,
+    category: util.plainText(raw.category || ''),
+    price: price,
+    priceText: /^[¥￥]/.test(price) ? price : '¥' + price,
+    capacity: util.plainText(raw.capacity || ''),
+    image: image,
+    benefits: benefits,
+    keyIngredients: keyIngredients,
+    description: util.plainText(raw.description || ''),
+    howToUse: util.plainText(raw.howToUse || ''),
+    reason: util.plainText(raw.reason || ''),
+    purchaseLinks: purchaseLinks,
+  };
+}
+
+function normalizeProductCards(payload) {
+  if (!payload || typeof payload !== 'object' || payload.version !== 1) return [];
+  var items = Array.isArray(payload.items) ? payload.items : [];
+  var seen = {};
+  return items.map(normalizeProductCard).filter(function (item) {
+    if (!item || seen[item.id]) return false;
+    seen[item.id] = true;
+    return true;
+  }).slice(0, 3);
+}
 
 var SENDER_LABELS = {
   USER: '我',
@@ -95,6 +169,7 @@ definePage({
     membershipLabel: '',
     status: 'AI_ACTIVE',
     statusLabel: 'AI 顾问在线',
+    queuePosition: null,
     messages: [],
     profileEntries: [],
     showProfile: false,
@@ -106,6 +181,9 @@ definePage({
     handoffLoading: false,
     canHandoff: false,
     humanAdvisor: false,
+    humanServiceOpen: true,
+    humanServiceLabel: '工作日 10:30–18:00',
+    handoffButtonLabel: '转人工',
     scrollIntoView: '',
     hasReportContext: false,
     legalConsentRequired: false,
@@ -118,6 +196,8 @@ definePage({
     hasMoreHistory: false,
     loadingEarlier: false,
     showAiNoticeSheet: false,
+    showProductSheet: false,
+    detailProduct: null,
     showJumpLatest: false,
     jumpLatestCount: 0,
     offline: false,
@@ -261,6 +341,7 @@ definePage({
       membershipLabel: '',
       status: 'AI_ACTIVE',
       statusLabel: 'AI 顾问在线',
+      queuePosition: null,
       messages: [],
       profileEntries: [],
       showProfile: false,
@@ -272,6 +353,9 @@ definePage({
       handoffLoading: false,
       canHandoff: false,
       humanAdvisor: false,
+      humanServiceOpen: true,
+      humanServiceLabel: '工作日 10:30–18:00',
+      handoffButtonLabel: '转人工',
       scrollIntoView: '',
       hasReportContext: !!this._reportSessionId,
       legalConsentRequired: false,
@@ -284,6 +368,8 @@ definePage({
       hasMoreHistory: false,
       loadingEarlier: false,
       showAiNoticeSheet: false,
+      showProductSheet: false,
+      detailProduct: null,
       showJumpLatest: false,
       jumpLatestCount: 0,
     });
@@ -344,9 +430,13 @@ definePage({
       membershipLabel: '',
       status: 'AI_ACTIVE',
       statusLabel: 'AI 顾问在线',
+      queuePosition: null,
       handoffLoading: false,
       canHandoff: false,
       humanAdvisor: false,
+      humanServiceOpen: true,
+      humanServiceLabel: '工作日 10:30–18:00',
+      handoffButtonLabel: '转人工',
       consentRequired: false,
       consentLoading: false,
       consentNotice: '',
@@ -355,6 +445,8 @@ definePage({
       legalConsentRequired: false,
       legalConsentLoading: false,
       showAiNoticeSheet: false,
+      showProductSheet: false,
+      detailProduct: null,
       loadingEarlier: false,
       showJumpLatest: false,
       jumpLatestCount: 0,
@@ -388,7 +480,8 @@ definePage({
     if (!pending.at || Date.now() - pending.at > REPORT_CONTEXT_TTL_MS) return;
     var currentUser = auth.getUser ? auth.getUser() : null;
     var currentUserId = currentUser && currentUser.id ? String(currentUser.id) : '';
-    if (pending.owner && currentUserId && String(pending.owner) !== currentUserId) return;
+    // 必须已登录且上下文归属当前用户，避免共享设备上把上一用户报告带入新用户会话
+    if (!currentUserId || !pending.owner || String(pending.owner) !== currentUserId) return;
     this._reportSessionId = String(pending.sessionId);
     this.setData({ hasReportContext: true });
   },
@@ -622,6 +715,10 @@ definePage({
     });
     var level = (data.access && data.access.membershipLevel) || '';
     var humanAdvisor = !!(data.access && data.access.humanAdvisor);
+    var humanService = (data.access && data.access.humanService) || null;
+    var humanServiceOpen = humanService ? !!humanService.open : true;
+    var humanServiceLabel =
+      (humanService && humanService.label) || this.data.humanServiceLabel || '工作日 10:30–18:00';
     // 服务端确认已回到 AI/关闭状态时，清掉本地的转人工保护窗口。
     if (status === 'AI_ACTIVE' || status === 'CLOSED') {
       this._pendingHandoffAt = 0;
@@ -643,9 +740,18 @@ definePage({
 
     this.setData({
       status: status,
-      statusLabel: STATUS_LABELS[status] || status,
+      statusLabel: statusLabelFor(status, humanServiceOpen),
+      queuePosition:
+        status === 'HUMAN_REQUESTED' &&
+        data.conversation &&
+        Number(data.conversation.queuePosition) > 0
+          ? Number(data.conversation.queuePosition)
+          : null,
       canHandoff: isAiMode && humanAdvisor,
       humanAdvisor: humanAdvisor,
+      humanServiceOpen: humanServiceOpen,
+      humanServiceLabel: humanServiceLabel,
+      handoffButtonLabel: humanServiceOpen ? '转人工' : '留言人工',
       messages: this.mergeMessages(serverMessages),
       profileEntries: entries,
       showProfile: entries.length > 0 ? this.data.showProfile : false,
@@ -664,6 +770,9 @@ definePage({
       legalConsentRequired: false,
       // 人工接待不经过 AI，不要求 AI 处理同意，也不禁用输入框
       consentRequired: !!consent.required && isAiMode,
+      ...(consent.required && isAiMode
+        ? { showProductSheet: false, detailProduct: null }
+        : {}),
       consentNotice: consent.notice || '',
       consentVersion: consent.version || this.data.consentVersion || '',
       consentNoticeHash: consent.noticeHash || this.data.consentNoticeHash || '',
@@ -756,6 +865,10 @@ definePage({
       senderLabel: SENDER_LABELS[message.senderType] || message.senderType,
       content: content,
       attachments: attachments,
+      productCards:
+        message.senderType === 'AI' || message.senderType === 'ADMIN'
+          ? normalizeProductCards(message.productCards)
+          : [],
       isImage: isImage,
       showText: !isImage || (!!content && content !== '[图片]'),
       createdAt: message.createdAt || '',
@@ -784,12 +897,28 @@ definePage({
         error: '',
         membershipLevel: level,
         membershipLabel: MEMBERSHIP_LABELS[level] || level,
+        showProductSheet: false,
+        detailProduct: null,
       });
       return;
     }
     if (err && err.statusCode === 403 && code === 'CONSENT_REQUIRED') {
       this.stopPolling();
-      this.setData({ legalConsentRequired: true, loading: false, error: '' });
+      this.setData({
+        legalConsentRequired: true,
+        loading: false,
+        error: '',
+        showProductSheet: false,
+        detailProduct: null,
+      });
+      return;
+    }
+    if (err && err.statusCode === 403 && code === 'ADVISOR_HUMAN_MEMBER_REQUIRED') {
+      this.setData({ handoffLoading: false, canHandoff: false });
+      wx.showToast({
+        title: (err && err.message) || '人工顾问仅钻石卡会员可用',
+        icon: 'none',
+      });
       return;
     }
     if (err && err.statusCode === 403 && code === 'ADVISOR_AI_CONSENT_REQUIRED') {
@@ -806,7 +935,17 @@ definePage({
       return;
     }
     if (!options.silent) {
-      this.setData({ loading: false, error: (err && err.message) || '加载失败，请稍后重试' });
+      if (this.data.messages && this.data.messages.length > 0) {
+        // 会话内动作（转人工/发图/加载历史等）失败只提示，不能把整段会话替换成“加载失败”
+        this.setData({ loading: false, error: '' });
+        wx.showToast({
+          title: (err && err.message) || '操作失败，请稍后重试',
+          icon: 'none',
+          duration: 2500,
+        });
+      } else {
+        this.setData({ loading: false, error: (err && err.message) || '加载失败，请稍后重试' });
+      }
     }
   },
 
@@ -1105,6 +1244,7 @@ definePage({
         if (self._unloaded) return;
         var url = res && res.data && res.data.url ? String(res.data.url) : '';
         if (!url) throw new Error('NO_URL');
+        if (url.charAt(0) === '/') url = config.OFFICIAL_BASE_URL + url;
         var messages = (self.data.messages || []).map(function (message) {
           if (!message.attachments || !message.attachments.length) return message;
           var changed = false;
@@ -1158,6 +1298,61 @@ definePage({
   onCloseAiNoticeSheet: function () {
     this.showTabBar();
     this.setData({ showAiNoticeSheet: false });
+  },
+
+  onOpenProductCard: function (event) {
+    var dataset = event && event.currentTarget && event.currentTarget.dataset
+      ? event.currentTarget.dataset
+      : {};
+    var messageId = dataset.messageId || '';
+    var productId = dataset.productId || '';
+    var message = (this.data.messages || []).find(function (item) {
+      return item.id === messageId;
+    });
+    var product = message && (message.productCards || []).find(function (item) {
+      return item.id === productId;
+    });
+    if (!product) return;
+    this.hideTabBar();
+    this.setData({ showProductSheet: true, detailProduct: product });
+    analytics.track('product_detail_open', {
+      productId: product.id,
+      source: 'advisor_chat',
+    }, this._reportSessionId);
+  },
+
+  onCloseProductSheet: function () {
+    this.showTabBar();
+    this.setData({ showProductSheet: false, detailProduct: null });
+  },
+
+  onProductPurchase: function (event) {
+    var dataset = event && event.currentTarget && event.currentTarget.dataset
+      ? event.currentTarget.dataset
+      : {};
+    var platformKey = dataset.platformKey || '';
+    var product = this.data.detailProduct;
+    var link = product && (product.purchaseLinks || []).find(function (item) {
+      return item.platformKey === platformKey;
+    });
+    if (!link) return;
+    if (link.miniProgramShortLink && link.miniProgramShortLink.indexOf('#小程序://') === 0) {
+      wx.navigateToMiniProgram({
+        shortLink: link.miniProgramShortLink,
+        fail: function () {
+          wx.showToast({ title: '跳转失败，请稍后重试', icon: 'none' });
+        },
+      });
+      return;
+    }
+    if (link.url && /^https?:\/\//i.test(link.url)) {
+      wx.setClipboardData({
+        data: link.url,
+        success: function () {
+          wx.showToast({ title: '购买链接已复制', icon: 'none' });
+        },
+      });
+    }
   },
 
   noop: function () {},
@@ -1370,6 +1565,7 @@ definePage({
         senderLabel: '我',
         content: payload.content || '',
         attachments: localImage,
+        productCards: [],
         isImage: localImage.length > 0,
         showText: localImage.length === 0 ||
           (!!payload.content && payload.content !== '[图片]'),
@@ -1411,6 +1607,12 @@ definePage({
       self._sending = false;
       delete self._failedPayloads[payload.clientMessageId];
       var nextStatus = (data.conversation && data.conversation.status) || self.data.status;
+      var responseService = (data.access && data.access.humanService) || null;
+      var humanServiceOpen = responseService
+        ? !!responseService.open
+        : self.data.humanServiceOpen;
+      var humanServiceLabel = (responseService && responseService.label) ||
+        self.data.humanServiceLabel;
       var handoffPending = self._pendingHandoffAt &&
         Date.now() - self._pendingHandoffAt < 120000;
       // 仅保护“刚发起转人工”的短暂窗口，避免管理员恢复 AI 后本地旧人工状态压掉新状态。
@@ -1434,7 +1636,16 @@ definePage({
         sendingImage: false,
         messages: self.mergeMessages(serverMessages),
         status: nextStatus,
-        statusLabel: STATUS_LABELS[nextStatus] || self.data.statusLabel,
+        statusLabel: statusLabelFor(nextStatus, humanServiceOpen),
+        queuePosition:
+          nextStatus === 'HUMAN_REQUESTED' &&
+          data.conversation &&
+          Number(data.conversation.queuePosition) > 0
+            ? Number(data.conversation.queuePosition)
+            : null,
+        humanServiceOpen: humanServiceOpen,
+        humanServiceLabel: humanServiceLabel,
+        handoffButtonLabel: humanServiceOpen ? '转人工' : '留言人工',
         canHandoff: (nextStatus === 'AI_ACTIVE' || nextStatus === 'CLOSED') &&
           !!self.data.humanAdvisor,
         // 转人工后不经过 AI，不再显示 AI 处理同意卡。
@@ -1455,7 +1666,9 @@ definePage({
       }
       if (data && data.aiSkipReason === 'AI_IMAGE_QUOTA') {
         wx.showToast({
-          title: '今日 AI 看图额度已用完，已转接人工顾问',
+          title: humanServiceOpen
+            ? '今日 AI 看图额度已用完，已转接人工顾问'
+            : '今日 AI 看图额度已用完，已记录人工请求',
           icon: 'none',
           duration: 3000,
         });
@@ -1512,10 +1725,14 @@ definePage({
     }
     // 转人工不经过 AI，不要求 AI 处理同意；主站法律同意仍为前置条件。
     if (this.data.legalConsentRequired) return;
+    var serviceOpen = this.data.humanServiceOpen;
+    var serviceLabel = this.data.humanServiceLabel;
     wx.showModal({
-      title: '转接人工顾问',
-      content: '转接后 AI 顾问会暂停，人工顾问回复前需要等待。是否继续？',
-      confirmText: '转人工',
+      title: serviceOpen ? '转接人工顾问' : '留言人工顾问',
+      content: serviceOpen
+        ? '转接后 AI 顾问会暂停，人工顾问回复前需要等待。是否继续？'
+        : '人工服务时间为' + serviceLabel + '，当前非服务时间；留言后人工将在下个服务时段处理，AI 顾问会暂停回复。是否继续？',
+      confirmText: serviceOpen ? '转人工' : '留言人工',
       success: function (result) {
         if (!result.confirm) return;
         var requestEpoch = auth.getSessionEpoch ? auth.getSessionEpoch() : null;
@@ -1532,13 +1749,18 @@ definePage({
           if (auth.getSessionEpoch && auth.getSessionEpoch() !== requestEpoch) return;
           self.invalidateFetches();
           analytics.track('advisor_handoff', {}, self._reportSessionId);
-          wx.showToast({ title: '已转接人工顾问', icon: 'none' });
+          wx.showToast({
+            title: serviceOpen ? '已转接人工顾问' : '已记录人工请求',
+            icon: 'none',
+          });
           // 立即切换本地状态，防止仍在途的 AI 发送响应把界面改回“AI 在线”。
           self._pendingHandoffAt = Date.now();
           self.setData({
             handoffLoading: false,
             status: 'HUMAN_REQUESTED',
-            statusLabel: STATUS_LABELS.HUMAN_REQUESTED,
+            statusLabel: statusLabelFor('HUMAN_REQUESTED', serviceOpen),
+            queuePosition: null,
+            handoffButtonLabel: serviceOpen ? '转人工' : '留言人工',
             canHandoff: false,
             consentRequired: false,
           });

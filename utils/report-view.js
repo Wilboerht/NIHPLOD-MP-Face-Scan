@@ -73,6 +73,24 @@ function clearCachedView(sessionId) {
   try { wx.removeStorageSync(cacheKey(sessionId)); } catch (e) {}
 }
 
+// 启动清理：过期或归属不符的报告缓存不长期滞留本机
+function cleanupExpiredCache() {
+  try {
+    var keys = wx.getStorageInfoSync().keys || [];
+    var ownerId = currentUserId();
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf(VIEW_CACHE_PREFIX) !== 0) continue;
+      var view = wx.getStorageSync(keys[i]);
+      if (!view || !view._fetchedAt ||
+          !ownerId ||
+          view._ownerId !== ownerId ||
+          Date.now() - view._fetchedAt > VIEW_CACHE_TTL_MS) {
+        wx.removeStorageSync(keys[i]);
+      }
+    }
+  } catch (e) {}
+}
+
 function fetchView(sessionId) {
   return request({
     base: 'advisory',
@@ -317,6 +335,7 @@ module.exports = {
   getCachedView: getCachedView,
   setCachedView: setCachedView,
   clearCachedView: clearCachedView,
+  cleanupExpiredCache: cleanupExpiredCache,
   fetchView: fetchView,
   fetchSummary: fetchSummary,
   toPageData: toPageData,
