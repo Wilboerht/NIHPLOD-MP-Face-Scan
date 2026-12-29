@@ -104,8 +104,8 @@ definePage({
       this.setData({ loading: false, notLoggedIn: true });
       return;
     }
-    if (this.data.notLoggedIn) this.setData({ notLoggedIn: false });
-    // 首次进入/从子页面返回时刷新；行内编辑或保存中不打断（避免覆盖头像预览等中间态）
+    if (this.data.notLoggedIn) this.setData({ notLoggedIn: false, loading: true });
+    // 首次进入/返回页面时刷新，但正在编辑或保存中不覆盖，避免覆盖头像预览和中间态
     if (this._saving || this.data.editingNickname || this.data.editingGender || this.data.editingBirthday) return;
     this.loadAddressLabel();
     // 先刷新主站资料/等级，再拉测肤用量，避免 webhook 刚落库时用量接口读到旧等级

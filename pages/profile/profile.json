@@ -2,6 +2,7 @@
   "navigationStyle": "custom",
   "usingComponents": {
     "site-header": "/components/site-header/site-header",
-    "ui-dialog": "/components/ui-dialog/ui-dialog"
+    "ui-dialog": "/components/ui-dialog/ui-dialog",
+    "ui-skeleton": "/components/ui-skeleton/ui-skeleton"
   }
 }

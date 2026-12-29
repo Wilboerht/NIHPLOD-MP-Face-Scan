@@ -93,7 +93,19 @@ definePage({
   },
 
   onHide: function () {
+    this.finishStartLoading();
     this.showTabBar();
+  },
+
+  beginStartLoading: function () {
+    this._starting = true;
+    if (!this.data.starting) this.setData({ starting: true });
+  },
+
+  finishStartLoading: function () {
+    if (!this._starting && !this.data.starting) return;
+    this._starting = false;
+    if (!this._unloaded && this.data.starting) this.setData({ starting: false });
   },
 
   onUnload: function () {
@@ -189,33 +201,35 @@ definePage({
     if (!this._startAfterLogin) return;
     if (!auth.isLoggedIn()) {
       this._startAfterLogin = false;
+      this.finishStartLoading();
       return;
     }
     this._startAfterLogin = false;
+    this.beginStartLoading();
     this.startAfterPrivacy();
   },
 
   onStart: function () {
     var self = this;
     if (this._starting) return;
-    this._starting = true;
-    this.setData({ starting: true });
+    this.beginStartLoading();
     if (!this.data.privacyReady) {
       this.requestOfficialPrivacy(function (ok) {
-        self._starting = false;
-        if (!self._unloaded) self.setData({ starting: false });
-        if (!ok) return;
+        if (!ok) {
+          self.finishStartLoading();
+          return;
+        }
         var app = getApp();
         if (app.hasPrivacyConsentForCurrentUser && app.hasPrivacyConsentForCurrentUser()) {
+          self.finishStartLoading();
           wx.showToast({ title: '隐私政策已同意，请再次点击开始测肤', icon: 'none' });
           return;
         }
+        if (self._unloaded) return;
         self.startAfterPrivacy();
       });
       return;
     }
-    this._starting = false;
-    this.setData({ starting: false });
     this.startAfterPrivacy();
   },
 
@@ -242,6 +256,7 @@ definePage({
   startAfterPrivacy: function () {
     if (!auth.isLoggedIn()) {
       this._startAfterLogin = true;
+      this.finishStartLoading();
       wx.navigateTo({ url: '/pages/login/login' });
       return;
     }
@@ -250,6 +265,7 @@ definePage({
       this.proceedStart();
       return;
     }
+    this.finishStartLoading();
     this.openConsentSheet();
   },
 
@@ -263,6 +279,7 @@ definePage({
   },
 
   onConsentClose: function () {
+    this.finishStartLoading();
     this.showTabBar();
     this.setData({ showConsentSheet: false });
   },
@@ -289,6 +306,7 @@ definePage({
     if (app.syncPrivacyConsent) app.syncPrivacyConsent();
     this.setData({ showConsentSheet: false });
     this.showTabBar();
+    this.beginStartLoading();
     this.proceedStart();
   },
 
@@ -296,17 +314,26 @@ definePage({
     var self = this;
     if (!auth.isLoggedIn()) {
       self._startAfterLogin = true;
+      self.finishStartLoading();
       wx.navigateTo({ url: '/pages/login/login' });
       return;
     }
     subscribe.requestSubscription(function () {
+      if (self._unloaded) return;
       self.checkLimitAndGo();
     });
   },
 
   startFreshQuestionnaire: function () {
+    var self = this;
     try { auth.clearTestDraft(); } catch (e) {}
-    wx.navigateTo({ url: '/pages/questionnaire/questionnaire' });
+    wx.navigateTo({
+      url: '/pages/questionnaire/questionnaire',
+      fail: function () {
+        self.finishStartLoading();
+        wx.showToast({ title: '暂时无法进入检测，请重试', icon: 'none' });
+      },
+    });
   },
 
   checkLimitAndGo: function () {
@@ -317,11 +344,13 @@ definePage({
       method: 'GET',
       showError: false,
     }).then(function (data) {
+      if (self._unloaded) return;
       if (!data || data.canTest) {
         self.startFreshQuestionnaire();
         return;
       }
       if (data.accountDisabled) {
+        self.finishStartLoading();
         wx.showModal({
           title: '测肤功能已被限制',
           content: data.error || data.message || '账号已被限制使用测肤功能，请联系客服',
@@ -332,12 +361,14 @@ definePage({
       }
       if (data.requireLogin) {
         self._startAfterLogin = true;
+        self.finishStartLoading();
         wx.navigateTo({ url: '/pages/login/login' });
         return;
       }
       var lifetime = data.quotaPeriod === 'lifetime';
       var title = lifetime ? '测肤次数已用完' : '今日次数已用完';
       var content = data.error || data.message || '今日测试次数已用完，请明天再试。';
+      self.finishStartLoading();
       wx.showModal({
         title: title,
         content: content,
@@ -348,6 +379,7 @@ definePage({
         },
       });
     }).catch(function () {
+      if (self._unloaded) return;
       self.startFreshQuestionnaire();
     });
   },

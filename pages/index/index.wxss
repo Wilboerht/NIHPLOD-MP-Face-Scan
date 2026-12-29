@@ -62,6 +62,16 @@
   opacity: 0.92;
 }
 
+.hero-center-loading {
+  cursor: default;
+}
+
+.hero-center-loading .hero-cta {
+  border-color: rgba(23, 62, 85, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 2px 6px rgba(23, 62, 85, 0.1);
+}
+
 .hero-advisor {
   left: 36%;
   top: 17%;

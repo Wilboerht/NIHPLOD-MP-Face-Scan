@@ -7,7 +7,19 @@
   />
   <view class="pf-header-spacer" style="height: {{headerHeight}}px;"></view>
 
-  <view wx:if="{{notLoggedIn}}" class="pf-state-page">
+  <view wx:if="{{loading}}" class="pf-loading">
+    <view class="pf-loading-card pf-loading-head">
+      <ui-skeleton rows="{{[1, 2]}}" avatar="{{true}}" />
+    </view>
+    <view class="pf-loading-card">
+      <ui-skeleton rows="{{[1, 2, 3]}}" />
+    </view>
+    <view class="pf-loading-card">
+      <ui-skeleton rows="{{[1, 2]}}" />
+    </view>
+  </view>
+
+  <view wx:elif="{{notLoggedIn}}" class="pf-state-page">
     <view class="pf-state">
       <image class="pf-state-icon" src="{{assetBase}}/mp-assets/icons/circle-user-round.png" mode="aspectFit" />
       <view class="pf-state-title">登录后管理个人资料</view>

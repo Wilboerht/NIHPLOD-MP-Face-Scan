@@ -12,6 +12,24 @@
   width: 100%;
 }
 
+.pf-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.pf-loading-card {
+  padding: 4px 16px;
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.7);
+  box-sizing: border-box;
+}
+
+.pf-loading-head {
+  padding: 12px 16px;
+}
+
 .pf-state-page {
   display: flex;
   align-items: center;

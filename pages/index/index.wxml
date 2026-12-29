@@ -53,12 +53,13 @@
       </view>
 
       <view
-        class="hero-card hero-center"
+        class="hero-card hero-center {{starting ? 'hero-center-loading' : ''}}"
         style="left: {{centerLeft}}px; width: {{centerWidth}}px;"
         bindtap="onStart"
-        hover-class="hero-card-hover"
+        hover-class="{{starting ? 'none' : 'hero-card-hover'}}"
         aria-role="button"
-        aria-label="{{starting ? '正在检查测肤资格' : '开始在线测肤'}}"
+        aria-disabled="{{starting}}"
+        aria-label="{{starting ? '正在检查检测资格' : '开始在线检测'}}"
       >
         <view class="hero-bookmark" aria-hidden="true">
           <image
@@ -95,7 +96,7 @@
           <text class="hero-title-main">在线测肤</text>
           <view class="hero-cta">
             <view wx:if="{{starting}}" class="hero-spinner" aria-hidden="true"></view>
-            <text>{{starting ? '正在检查' : '立即开始'}}</text>
+            <text>{{starting ? '正在检查' : '开始检测'}}</text>
             <image
               wx:if="{{!starting}}"
               class="hero-cta-arrow"
