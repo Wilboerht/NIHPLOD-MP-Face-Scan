@@ -1,73 +1,420 @@
-<view class="container safe-bottom">
-  <!-- 测肤次数预检拦截（对齐 H5 questions 页：登录引导 / 终身次数用完 / 今日次数用完） -->
-  <view wx:if="{{limitBlocked}}" class="state limit-block">
-    <view class="limit-title">{{limitTitle}}</view>
-    <view class="limit-message text-muted">{{limitMessage}}</view>
-    <button wx:if="{{limitRequireLogin}}" class="btn-primary limit-btn" bindtap="onGoLogin">去登录</button>
-    <button class="btn-plain limit-btn" bindtap="onBackHome">返回首页</button>
+<!-- 进入问卷全屏加载页（对齐 H5 QuestionEntryLoadingScreen） -->
+<view wx:if="{{entryLoading}}" class="q-loading">
+  <view class="q-loading-glow"></view>
+  <view class="q-loading-inner">
+    <image class="q-loading-logo" src="{{assetBase}}/images/jzp-eyebrow.png" mode="aspectFit" />
+    <view class="q-loading-title font-medium">即将进入 AI 问卷</view>
+    <view class="q-loading-sub font-light">正在准备你的专属测肤问题，请稍候</view>
+    <view class="q-loading-bar">
+      <view class="q-loading-bar-inner"></view>
+    </view>
   </view>
-
-  <view wx:elif="{{loading}}" class="state text-muted">题目加载中…</view>
-
-  <view wx:elif="{{loadError}}" class="state">
-    <view class="text-muted">{{loadError}}</view>
-    <button class="btn-plain retry" bindtap="fetchQuestions">重新加载</button>
-  </view>
-
-  <!-- 第 0 步：性别选择（H5 在拍摄页选择，小程序前置到问卷开头；写入 answers.gender） -->
-  <block wx:elif="{{phase === 'gender'}}">
-    <view class="q-title">你的性别是？</view>
-    <view class="q-subtext text-muted">用于生成更准确的肤质分析与报告</view>
-    <view class="options">
-      <view class="option" data-value="female" bindtap="onGenderTap" hover-class="option-hover" aria-role="radio" aria-label="女">
-        <view class="option-top">
-          <view class="option-label">女</view>
-        </view>
-      </view>
-      <view class="option" data-value="male" bindtap="onGenderTap" hover-class="option-hover" aria-role="radio" aria-label="男">
-        <view class="option-top">
-          <view class="option-label">男</view>
-        </view>
-      </view>
-    </view>
-  </block>
-
-  <block wx:elif="{{question}}">
-    <view class="progress-head">
-      <view class="progress-back" bindtap="onPrev" hover-class="chip-hover" aria-role="button">‹ 上一题</view>
-      <view class="progress-text text-muted">第 {{current + 1}} / {{visibleQuestions.length}} 题</view>
-    </view>
-    <view class="progress-bar">
-      <view class="progress-inner" style="width: {{progressPercent}}%"></view>
-    </view>
-
-    <view class="q-title">{{question.question}}</view>
-    <view class="q-subtext text-muted" wx:if="{{question.subtext}}">{{question.subtext}}</view>
-
-    <view class="options">
-      <view
-        wx:for="{{displayOptions}}"
-        wx:key="value"
-        class="option {{item.checked ? 'option-active' : ''}}"
-        data-value="{{item.value}}"
-        bindtap="{{question.type === 'multiple' ? 'onMultiTap' : 'onSingleTap'}}"
-        hover-class="option-hover"
-        aria-role="{{question.type === 'multiple' ? 'checkbox' : 'radio'}}"
-        aria-checked="{{item.checked}}"
-        aria-label="{{item.label}}"
-      >
-        <view class="option-top">
-          <view class="option-label">{{item.label}}</view>
-          <view class="option-check" wx:if="{{item.checked}}" aria-hidden="true">✓</view>
-        </view>
-        <view class="option-desc text-muted" wx:if="{{item.description}}">{{item.description}}</view>
-      </view>
-    </view>
-
-    <button wx:if="{{question.type === 'multiple'}}" class="btn-primary next-btn" bindtap="onMultiConfirm">
-      {{current + 1 === visibleQuestions.length ? '完成' : '下一题'}}
-    </button>
-  </block>
-
-  <view wx:else class="state text-muted">暂无题目</view>
 </view>
+
+<!-- 服务状态异常 / 敬请期待 -->
+<flow-chrome
+  wx:elif="{{configBlocked}}"
+  back-label="退出测试"
+  show-exit="{{true}}"
+  bind:back="onRequestExit"
+  bind:exit="onRequestExit"
+  bind:tabnav="onHeaderTabNav"
+>
+  <view class="flow-scroll">
+    <view class="flow-center">
+      <view class="flow-state">
+        <image
+          class="flow-state-icon"
+          src="{{assetBase}}/mp-assets/icons/{{configNetworkError ? 'circle-alert-bronze.png' : 'shield-check-bronze.png'}}"
+        />
+        <view class="flow-state-title">{{configNetworkError ? '网络连接异常' : '敬请期待'}}</view>
+        <view class="flow-state-message">{{configMessage}}</view>
+        <view class="flow-actions">
+          <view
+            wx:if="{{configNetworkError}}"
+            class="flow-action"
+            bindtap="onRetryConfig"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">重新检查</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/refresh-cw.png"
+              />
+            </view>
+          </view>
+          <view
+            class="flow-action"
+            bindtap="onBackHome"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">返回首页</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</flow-chrome>
+
+<!-- 当前访问人数较多 -->
+<flow-chrome
+  wx:elif="{{queueBusy && !queueDismissed}}"
+  back-label="退出测试"
+  show-exit="{{true}}"
+  bind:back="onRequestExit"
+  bind:exit="onRequestExit"
+  bind:tabnav="onHeaderTabNav"
+>
+  <view class="flow-scroll">
+    <view class="flow-center">
+      <view class="flow-state">
+        <image
+          class="flow-state-icon"
+          src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png"
+        />
+        <view class="flow-state-title">当前访问人数较多</view>
+        <view class="flow-state-message">{{queueMessage}}</view>
+        <view class="flow-actions">
+          <view
+            class="flow-action"
+            bindtap="onQueueContinue"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">继续测试</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+          <view
+            class="flow-action"
+            bindtap="onQueueLater"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">稍后再来</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</flow-chrome>
+
+<!-- 测肤次数预检拦截 -->
+<flow-chrome
+  wx:elif="{{limitBlocked}}"
+  back-label="退出测试"
+  show-exit="{{true}}"
+  bind:back="onRequestExit"
+  bind:exit="onRequestExit"
+  bind:tabnav="onHeaderTabNav"
+>
+  <view class="flow-scroll">
+    <view class="flow-center">
+      <view class="flow-state">
+        <image
+          class="flow-state-icon"
+          src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png"
+        />
+        <view class="flow-state-title">{{limitTitle}}</view>
+        <view class="flow-state-message">{{limitMessage}}</view>
+        <view class="flow-actions">
+          <view
+            wx:if="{{limitRequireLogin}}"
+            class="flow-action"
+            bindtap="onGoLogin"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">登录 / 注册</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+          <view
+            class="flow-action"
+            bindtap="onBackHome"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">返回首页</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</flow-chrome>
+
+<!-- 题目加载异常 -->
+<flow-chrome
+  wx:elif="{{loadError}}"
+  show-exit="{{true}}"
+  bind:exit="onRequestExit"
+  bind:tabnav="onHeaderTabNav"
+>
+  <view class="flow-scroll">
+    <view class="flow-center">
+      <view class="flow-state">
+        <image
+          class="flow-state-icon"
+          src="{{assetBase}}/mp-assets/icons/circle-alert-bronze.png"
+        />
+        <view class="flow-state-title">题目加载异常</view>
+        <view class="flow-state-message">请刷新页面或返回首页重试。</view>
+        <view class="flow-actions">
+          <view
+            class="flow-action"
+            bindtap="fetchQuestions"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">重新加载</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/refresh-cw.png"
+              />
+            </view>
+          </view>
+          <view
+            class="flow-action"
+            bindtap="onBackHome"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">返回首页</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</flow-chrome>
+
+<!-- 第 0 步：性别选择（对齐 H5 GenderSelection） -->
+<flow-chrome
+  wx:elif="{{phase === 'gender'}}"
+  back-label="退出测试"
+  show-exit="{{true}}"
+  bind:back="onGenderExit"
+  bind:exit="onGenderExit"
+  bind:tabnav="onHeaderTabNav"
+>
+  <scroll-view scroll-y class="flow-scroll">
+    <view class="q-gender-wrap">
+      <view class="q-gender-title">开始之前，请选择您的性别</view>
+      <view class="q-gender-sub">点击卡片确认，或选择另一项</view>
+      <view class="q-gender-grid">
+        <view class="q-gender-col">
+          <view
+            class="q-gender-card {{genderValue === 'female' ? 'q-gender-card-selected' : ''}}"
+            data-value="female"
+            bindtap="onGenderTap"
+            hover-class="q-gender-card-hover"
+            aria-role="radio"
+            aria-checked="{{genderValue === 'female'}}"
+            aria-label="女性"
+          >
+            <view class="q-gender-circle {{genderValue === 'female' ? 'q-gender-circle-selected' : ''}}">
+              <image
+                class="q-gender-icon"
+                src="{{assetBase}}/mp-assets/icons/venus-{{genderValue === 'female' ? 'white' : 'ink'}}.png"
+              />
+            </view>
+            <view class="q-gender-label">女性</view>
+          </view>
+          <view
+            wx:if="{{genderValue === 'female' && (genderSource === 'previous' || genderSource === 'profile')}}"
+            class="q-gender-hint"
+          >{{genderSource === 'previous' ? '上次选择' : '账号资料'}}</view>
+        </view>
+        <view class="q-gender-col">
+          <view
+            class="q-gender-card {{genderValue === 'male' ? 'q-gender-card-selected' : ''}}"
+            data-value="male"
+            bindtap="onGenderTap"
+            hover-class="q-gender-card-hover"
+            aria-role="radio"
+            aria-checked="{{genderValue === 'male'}}"
+            aria-label="男性"
+          >
+            <view class="q-gender-circle {{genderValue === 'male' ? 'q-gender-circle-selected' : ''}}">
+              <image
+                class="q-gender-icon"
+                src="{{assetBase}}/mp-assets/icons/mars-{{genderValue === 'male' ? 'white' : 'ink'}}.png"
+              />
+            </view>
+            <view class="q-gender-label">男性</view>
+          </view>
+          <view
+            wx:if="{{genderValue === 'male' && (genderSource === 'previous' || genderSource === 'profile')}}"
+            class="q-gender-hint"
+          >{{genderSource === 'previous' ? '上次选择' : '账号资料'}}</view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+</flow-chrome>
+
+<!-- 答题 -->
+<flow-chrome
+  wx:elif="{{question}}"
+  back-label="上一题"
+  progress-current="{{current + 1}}"
+  progress-total="{{visibleQuestions.length}}"
+  show-exit="{{true}}"
+  bind:back="onPrev"
+  bind:exit="onRequestExit"
+  bind:tabnav="onHeaderTabNav"
+>
+  <scroll-view scroll-y class="flow-scroll" scroll-top="{{scrollTop}}">
+    <view class="q-scroll">
+      <view class="q-step">
+        <view class="q-head">
+          <view class="q-title font-light">{{question.question}}</view>
+          <view wx:if="{{question.subtext}}" class="q-subtext">{{question.subtext}}</view>
+        </view>
+        <view class="q-options">
+          <view
+            wx:for="{{displayOptions}}"
+            wx:key="value"
+            class="q-option {{item.checked ? 'q-option-selected' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="{{isMultiple ? 'onMultiTap' : 'onSingleTap'}}"
+            hover-class="q-option-hover"
+            aria-role="{{isMultiple ? 'checkbox' : 'radio'}}"
+            aria-checked="{{item.checked}}"
+            aria-label="{{item.label}}"
+          >
+            <view class="q-option-text">
+              <view class="q-option-label {{item.description ? 'q-option-label-soft' : ''}}">{{item.label}}</view>
+              <view wx:if="{{item.description}}" class="q-option-desc">{{item.description}}</view>
+            </view>
+            <view class="q-option-dot {{item.checked ? 'q-option-dot-on' : ''}}">
+              <image
+                wx:if="{{item.checked}}"
+                class="q-option-check"
+                src="{{assetBase}}/mp-assets/icons/check-white.png"
+              />
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{isMultiple}}" class="q-next-wrap">
+        <view
+          class="q-next {{nextDisabled ? 'q-next-disabled' : ''}}"
+          bindtap="onMultiConfirm"
+          hover-class="{{nextDisabled ? 'none' : 'q-hover'}}"
+          aria-role="button"
+          aria-disabled="{{nextDisabled}}"
+        >
+          <text>{{nextLabel}}</text>
+          <image
+            wx:if="{{!nextDisabled}}"
+            class="q-next-icon"
+            src="{{assetBase}}/mp-assets/icons/chevron-right.png"
+          />
+        </view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+</flow-chrome>
+
+<!-- 题目为空兜底 -->
+<flow-chrome
+  wx:else
+  show-exit="{{true}}"
+  bind:exit="onRequestExit"
+  bind:tabnav="onHeaderTabNav"
+>
+  <view class="flow-scroll">
+    <view class="flow-center">
+      <view class="flow-state">
+        <image
+          class="flow-state-icon"
+          src="{{assetBase}}/mp-assets/icons/circle-alert-bronze.png"
+        />
+        <view class="flow-state-title">题目加载异常</view>
+        <view class="flow-state-message">请刷新页面或返回首页重试。</view>
+        <view class="flow-actions">
+          <view
+            class="flow-action"
+            bindtap="onBackHome"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">返回首页</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</flow-chrome>
+
+<!-- 退出测试确认 -->
+<ui-dialog
+  show="{{showExitConfirm}}"
+  title="退出测试？"
+  icon="log-out"
+  bind:close="onExitCancel"
+  footer="{{true}}"
+>
+  <view class="dialog-text">您的进度已自动保存，下次返回可直接从此处继续。</view>
+  <view slot="footer" class="dialog-actions dialog-actions-2">
+    <view class="dialog-btn dialog-btn-secondary" bindtap="onExitConfirm" hover-class="button-hover">退出并返回首页</view>
+    <view class="dialog-btn dialog-btn-primary" bindtap="onExitCancel" hover-class="button-hover">继续测试</view>
+  </view>
+</ui-dialog>
+
+<!-- 作答过快质量确认 -->
+<ui-dialog
+  show="{{showQualityWarning}}"
+  title="已完成，确认提交？"
+  icon="clipboard-check"
+  bind:close="onQualityCancel"
+  footer="{{true}}"
+>
+  <view class="dialog-text">检测到您作答速度较快，建议返回核对关键题；确认无误后可直接提交。</view>
+  <view slot="footer" class="dialog-actions dialog-actions-2">
+    <view class="dialog-btn dialog-btn-secondary" bindtap="onQualityCancel" hover-class="button-hover">返回检查</view>
+    <view class="dialog-btn dialog-btn-primary" bindtap="onQualityConfirm" hover-class="button-hover">确认无误，提交</view>
+  </view>
+</ui-dialog>

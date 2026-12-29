@@ -20,14 +20,18 @@ function normalizeProfile(data) {
   var avatar = d.avatar || '';
   if (avatar.charAt(0) === '/') avatar = config.OFFICIAL_BASE_URL + avatar;
   var phone = d.phone || d.phone_number || '';
+  var phoneMasked = '';
+  if (/^\d{3}\*+\d{4}$/.test(phone)) phoneMasked = phone;
+  else if (/^1[3-9]\d{9}$/.test(phone)) phoneMasked = phone.slice(0, 3) + '****' + phone.slice(-4);
   return {
     nickname: d.nickname || '',
     avatarUrl: avatar,
     gender: d.gender === 'male' || d.gender === 'female' ? d.gender : null,
     birthday: typeof d.birthday === 'string' && d.birthday ? d.birthday.slice(0, 10) : '',
-    phoneMasked: /^\d{3}\*+\d{4}$/.test(phone) ? phone : '',
+    phoneMasked: phoneMasked,
     hasPassword: typeof d.has_password === 'boolean' ? d.has_password : null,
     membershipLevel: d.membership_level || '',
+    accountCreatedAt: d.accountCreatedAt || d.account_created_at || d.created_at || '',
   };
 }
 
@@ -45,6 +49,11 @@ function updateProfile(body) {
 // 403 insufficient_scope：旧 token 缺 profile:write（需重新登录换取新 scope）
 function isInsufficientScope(err) {
   return !!(err && err.statusCode === 403 && err.data && err.data.error === 'insufficient_scope');
+}
+
+// 403 consent_required：主站隐私政策/服务条款尚未同意（需回首页重新同意）
+function isConsentRequired(err) {
+  return !!(err && err.statusCode === 403 && err.data && err.data.error === 'consent_required');
 }
 
 // 同步本地 USER_INFO（首页问候语/历史等展示用）
@@ -72,16 +81,6 @@ function relogin(message) {
 }
 
 // 密码强度校验（与官网一致：8-32 位，含大小写字母与数字）；返回空串表示通过
-function utf8ByteLength(str) {
-  var encoded = encodeURIComponent(str || '');
-  var bytes = 0;
-  for (var i = 0; i < encoded.length; i++) {
-    if (encoded.charAt(i) === '%') { bytes += 1; i += 2; }
-    else bytes += 1;
-  }
-  return bytes;
-}
-
 function isWeakPassword(p) {
   var lower = p.toLowerCase();
   var blacklist = [
@@ -90,6 +89,7 @@ function isWeakPassword(p) {
     'letmein', 'welcome', 'monkey', 'dragon', 'master', 'sunshine',
     'princess', 'football', 'baseball', 'superman', 'batman', 'password1',
     'qwerty123', '1q2w3e4r', 'passw0rd', 'changeme', '123456789a', 'abc123456',
+    'adminadmin', 'testtest', 'guestguest',
   ];
   if (blacklist.indexOf(lower) !== -1) return true;
   if (/^(.)\1+$/.test(p)) return true;
@@ -102,22 +102,22 @@ function validatePassword(password) {
   var p = password || '';
   if (p.length < 8) return '密码至少 8 位';
   if (p.length > 32) return '密码最多 32 位';
-  if (utf8ByteLength(p) > 72) return '密码过长：按 UTF-8 字节计算最多 72 字节';
   if (!/[A-Z]/.test(p)) return '密码需包含大写字母';
   if (!/[a-z]/.test(p)) return '密码需包含小写字母';
   if (!/[0-9]/.test(p)) return '密码需包含数字';
-  if (isWeakPassword(p)) return '密码过于简单，请避免常见弱密码或连续字符';
+  if (isWeakPassword(p)) return '密码过于简单，请避免使用常见弱密码或连续字符';
   return '';
 }
 
 function toast(message) {
-  wx.showToast({ title: String(message || '操作失败，请重试').slice(0, 28), icon: 'none', duration: 2500 });
+  wx.showToast({ title: String(message || '操作失败，请重试'), icon: 'none', duration: 2500 });
 }
 
 module.exports = {
   fetchProfile: fetchProfile,
   updateProfile: updateProfile,
   isInsufficientScope: isInsufficientScope,
+  isConsentRequired: isConsentRequired,
   updateLocalUser: updateLocalUser,
   relogin: relogin,
   validatePassword: validatePassword,

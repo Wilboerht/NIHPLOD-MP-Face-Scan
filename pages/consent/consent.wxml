@@ -61,7 +61,7 @@
         <view class="notice-toggle" bindtap="onToggleAiNotice" hover-class="row-hover" aria-role="button">
           <text class="link">{{showAiNotice ? '收起 AI 处理说明' : '查看 AI 处理说明'}}</text>
         </view>
-        <text wx:if="{{showAiNotice}}" class="notice-text" selectable>{{aiNotice}}</text>
+        <text wx:if="{{showAiNotice}}" class="notice-text" user-select>{{aiNotice}}</text>
         <view class="action-row">
           <button wx:if="{{aiGranted}}" class="btn-plain danger" bindtap="onRevokeAi" disabled="{{actionLoading}}">撤回 AI 处理同意</button>
           <button wx:else class="btn-primary" bindtap="onGoAdvisor">去顾问页开启</button>

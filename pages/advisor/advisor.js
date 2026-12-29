@@ -26,6 +26,11 @@ function statusLabelFor(status, humanServiceOpen) {
 
 var PRODUCT_PLATFORM_KEYS = ['wechat-shop', 'tmall', 'xiaohongshu', 'douyin'];
 
+function isMiniProgramShortLink(value) {
+  return typeof value === 'string' &&
+    (value.indexOf('#小程序://') === 0 || value.indexOf('#微信小店://') === 0);
+}
+
 function productImageUrl(value) {
   var url = util.absUrl(value || '', 'advisory');
   return /^https?:\/\//i.test(url) ? url : '';
@@ -36,9 +41,8 @@ function normalizeProductCard(raw) {
   var id = typeof raw.id === 'string' ? raw.id.trim() : '';
   var name = util.plainText(raw.name || '');
   var price = util.plainText(raw.price || '');
-  if (!id || !name || !price) return null;
+  if (!id || !name) return null;
   var image = productImageUrl(raw.image);
-  if (!image) return null;
   var benefits = Array.isArray(raw.benefits)
     ? raw.benefits.map(function (item) { return util.plainText(item); }).filter(Boolean).slice(0, 4)
     : [];
@@ -49,8 +53,7 @@ function normalizeProductCard(raw) {
     ? raw.purchaseLinks.map(function (link) {
         if (!link || PRODUCT_PLATFORM_KEYS.indexOf(link.platformKey) === -1) return null;
         var url = typeof link.url === 'string' && /^https?:\/\//i.test(link.url) ? link.url : '';
-        var shortLink = typeof link.miniProgramShortLink === 'string' &&
-          link.miniProgramShortLink.indexOf('#小程序://') === 0
+        var shortLink = isMiniProgramShortLink(link.miniProgramShortLink)
           ? link.miniProgramShortLink
           : '';
         if (!url && !shortLink) return null;
@@ -67,7 +70,7 @@ function normalizeProductCard(raw) {
     name: name,
     category: util.plainText(raw.category || ''),
     price: price,
-    priceText: /^[¥￥]/.test(price) ? price : '¥' + price,
+    priceText: price ? (/^[¥￥]/.test(price) ? price : '¥' + price) : '',
     capacity: util.plainText(raw.capacity || ''),
     image: image,
     benefits: benefits,
@@ -105,6 +108,40 @@ var MEMBERSHIP_LABELS = {
   ADVANCED: '金卡会员',
 };
 
+function normalizeMembershipLevel(level) {
+  return level === 'ADVANCED' ? 'GOLD' : level;
+}
+
+function splitConsentParagraphs(text) {
+  return String(text || '').split(/\r?\n+/).map(function (item) {
+    return item.trim();
+  }).filter(Boolean);
+}
+
+function countIncomingMessages(messages, previousIds) {
+  return (messages || []).filter(function (message) {
+    return message && message.id && !previousIds[message.id] &&
+      !message.isUser && !message.failed && !message.aiFailed;
+  }).length;
+}
+
+function messageSignature(list) {
+  return (list || []).map(function (message) {
+    return [
+      message.id,
+      message.senderType,
+      message.content,
+      message.failed ? 1 : 0,
+      message.aiFailed ? 1 : 0,
+      message.imageInvalid ? 1 : 0,
+      message.dateLabel || '',
+      message.showTime ? 1 : 0,
+      (message.attachments || []).map(function (item) { return item.url; }).join(','),
+      (message.productCards || []).length,
+    ].join('|');
+  }).join('##');
+}
+
 var POLL_MS = 6000;
 var TIME_GAP_MS = 5 * 60 * 1000;
 var REPORT_CONTEXT_TTL_MS = 10 * 60 * 1000;
@@ -138,11 +175,66 @@ function dayLabel(value) {
   return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
 }
 
-// 日期分隔 + 5 分钟内合并时间，避免每条消息都显示完整日期。
+function detectSystemKind(content) {
+  var text = String(content || '');
+  var ended = /已结束本次会话|会话已结束|人工会话已结束|人工服务已结束/.test(text);
+  var resumed = /已恢复\s*AI\s*顾问/.test(text);
+  if (ended && resumed) return 'combined';
+  if (ended) return 'ended';
+  if (resumed) return 'resumed';
+  return 'other';
+}
+
+function normalizeSystemMessage(message, kind) {
+  if (kind === 'ended') message.content = '人工会话已结束，可继续留言或转人工';
+  else if (kind === 'resumed') message.content = '已恢复 AI 顾问';
+  else if (kind === 'combined') message.content = '人工会话已结束，已恢复 AI 顾问';
+  if (message.isSystem) message.copyText = '';
+}
+
+function compactSystemMessages(messages) {
+  var list = [];
+  (messages || []).forEach(function (message) {
+    if (!message) return;
+    if (!message.isSystem) {
+      list.push(message);
+      return;
+    }
+    var detected = detectSystemKind(message.content);
+    var kind = detected !== 'other'
+      ? detected
+      : (message.systemKind === 'combined' ? 'combined' : message.systemKind || 'other');
+    message.systemKind = kind;
+    normalizeSystemMessage(message, kind);
+    var prev = list.length ? list[list.length - 1] : null;
+    if (kind === 'resumed') {
+      if (prev && prev.isSystem && prev.systemKind === 'ended') {
+        prev.systemKind = 'combined';
+        normalizeSystemMessage(prev, 'combined');
+      }
+      return;
+    } else if (kind === 'ended') {
+      if (prev && prev.isSystem && prev.systemKind === 'ended') return;
+    } else if (kind === 'combined') {
+      if (prev && prev.isSystem && (prev.systemKind === 'combined' || prev.systemKind === 'resumed')) {
+        return;
+      }
+    } else if (prev && prev.isSystem && prev.content === message.content) {
+      return;
+    }
+    list.push(message);
+  });
+  return list;
+}
+
+// 折叠重复系统提示 + 日期分隔 + 5 分钟内合并时间 + 连续同发送者合并头像。
 function decorateTimes(messages) {
+  var display = compactSystemMessages(messages);
   var lastDay = '';
   var lastTs = 0;
-  (messages || []).forEach(function (message) {
+  var prevVisible = null;
+  var prevVisibleTs = 0;
+  display.forEach(function (message) {
     var ts = message.createdAt ? new Date(message.createdAt).getTime() : 0;
     if (Number.isNaN(ts)) ts = 0;
     var key = ts ? dayKey(new Date(ts)) : '';
@@ -155,12 +247,30 @@ function decorateTimes(messages) {
     }
     message.showTime = !message.isSystem && !!ts && (!lastTs || ts - lastTs >= TIME_GAP_MS);
     if (ts) lastTs = ts;
+    if (message.isSystem) {
+      message.showAvatar = false;
+      prevVisible = null;
+      prevVisibleTs = 0;
+      return;
+    }
+    if (message.isUser) {
+      message.showAvatar = false;
+      prevVisible = message;
+      prevVisibleTs = ts;
+      return;
+    }
+    var sameSender = !!(prevVisible && !prevVisible.isUser && prevVisible.senderType === message.senderType);
+    var gap = !!(prevVisibleTs && ts && ts - prevVisibleTs >= TIME_GAP_MS);
+    message.showAvatar = !sameSender || gap || !!message.dateLabel;
+    prevVisible = message;
+    prevVisibleTs = ts;
   });
-  return messages;
+  return display;
 }
 
 definePage({
   data: {
+    assetBase: config.ADVISORY_BASE_URL,
     loading: true,
     error: '',
     notLoggedIn: false,
@@ -171,8 +281,8 @@ definePage({
     statusLabel: 'AI 顾问在线',
     queuePosition: null,
     messages: [],
-    profileEntries: [],
-    showProfile: false,
+    copiedMessageId: '',
+    showWelcome: false,
     input: '',
     sending: false,
     sendingImage: false,
@@ -189,13 +299,15 @@ definePage({
     legalConsentRequired: false,
     legalConsentLoading: false,
     consentRequired: false,
+    consentFullscreen: false,
+    legalFullscreen: false,
     consentNotice: '',
+    consentParagraphs: [],
     consentVersion: '',
     consentNoticeHash: '',
     consentLoading: false,
     hasMoreHistory: false,
     loadingEarlier: false,
-    showAiNoticeSheet: false,
     showProductSheet: false,
     detailProduct: null,
     showJumpLatest: false,
@@ -225,9 +337,12 @@ definePage({
     this._pendingImageSeq = 0;
     this._imageScrollTimer = null;
     this._measureTimer = null;
+    this._copyResetTimer = null;
+    this._messagesSig = null;
     this._imageRefreshAt = 0;
     this._renewingAttachments = {};
     this._sessionEpoch = auth.getSessionEpoch ? auth.getSessionEpoch() : null;
+    this._advisorNavTitle = '';
     var currentUser = auth.getUser ? auth.getUser() : null;
     this._userId = currentUser && currentUser.id ? String(currentUser.id) : '';
     this._onWindowResize = function () {
@@ -332,9 +447,15 @@ definePage({
       this._measureTimer = null;
     }
     this._imageRefreshAt = 0;
+    this._messagesSig = null;
+    if (this._copyResetTimer) {
+      clearTimeout(this._copyResetTimer);
+      this._copyResetTimer = null;
+    }
     this.setData({
       loading: true,
       error: '',
+      copiedMessageId: '',
       notLoggedIn: false,
       membershipDenied: false,
       membershipLevel: '',
@@ -343,8 +464,7 @@ definePage({
       statusLabel: 'AI 顾问在线',
       queuePosition: null,
       messages: [],
-      profileEntries: [],
-      showProfile: false,
+      showWelcome: false,
       input: '',
       sending: false,
       sendingImage: false,
@@ -361,19 +481,20 @@ definePage({
       legalConsentRequired: false,
       legalConsentLoading: false,
       consentRequired: false,
+      consentFullscreen: false,
+      legalFullscreen: false,
       consentNotice: '',
       consentVersion: '',
       consentNoticeHash: '',
       consentLoading: false,
       hasMoreHistory: false,
       loadingEarlier: false,
-      showAiNoticeSheet: false,
       showProductSheet: false,
       detailProduct: null,
       showJumpLatest: false,
       jumpLatestCount: 0,
     });
-    this.showTabBar();
+    this.syncConsentChrome();
   },
 
   // 同一账号重新登录时只清理在途请求的 loading 状态，保留消息和草稿。
@@ -421,10 +542,16 @@ definePage({
     }
     if (options.clearReportContext) this._reportSessionId = '';
 
+    this._messagesSig = null;
+    if (this._copyResetTimer) {
+      clearTimeout(this._copyResetTimer);
+      this._copyResetTimer = null;
+    }
     var data = {
       notLoggedIn: true,
       loading: false,
       error: '',
+      copiedMessageId: '',
       membershipDenied: false,
       membershipLevel: '',
       membershipLabel: '',
@@ -438,13 +565,15 @@ definePage({
       humanServiceLabel: '工作日 10:30–18:00',
       handoffButtonLabel: '转人工',
       consentRequired: false,
+      consentFullscreen: false,
       consentLoading: false,
       consentNotice: '',
+      consentParagraphs: [],
       consentVersion: '',
       consentNoticeHash: '',
       legalConsentRequired: false,
+      legalFullscreen: false,
       legalConsentLoading: false,
-      showAiNoticeSheet: false,
       showProductSheet: false,
       detailProduct: null,
       loadingEarlier: false,
@@ -454,9 +583,8 @@ definePage({
       sending: false,
       sendingImage: false,
       imageQuota: null,
-      profileEntries: [],
-      showProfile: false,
-      // 未登录时头部不展示报告关联，登录后由 fetchChat 重新计算。
+      showWelcome: false,
+      // 未登录时头部不展示会员/报告信息，登录后由 fetchChat 重新计算。
       hasReportContext: false,
     };
     if (options.clearMessages) {
@@ -464,7 +592,7 @@ definePage({
       data.input = '';
     }
     this.setData(data);
-    this.showTabBar();
+    this.syncConsentChrome();
   },
 
   // tabBar 不能带 query：从报告页进入顾问时通过本地暂存交接报告上下文。
@@ -494,10 +622,30 @@ definePage({
     if (wx.showTabBar) wx.showTabBar({ animation: false, fail: function () {} });
   },
 
+  // 全屏确认页（AI 处理说明 / 服务条款确认）：隐藏原生 tabBar、切换导航标题；退出全屏后恢复
+  syncConsentChrome: function () {
+    if (this._unloaded) return;
+    var aiActive = !!(this.data.consentRequired && !this.data.loading && !this.data.notLoggedIn &&
+      !this.data.membershipDenied && !this.data.legalConsentRequired && !this.data.error);
+    var legalActive = !!(this.data.legalConsentRequired && !this.data.loading && !this.data.notLoggedIn &&
+      !this.data.membershipDenied && !this.data.error);
+    var updates = {};
+    if (this.data.consentFullscreen !== aiActive) updates.consentFullscreen = aiActive;
+    if (this.data.legalFullscreen !== legalActive) updates.legalFullscreen = legalActive;
+    if (Object.keys(updates).length) this.setData(updates);
+    var title = aiActive ? '开始前请确认' : legalActive ? '使用前请确认' : '护肤顾问';
+    if (title !== this._advisorNavTitle) {
+      this._advisorNavTitle = title;
+      if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: title });
+    }
+    var hide = aiActive || legalActive || !!this.data.showProductSheet;
+    if (hide) this.hideTabBar();
+    else this.showTabBar();
+  },
+
   onShow: function () {
     this.consumePendingReportContext();
-    if (this.data.showAiNoticeSheet) this.hideTabBar();
-    else this.showTabBar();
+    this.syncConsentChrome();
     if (!auth.isLoggedIn()) {
       var hadUser = !!this._userId;
       this.clearSignedOutState({
@@ -576,6 +724,10 @@ definePage({
     if (this._measureTimer) {
       clearTimeout(this._measureTimer);
       this._measureTimer = null;
+    }
+    if (this._copyResetTimer) {
+      clearTimeout(this._copyResetTimer);
+      this._copyResetTimer = null;
     }
     if (wx.offWindowResize && this._onWindowResize) {
       wx.offWindowResize(this._onWindowResize);
@@ -676,7 +828,9 @@ definePage({
         : '';
       self._pollDelay = POLL_MS;
       self.applyChat(data);
-      self.setData({ notLoggedIn: false, membershipDenied: false, error: '', loading: false });
+      self.setData({ notLoggedIn: false, membershipDenied: false, error: '', loading: false }, function () {
+        self.syncConsentChrome();
+      });
       var nextMessages = (data.messages || []);
       var nextLastId = nextMessages.length ? nextMessages[nextMessages.length - 1].id : '';
       if (self._chatAtBottom && (!previousLastId || (nextLastId && nextLastId !== previousLastId))) {
@@ -705,15 +859,9 @@ definePage({
   applyChat: function (data) {
     var status = (data.conversation && data.conversation.status) || 'AI_ACTIVE';
     var consent = data.consent || {};
-    var profile = data.profile || {};
     var history = data.history || {};
     var isAiMode = status === 'AI_ACTIVE' || status === 'CLOSED';
-    var entries = Object.keys(profile).sort(function (a, b) {
-      return a.localeCompare(b, 'zh-CN');
-    }).map(function (key) {
-      return { key: key, value: profile[key] };
-    });
-    var level = (data.access && data.access.membershipLevel) || '';
+    var level = normalizeMembershipLevel((data.access && data.access.membershipLevel) || '');
     var humanAdvisor = !!(data.access && data.access.humanAdvisor);
     var humanService = (data.access && data.access.humanService) || null;
     var humanServiceOpen = humanService ? !!humanService.open : true;
@@ -732,13 +880,18 @@ definePage({
     this.data.messages.forEach(function (message) {
       if (message.id) previousIds[message.id] = true;
     });
-    var incomingCount = (data.messages || []).filter(function (message) {
-      return message && message.id && !previousIds[message.id] && message.senderType !== 'USER';
-    }).length;
     var serverMessages = (data.messages || []).map(this.mapMessage.bind(this));
     var self = this;
+    var mergedMessages = this.mergeMessages(serverMessages);
+    var incomingCount = countIncomingMessages(mergedMessages, previousIds);
+    var nextSig = messageSignature(mergedMessages);
+    var messagesChanged = nextSig !== this._messagesSig;
+    if (messagesChanged) this._messagesSig = nextSig;
 
     this.setData({
+      ...(messagesChanged
+        ? { messages: mergedMessages, showWelcome: mergedMessages.length === 0 }
+        : {}),
       status: status,
       statusLabel: statusLabelFor(status, humanServiceOpen),
       queuePosition:
@@ -752,9 +905,6 @@ definePage({
       humanServiceOpen: humanServiceOpen,
       humanServiceLabel: humanServiceLabel,
       handoffButtonLabel: humanServiceOpen ? '转人工' : '留言人工',
-      messages: this.mergeMessages(serverMessages),
-      profileEntries: entries,
-      showProfile: entries.length > 0 ? this.data.showProfile : false,
       membershipLevel: level,
       membershipLabel: MEMBERSHIP_LABELS[level] || level,
       imageQuota: data.imageQuota || this.data.imageQuota,
@@ -774,11 +924,15 @@ definePage({
         ? { showProductSheet: false, detailProduct: null }
         : {}),
       consentNotice: consent.notice || '',
+      consentParagraphs: splitConsentParagraphs(consent.notice || ''),
       consentVersion: consent.version || this.data.consentVersion || '',
       consentNoticeHash: consent.noticeHash || this.data.consentNoticeHash || '',
     }, function () {
-      // 同意卡/档案区展开会改变聊天区域高度，每次都重新测量。
+      // 同意卡/档案展开会改变聊天区高度，每次都要重新测量
       self.measureChatView();
+      self.syncConsentChrome();
+      // 全屏同意页期间无需继续轮询会话，同意后再恢复
+      if (self.data.consentRequired) self.stopPolling();
     });
   },
 
@@ -858,21 +1012,26 @@ definePage({
     });
     var content = message.content || '';
     var isImage = attachments.length > 0;
+    var productCards =
+      message.senderType === 'AI' || message.senderType === 'ADMIN'
+        ? normalizeProductCards(message.productCards)
+        : [];
     return {
       id: message.id,
       senderType: message.senderType,
       clientMessageId: message.clientMessageId || '',
       senderLabel: SENDER_LABELS[message.senderType] || message.senderType,
       content: content,
+      copyText: message.senderType !== 'USER' && message.senderType !== 'SYSTEM' &&
+        content && content !== '[图片]' ? content : '',
       attachments: attachments,
-      productCards:
-        message.senderType === 'AI' || message.senderType === 'ADMIN'
-          ? normalizeProductCards(message.productCards)
-          : [],
+      productCards: productCards,
+      hasProducts: productCards.length > 0,
       isImage: isImage,
       showText: !isImage || (!!content && content !== '[图片]'),
       createdAt: message.createdAt || '',
       timeLabel: formatClock(message.createdAt),
+      systemKind: message.senderType === 'SYSTEM' ? detectSystemKind(content) : '',
       isUser: message.senderType === 'USER',
       isSystem: message.senderType === 'SYSTEM',
       failed: false,
@@ -882,7 +1041,11 @@ definePage({
 
   handleError: function (err, options) {
     options = options || {};
-    var code = err && err.data && err.data.error && err.data.error.code;
+    var rawErr = err && err.data && err.data.error;
+    var code = typeof rawErr === 'object' && rawErr
+      ? rawErr.code
+      : (typeof rawErr === 'string' ? rawErr : (err && err.data && err.data.code)) || '';
+    if (String(code).toLowerCase() === 'consent_required') code = 'CONSENT_REQUIRED';
     if (err && err.statusCode === 401) {
       // 保留消息与失败 payload（同一账号重新登录后可继续），但清掉头部权益/报告、待发图片与 loading。
       this.clearSignedOutState({ syncEpoch: true, preserveFailedPayloads: true });
@@ -890,7 +1053,7 @@ definePage({
     }
     if (err && err.statusCode === 403 && code === 'ADVISOR_MEMBERSHIP_REQUIRED') {
       this.stopPolling();
-      var level = (err.data && err.data.data && err.data.data.membershipLevel) || '';
+      var level = normalizeMembershipLevel((err.data && err.data.data && err.data.data.membershipLevel) || '');
       this.setData({
         membershipDenied: true,
         loading: false,
@@ -900,6 +1063,7 @@ definePage({
         showProductSheet: false,
         detailProduct: null,
       });
+      this.syncConsentChrome();
       return;
     }
     if (err && err.statusCode === 403 && code === 'CONSENT_REQUIRED') {
@@ -911,6 +1075,7 @@ definePage({
         showProductSheet: false,
         detailProduct: null,
       });
+      this.syncConsentChrome();
       return;
     }
     if (err && err.statusCode === 403 && code === 'ADVISOR_HUMAN_MEMBER_REQUIRED') {
@@ -927,25 +1092,28 @@ definePage({
       this.setData({
         consentRequired: currentStatus === 'AI_ACTIVE' || currentStatus === 'CLOSED',
         consentNotice: consentError.notice || '',
+        consentParagraphs: splitConsentParagraphs(consentError.notice || ''),
         consentVersion: consentError.version || this.data.consentVersion || '',
         consentNoticeHash: consentError.noticeHash || this.data.consentNoticeHash || '',
         loading: false,
         error: '',
       });
+      this.syncConsentChrome();
       return;
     }
     if (!options.silent) {
       if (this.data.messages && this.data.messages.length > 0) {
-        // 会话内动作（转人工/发图/加载历史等）失败只提示，不能把整段会话替换成“加载失败”
+        // 会话第二条消息转人工/发图/加载更早历史等失败只提示不清空接管会话页面替换成“加载失败”。
         this.setData({ loading: false, error: '' });
         wx.showToast({
-          title: (err && err.message) || '操作失败，请稍后重试',
+          title: (err && err.message) || '加载失败，请稍后重试',
           icon: 'none',
           duration: 2500,
         });
       } else {
         this.setData({ loading: false, error: (err && err.message) || '加载失败，请稍后重试' });
       }
+      this.syncConsentChrome();
     }
   },
 
@@ -968,14 +1136,6 @@ definePage({
   },
 
   onOpenPrivacy: function () {
-    if (wx.openPrivacyContract) {
-      wx.openPrivacyContract({
-        fail: function () {
-          wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
-        },
-      });
-      return;
-    }
     wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
   },
 
@@ -1000,8 +1160,14 @@ definePage({
         if (self._unloaded) return;
         if (auth.getSessionEpoch && auth.getSessionEpoch() !== requestEpoch) return;
         self.invalidateFetches();
+        // 注意：此处只完成主站 PRIVACY/TERMS 法律同意（主站已同步子站 privacy/terms）。
+        // 不在顾问页自动写全量本地同意并授予 face/health/ai，避免绕过首页对面部照片/健康信息的单独同意；
+        // 若本地无完整同意记录，后续测肤流程会由 ensureConsent 引导到首页同意弹层重新确认。
         // 先落状态再刷新，避免刷新失败时同意卡一直停在“提交中”并无法再次提交。
-        self.setData({ legalConsentRequired: false, legalConsentLoading: false, error: '' });
+        self.setData({ legalConsentRequired: false, legalConsentLoading: false, error: '' }, function () {
+          self.syncConsentChrome();
+          self.scrollToBottom();
+        });
         analytics.track('advisor_legal_consent', {}, self._reportSessionId);
         wx.showToast({ title: '已同意，可以开始咨询', icon: 'none' });
         self.fetchChat({ silent: true });
@@ -1033,12 +1199,53 @@ definePage({
     });
   },
 
-  onToggleProfile: function () {
+
+  onCopyMessage: function (event) {
     var self = this;
-    this.setData({ showProfile: !this.data.showProfile }, function () {
-      self.measureChatView();
-      // 展开/收起档案区会压缩聊天视口；用户原本在底部时保持贴底。
-      if (self._chatAtBottom) self.scrollToBottom();
+    var id = event && event.currentTarget && event.currentTarget.dataset
+      ? event.currentTarget.dataset.id
+      : '';
+    if (!id) return;
+    var message = (this.data.messages || []).find(function (item) {
+      return item.id === id;
+    });
+    var text = message && message.copyText;
+    if (!text) return;
+    wx.setClipboardData({
+      data: text,
+      success: function () {
+        if (self._unloaded) return;
+        self.setData({ copiedMessageId: id });
+        wx.showToast({ title: '已复制', icon: 'none', duration: 1400 });
+        if (self._copyResetTimer) clearTimeout(self._copyResetTimer);
+        self._copyResetTimer = setTimeout(function () {
+          self._copyResetTimer = null;
+          if (!self._unloaded) self.setData({ copiedMessageId: '' });
+        }, 1600);
+      },
+      fail: function () {
+        wx.showToast({ title: '复制失败，请重试', icon: 'none' });
+      },
+    });
+  },
+
+  onConsentDecline: function () {
+    this.showTabBar();
+    this._advisorNavTitle = '护肤顾问';
+    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: '护肤顾问' });
+    wx.switchTab({ url: '/pages/index/index' });
+  },
+
+  onSuggestionTap: function (event) {
+    if (this._sending || this.data.sending) return;
+    if (this.data.consentRequired || this.data.legalConsentRequired) return;
+    var text = event && event.currentTarget && event.currentTarget.dataset
+      ? event.currentTarget.dataset.text
+      : '';
+    if (!text) return;
+    var self = this;
+    this.setData({ input: text }, function () {
+      self.onSend();
     });
   },
 
@@ -1056,22 +1263,53 @@ definePage({
     if (this.data.sending || this.data.consentRequired || this.data.legalConsentRequired) return;
     if (this.data.pendingImage && this.data.pendingImage.uploading) return;
 
+    function onChooseFail(err) {
+      var errMsg = (err && err.errMsg) || '';
+      if (errMsg.indexOf('cancel') !== -1) return;
+      if ((err && err.errno === 112) || errMsg.indexOf('privacy agreement') !== -1) {
+        wx.showModal({
+          title: '无法选择图片',
+          content: '小程序隐私保护指引尚未声明相册/相机权限。请先在微信公众平台「设置 → 服务内容声明 → 用户隐私保护指引」中补充「选中的照片或视频信息」后重试。',
+          showCancel: false,
+          confirmText: '知道了',
+        });
+        return;
+      }
+      wx.showToast({ title: '选择图片失败，请重试', icon: 'none' });
+    }
+
     function choose() {
-      wx.chooseMedia({
-        count: 1,
-        mediaType: ['image'],
-        sourceType: ['album', 'camera'],
-        sizeType: ['compressed'],
-        success: function (res) {
-          var file = res.tempFiles && res.tempFiles[0];
-          if (!file || !file.tempFilePath) return;
-          self.prepareImage(file.tempFilePath, file.size, file.width, file.height);
-        },
-        fail: function (err) {
-          if (err && err.errMsg && err.errMsg.indexOf('cancel') !== -1) return;
-          wx.showToast({ title: '选择图片失败，请重试', icon: 'none' });
-        },
-      });
+      if (wx.chooseMedia) {
+        wx.chooseMedia({
+          count: 1,
+          mediaType: ['image'],
+          sourceType: ['album', 'camera'],
+          sizeType: ['compressed'],
+          success: function (res) {
+            var file = res.tempFiles && res.tempFiles[0];
+            if (!file || !file.tempFilePath) return;
+            self.prepareImage(file.tempFilePath, file.size, file.width, file.height);
+          },
+          fail: onChooseFail,
+        });
+        return;
+      }
+      if (wx.chooseImage) {
+        wx.chooseImage({
+          count: 1,
+          sourceType: ['album', 'camera'],
+          sizeType: ['compressed'],
+          success: function (res) {
+            var file = res.tempFiles && res.tempFiles[0];
+            var path = typeof file === 'string' ? file : (file && file.path);
+            if (!path) return;
+            self.prepareImage(path, (file && file.size) || 0, 0, 0);
+          },
+          fail: onChooseFail,
+        });
+        return;
+      }
+      wx.showToast({ title: '当前环境不支持选择图片', icon: 'none' });
     }
 
     if (wx.requirePrivacyAuthorize) {
@@ -1147,13 +1385,15 @@ definePage({
       },
     }, function () {
       self.scheduleMeasureChatView();
+      if (self._chatAtBottom) self.scrollToBottom();
     });
 
     upload.uploadAdvisorChatImage(localPath, function (progress) {
       if (seq !== self._pendingImageSeq) return;
       var current = self.data.pendingImage;
       if (!current) return;
-      self.setData({ pendingImage: Object.assign({}, current, { progress: progress }) });
+      var percent = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+      self.setData({ pendingImage: Object.assign({}, current, { progress: percent }) });
     }).then(function (data) {
       if (seq !== self._pendingImageSeq || self._unloaded) return;
       var attachment = (data && data.attachment) || {};
@@ -1170,6 +1410,7 @@ definePage({
         imageQuota: (data && data.imageQuota) || self.data.imageQuota,
       }, function () {
         self.scheduleMeasureChatView();
+        if (self._chatAtBottom) self.scrollToBottom();
       });
       if (!attachment.id) {
         wx.showToast({ title: '图片上传失败，请重试', icon: 'none' });
@@ -1182,6 +1423,7 @@ definePage({
           pendingImage: Object.assign({}, current, { uploading: false, error: true }),
         }, function () {
           self.scheduleMeasureChatView();
+          if (self._chatAtBottom) self.scrollToBottom();
         });
       }
       if (err && err.statusCode === 401) return;
@@ -1194,6 +1436,7 @@ definePage({
     this._pendingImageSeq += 1;
     this.setData({ pendingImage: null }, function () {
       self.scheduleMeasureChatView();
+      if (self._chatAtBottom) self.scrollToBottom();
     });
   },
 
@@ -1289,17 +1532,6 @@ definePage({
   },
 
   // 查看 AI 处理说明（同意后仍可回看；用页内半屏弹层展示长文本）
-  onShowAiNotice: function () {
-    if (!this.data.consentNotice) return;
-    this.hideTabBar();
-    this.setData({ showAiNoticeSheet: true });
-  },
-
-  onCloseAiNoticeSheet: function () {
-    this.showTabBar();
-    this.setData({ showAiNoticeSheet: false });
-  },
-
   onOpenProductCard: function (event) {
     var dataset = event && event.currentTarget && event.currentTarget.dataset
       ? event.currentTarget.dataset
@@ -1322,8 +1554,8 @@ definePage({
   },
 
   onCloseProductSheet: function () {
-    this.showTabBar();
     this.setData({ showProductSheet: false, detailProduct: null });
+    this.syncConsentChrome();
   },
 
   onProductPurchase: function (event) {
@@ -1336,11 +1568,19 @@ definePage({
       return item.platformKey === platformKey;
     });
     if (!link) return;
-    if (link.miniProgramShortLink && link.miniProgramShortLink.indexOf('#小程序://') === 0) {
+    if (isMiniProgramShortLink(link.miniProgramShortLink)) {
       wx.navigateToMiniProgram({
         shortLink: link.miniProgramShortLink,
         fail: function () {
-          wx.showToast({ title: '跳转失败，请稍后重试', icon: 'none' });
+          wx.setClipboardData({
+            data: link.miniProgramShortLink,
+            success: function () {
+              wx.showToast({
+                title: '已复制' + (link.platform || '小程序') + '短链，请在微信中打开',
+                icon: 'none',
+              });
+            },
+          });
         },
       });
       return;
@@ -1427,7 +1667,10 @@ definePage({
       if (auth.getSessionEpoch && auth.getSessionEpoch() !== requestEpoch) return;
       self.invalidateFetches();
       // 保留 notice，同意后仍可通过“查看 AI 处理说明”回看。
-      self.setData({ consentRequired: false, consentLoading: false });
+      self.setData({ consentRequired: false, consentLoading: false }, function () {
+        self.syncConsentChrome();
+        self.scrollToBottom();
+      });
       analytics.track('advisor_ai_consent', {}, self._reportSessionId);
       wx.showToast({ title: '已同意，可以开始咨询', icon: 'none' });
       self.fetchChat({ silent: true });
@@ -1442,9 +1685,11 @@ definePage({
         self.setData({
           consentRequired: true,
           consentNotice: info.notice || self.data.consentNotice,
+          consentParagraphs: splitConsentParagraphs(info.notice || self.data.consentNotice || ''),
           consentVersion: info.version || '',
           consentNoticeHash: info.noticeHash || '',
         });
+        self.syncConsentChrome();
         wx.showToast({ title: info.message || 'AI 处理说明已更新，请重新阅读', icon: 'none' });
         return;
       }
@@ -1461,19 +1706,16 @@ definePage({
     var content = (this.data.input || '').trim();
     var pending = this.data.pendingImage;
     var isHandoff = handoff.isAdvisorHandoffRequest(content);
-    if (isHandoff && !this.data.humanAdvisor) {
-      wx.showToast({ title: '人工专属护肤顾问为钻石卡权益', icon: 'none', duration: 3000 });
-      return;
-    }
+    var canDirectHandoff = isHandoff && !!this.data.humanAdvisor;
     if (this.data.consentRequired) {
-      // 转人工不经过 AI，不需要 AI 处理同意；允许用户直接输入“转人工”。
-      if (!isHandoff) {
+      // 钻石卡转人工不经过 AI，不需要 AI 处理同意；普通会员的“转人工”文本仍由 AI 回复权益引导
+      if (!canDirectHandoff) {
         wx.showToast({ title: '请先阅读并同意 AI 处理说明', icon: 'none' });
         return;
       }
     }
     // 明确要转人工时，图片上传中/失败不应阻塞文字转接；丢弃未完成图片。
-    if (isHandoff && pending && (pending.uploading || pending.error)) {
+    if (canDirectHandoff && pending && (pending.uploading || pending.error)) {
       this._pendingImageSeq += 1;
       pending = null;
     }
@@ -1485,7 +1727,10 @@ definePage({
       wx.showToast({ title: '图片上传失败，请重试或移除', icon: 'none' });
       return;
     }
-    if (!content && !(pending && pending.attachmentId)) return;
+    if (!content && !(pending && pending.attachmentId)) {
+      if (this.data.input) wx.showToast({ title: '请输入消息内容', icon: 'none' });
+      return;
+    }
 
     var clientMessageId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     var payload = {
@@ -1512,6 +1757,17 @@ definePage({
     if (!clientMessageId) return;
     if (this._sending) {
       wx.showToast({ title: '请等待当前回复', icon: 'none' });
+      return;
+    }
+    var failedMessage = null;
+    for (var i = 0; i < (this.data.messages || []).length; i++) {
+      if (this.data.messages[i].clientMessageId === clientMessageId) {
+        failedMessage = this.data.messages[i];
+        break;
+      }
+    }
+    if (failedMessage && failedMessage.imageInvalid) {
+      wx.showToast({ title: '图片不合法，请重新拍照并上传', icon: 'none' });
       return;
     }
     var payload = this._failedPayloads[clientMessageId];
@@ -1576,7 +1832,7 @@ definePage({
         failed: false,
         aiFailed: false,
       }]));
-      self.setData({ messages: messages });
+      self.setData({ messages: messages, showWelcome: false });
       self.scrollToBottom();
     }
 
@@ -1628,13 +1884,13 @@ definePage({
       self.data.messages.forEach(function (message) {
         if (message.id) previousIds[message.id] = true;
       });
-      var incomingCount = serverMessages.filter(function (message) {
-        return message.id && !previousIds[message.id] && message.senderType !== 'USER';
-      }).length;
+      var mergedMessages = self.mergeMessages(serverMessages);
+      var incomingCount = countIncomingMessages(mergedMessages, previousIds);
       self.setData({
         sending: false,
         sendingImage: false,
-        messages: self.mergeMessages(serverMessages),
+        messages: mergedMessages,
+        showWelcome: false,
         status: nextStatus,
         statusLabel: statusLabelFor(nextStatus, humanServiceOpen),
         queuePosition:
@@ -1693,24 +1949,40 @@ definePage({
       // 服务端已落库但 AI 回复失败：保留消息与重试入口，避免重复发送。
       var persisted = !!(err && err.data && err.data.data &&
         err.data.data.clientMessageId === payload.clientMessageId);
+      var errorPayload = err && err.data && err.data.error;
+      var errorCode = typeof errorPayload === 'object' && errorPayload
+        ? errorPayload.code
+        : (typeof errorPayload === 'string' ? errorPayload : '');
+      var errorMessage = (typeof errorPayload === 'object' && errorPayload && errorPayload.message) ||
+        (err && err.message) || '';
       self._failedPayloads[payload.clientMessageId] = Object.assign({}, payload, { persisted: persisted });
+      var isInvalidImageError = errorCode === 'ADVISOR_INVALID_IMAGE' || errorCode === 'INVALID_IMAGE';
+      if (isInvalidImageError) {
+        delete self._failedPayloads[payload.clientMessageId];
+      }
       var messages = self.data.messages.map(function (message) {
         if (message.clientMessageId === payload.clientMessageId || message.id === optimisticId) {
-          return Object.assign({}, message, persisted
-            ? { failed: false, aiFailed: true }
-            : { failed: true, aiFailed: false });
+          return Object.assign({}, message, persisted || isInvalidImageError
+            ? { failed: false, aiFailed: true, imageInvalid: isInvalidImageError }
+            : { failed: true, aiFailed: false, imageInvalid: false });
         }
         return message;
       });
       self.setData({ sending: false, sendingImage: false, messages: messages });
-      if (err && (err.statusCode === 401 || err.statusCode === 403)) {
+      if (err && (err.statusCode === 401 || err.statusCode === 403) &&
+          errorCode !== 'ADVISOR_AI_BUDGET' && errorCode !== 'ADVISOR_AI_TIMEOUT' &&
+          errorCode !== 'ADVISOR_INVALID_IMAGE') {
         self.handleError(err, {});
-      } else if (err && err.data && err.data.error && err.data.error.code === 'ADVISOR_AI_BUSY') {
+      } else if (errorCode === 'ADVISOR_AI_BUSY' || errorCode === 'ADVISOR_AI_BUDGET') {
         wx.showToast({ title: '顾问正在回复，请稍候', icon: 'none', duration: 3000 });
+      } else if (errorCode === 'ADVISOR_AI_TIMEOUT') {
+        wx.showToast({ title: '顾问回复超时，请稍后重试', icon: 'none', duration: 3000 });
+      } else if (errorCode === 'ADVISOR_INVALID_IMAGE' || errorCode === 'INVALID_IMAGE') {
+        wx.showToast({ title: errorMessage || '图片不合法，请更换或重新拍摄后重试', icon: 'none', duration: 3000 });
       } else if (persisted) {
-        wx.showToast({ title: 'AI 暂时无法回复，可稍后重试', icon: 'none', duration: 3000 });
+        wx.showToast({ title: errorMessage || 'AI 暂时无法回复，可稍后重试', icon: 'none', duration: 3000 });
       } else {
-        wx.showToast({ title: (err && err.message) || '发送失败，请重试', icon: 'none', duration: 3000 });
+        wx.showToast({ title: errorMessage || '发送失败，请重试', icon: 'none', duration: 3000 });
       }
     });
   },
@@ -1763,6 +2035,9 @@ definePage({
             handoffButtonLabel: serviceOpen ? '转人工' : '留言人工',
             canHandoff: false,
             consentRequired: false,
+          }, function () {
+            self.syncConsentChrome();
+            self.scrollToBottom();
           });
           self.fetchChat({ silent: true });
         }).catch(function (err) {

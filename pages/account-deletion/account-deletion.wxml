@@ -1,101 +1,133 @@
-<view class="container safe-bottom">
-  <view wx:if="{{loading}}" class="card deletion-skeleton">
-    <ui-skeleton rows="{{[1,2]}}" />
+<view class="del-page">
+  <view wx:if="{{loading}}" class="del-skeleton">
+    <ui-skeleton rows="{{[1, 2, 3]}}" />
+  </view>
+
+  <view wx:elif="{{error}}" class="del-error-card">
+    <view class="del-error-text">{{error}}</view>
+    <button class="del-btn del-btn-plain del-retry-btn" bindtap="load" hover-class="del-btn-hover">重试</button>
   </view>
 
   <block wx:elif="{{loggedIn}}">
     <block wx:if="{{request}}">
-      <view class="card">
-        <view class="card-title">注销申请处理中</view>
-        <view class="tip">将于 {{request.scheduledText}} 生效（剩余 {{request.remainingDays}} 天）</view>
-        <view wx:if="{{request.status === 'PENDING'}}" class="tip text-muted">
-          冷静期内账号可正常使用、可随时撤回；生效后账号不可恢复。
+      <view class="del-group">
+        <view class="del-group-label">注销申请</view>
+        <view class="del-card">
+          <view class="del-pending-head">
+            <view class="del-status-icon">
+              <image class="del-status-icon-img" src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png" mode="aspectFit" />
+            </view>
+            <view class="del-pending-title">注销申请处理中</view>
+          </view>
+          <view class="del-pending-time">将于 {{request.scheduledText}} 生效（剩余 {{request.remainingDays}} 天）</view>
+          <view wx:if="{{request.status === 'PENDING'}}" class="del-pending-desc">
+            冷静期内账号可正常使用、可随时撤回；生效后账号不可恢复。
+          </view>
+          <view wx:else class="del-pending-desc">注销正在执行中，完成后账号将不可恢复。</view>
         </view>
-        <view wx:else class="tip text-muted">注销正在执行中，完成后账号将不可恢复。</view>
-        <button
-          wx:if="{{request.status === 'PENDING'}}"
-          class="btn-primary action-btn"
-          loading="{{submitting}}"
-          disabled="{{submitting}}"
-          bindtap="withdraw"
-        >撤回注销申请</button>
       </view>
 
-      <view wx:if="{{warnings.length > 0}}" class="card">
-        <view class="card-title">请注意</view>
-        <view wx:for="{{warnings}}" wx:key="*this" class="tip text-muted">· {{item}}</view>
+      <view wx:if="{{warnings.length > 0}}" class="del-group">
+        <view class="del-group-label">温馨提示</view>
+        <view class="del-card">
+          <view wx:for="{{warnings}}" wx:key="*this" class="del-bullet">{{item}}</view>
+        </view>
       </view>
+
+      <button
+        wx:if="{{request.status === 'PENDING'}}"
+        class="del-btn del-btn-primary"
+        loading="{{submitting}}"
+        disabled="{{submitting}}"
+        bindtap="withdraw"
+        hover-class="del-btn-hover"
+      >{{submitting ? '撤回中...' : '撤回注销申请'}}</button>
     </block>
 
     <block wx:else>
-      <view class="card warn-card">
-        <view class="card-title">注销前须知</view>
-        <view class="tip text-muted">· 提交申请后设有冷静期（默认 7 天），期间账号可正常使用，并可随时撤回。</view>
-        <view class="tip text-muted">· 注销生效后不可恢复：未使用的积分、会员权益与未履约的兑换记录将作废。</view>
-        <view class="tip text-muted">· 所有已授权平台将退出登录，个人资料将被删除或匿名化处理。</view>
-        <view class="tip text-muted">· 数据删除与匿名化规则详见 <text class="link" bindtap="onOpenPrivacy" hover-class="chip-hover" aria-role="button">隐私政策</text>。</view>
-      </view>
-
-      <view class="card">
-        <view class="card-title">短信验证</view>
-        <view class="tip text-muted">验证码将发送到账号绑定手机号，用于确认是本人操作。</view>
-        <view class="code-row">
-          <input
-            class="reason-input code-input"
-            type="number"
-            maxlength="6"
-            value="{{smsCode}}"
-            cursor-spacing="24"
-            placeholder-class="input-placeholder"
-            placeholder="请输入 6 位验证码"
-            bindinput="onSmsCodeInput"
-          />
-          <button
-            class="btn-plain code-btn"
-            disabled="{{codeCountdown > 0 || codeSending}}"
-            loading="{{codeSending}}"
-            bindtap="onSendCode"
-          >{{codeCountdown > 0 ? codeCountdown + 's 后重发' : (codeSent ? '重新发送' : '获取验证码')}}</button>
+      <view class="del-group">
+        <view class="del-group-label">注销前须知</view>
+        <view class="del-card">
+          <view class="del-bullet">提交申请后设有冷静期（默认 7 天），期间账号可正常使用，并可随时撤回。</view>
+          <view class="del-bullet">注销生效后不可恢复：未使用的积分、会员权益与未履约的兑换记录将作废。</view>
+          <view class="del-bullet">所有已授权平台将退出登录，个人资料将被删除或匿名化处理。</view>
+          <view class="del-bullet">数据删除与匿名化规则详见<text class="del-link" bindtap="onOpenPrivacy" hover-class="del-hover" aria-role="button">《隐私政策》</text>。</view>
         </view>
       </view>
 
-      <view class="card">
-        <view class="card-title">注销原因（选填）</view>
-        <textarea
-          class="reason-input"
-          value="{{reason}}"
-          maxlength="500"
-          cursor-spacing="24"
-          placeholder-class="input-placeholder"
-          placeholder="帮助我们了解注销原因"
-          bindinput="onReasonInput"
-          auto-height
-        />
+      <view class="del-group">
+        <view class="del-group-label">身份验证</view>
+        <view class="del-card">
+          <view class="del-label">短信验证码</view>
+          <view class="del-code-row">
+            <input
+              class="del-input del-code-input"
+              type="number"
+              maxlength="6"
+              value="{{smsCode}}"
+              cursor-spacing="24"
+              placeholder-class="del-placeholder"
+              placeholder="请输入 6 位验证码"
+              bindinput="onSmsCodeInput"
+            />
+            <button
+              class="del-code-btn"
+              disabled="{{codeCountdown > 0 || codeSending}}"
+              loading="{{codeSending}}"
+              bindtap="onSendCode"
+              hover-class="del-btn-hover"
+            >{{codeCountdown > 0 ? codeCountdown + 's 后重发' : (codeSent ? '重新发送' : '获取验证码')}}</button>
+          </view>
+          <view class="del-hint">验证码将发送到账号绑定手机号，用于确认是本人操作。</view>
+        </view>
       </view>
 
-      <view class="card">
-        <checkbox-group bindchange="onConfirmChange">
-          <label class="confirm-label">
-            <checkbox value="confirm" checked="{{confirmed}}" color="#c25450" />
-            <text class="confirm-text">我已阅读并理解上述后果，自愿申请注销账号</text>
-          </label>
-        </checkbox-group>
-        <button
-          class="btn-danger action-btn"
-          loading="{{submitting}}"
-          disabled="{{submitting || !confirmed}}"
-          bindtap="submit"
-        >申请注销账号</button>
+      <view class="del-group">
+        <view class="del-group-label">注销原因（选填）</view>
+        <view class="del-card">
+          <textarea
+            class="del-textarea"
+            value="{{reason}}"
+            maxlength="500"
+            cursor-spacing="24"
+            placeholder-class="del-placeholder"
+            placeholder="告诉我们你注销的原因，帮助我们改进"
+            bindinput="onReasonInput"
+          />
+        </view>
+      </view>
+
+      <view class="del-group">
+        <view class="del-card">
+          <view
+            class="del-agree"
+            bindtap="onToggleConfirm"
+            hover-class="del-hover"
+            aria-role="checkbox"
+            aria-checked="{{confirmed}}"
+            aria-label="我已阅读并理解上述后果，自愿申请注销账号"
+          >
+            <view class="del-agree-box {{confirmed ? 'del-agree-box-on' : ''}}">
+              <image
+                wx:if="{{confirmed}}"
+                class="del-agree-check"
+                src="{{assetBase}}/mp-assets/icons/check-white.png"
+                mode="aspectFit"
+              />
+            </view>
+            <text class="del-agree-text">我已阅读并理解上述后果，自愿申请注销账号</text>
+          </view>
+          <button
+            class="del-btn del-btn-danger del-submit-btn"
+            loading="{{submitting}}"
+            disabled="{{submitting || !confirmed}}"
+            bindtap="submit"
+            hover-class="del-btn-hover"
+          >{{submitting ? '提交中...' : '申请注销账号'}}</button>
+        </view>
       </view>
     </block>
 
-    <view class="card">
-      <view class="card-title">无法自行办理？</view>
-      <view class="tip text-muted">
-        · 可发起客服会话，或邮件至 {{email}}（<text class="link" bindtap="copyEmail" hover-class="chip-hover" aria-role="button">复制</text>）。
-      </view>
-      <button class="btn-plain contact-btn" open-type="contact">联系客服协助注销</button>
-    </view>
   </block>
 
   <ui-empty
@@ -105,9 +137,4 @@
     action-text="微信一键登录"
     bind:action="goLogin"
   />
-
-  <view wx:if="{{error}}" class="card error-card">
-    <view>{{error}}</view>
-    <button class="btn-plain retry-btn" bindtap="load">重试</button>
-  </view>
 </view>

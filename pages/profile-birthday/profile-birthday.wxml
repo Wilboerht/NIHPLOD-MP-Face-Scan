@@ -1,0 +1,45 @@
+<view class="ac-page">
+  <view wx:if="{{loading}}" class="ac-state-card">
+    <view class="ac-spinner"></view>
+    <view class="ac-state-text">加载中…</view>
+  </view>
+
+  <block wx:elif="{{locked}}">
+    <view class="ac-hint">生日设置后不可修改。</view>
+    <view class="pg-locked-card">
+      <image class="pg-locked-icon" src="{{assetBase}}/mp-assets/icons/lock-muted.png" mode="aspectFit" />
+      <view class="pg-locked-value">{{birthday || '暂不可见'}}</view>
+      <view class="pg-locked-desc">如需修改请联系客服</view>
+    </view>
+    <view class="ac-form pg-locked-actions">
+      <view class="ac-actions">
+        <view class="ac-btn-plain" bindtap="onCancel" hover-class="ac-btn-hover" aria-role="button">返回</view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:else class="ac-form">
+    <view class="ac-hint">生日仅可设置一次，设置后不可修改，请谨慎选择。</view>
+
+    <view class="ac-field">
+      <view class="ac-label">生日 <text class="ac-req">*</text></view>
+      <picker mode="date" value="{{pickerValue}}" start="1920-01-01" end="{{today}}" bindchange="onDateChange">
+        <view class="pg-picker-box">
+          <text class="{{draft ? '' : 'pg-picker-placeholder'}}">{{draft || '请选择生日日期'}}</text>
+          <image class="pg-picker-icon" src="{{assetBase}}/mp-assets/icons/calendar-days.png" mode="aspectFit" />
+        </view>
+      </picker>
+    </view>
+
+    <view class="ac-actions">
+      <view class="ac-btn-plain {{saving ? 'ac-btn-disabled' : ''}}" bindtap="onCancel" hover-class="ac-btn-hover" aria-role="button">取消</view>
+      <button
+        class="ac-btn-primary"
+        loading="{{saving}}"
+        disabled="{{saving || !canSave}}"
+        bindtap="onSave"
+        hover-class="ac-btn-hover"
+      >{{saving ? '保存中...' : '保存'}}</button>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,166 @@
+<view class="prc-page">
+    <ui-empty
+      wx:if="{{notLoggedIn}}"
+      title="登录后查看兑换记录"
+      desc="登录后可查看积分兑换进度与物流信息"
+      action-text="去登录"
+      bind:action="onGoLogin"
+    />
+
+    <block wx:else>
+      <view wx:if="{{error}}" class="prc-state-card">
+        <view class="prc-state-text">{{error}}</view>
+        <view class="prc-pill-btn" bindtap="refresh" hover-class="prc-hover" aria-role="button">重新加载</view>
+      </view>
+
+      <view wx:elif="{{loading}}" class="prc-state-card">
+        <view class="prc-spinner"></view>
+        <view class="prc-state-text">正在加载兑换记录...</view>
+      </view>
+
+      <block wx:else>
+        <view wx:if="{{rows.length === 0}}" class="prc-empty-card">
+          <view class="prc-empty-icon">
+            <image class="prc-empty-icon-img" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" />
+          </view>
+          <view class="prc-empty-title">暂无兑换记录</view>
+          <view class="prc-empty-desc">还没有兑换过礼品，去兑换好礼看看吧</view>
+          <view class="prc-empty-btn" bindtap="onGoMall" hover-class="prc-hover" aria-role="button">
+            <image class="prc-empty-btn-icon" src="{{assetBase}}/mp-assets/icons/gift-bronze.png" mode="aspectFit" />
+            <text>去兑换好礼</text>
+          </view>
+        </view>
+
+        <block wx:else>
+          <view class="prc-summary">共 {{total || rows.length}} 条兑换记录</view>
+          <view class="prc-card">
+            <view
+              wx:for="{{rows}}"
+              wx:key="id"
+              class="prc-item"
+              data-id="{{item.id}}"
+              bindtap="onOpenDetail"
+              hover-class="prc-hover"
+              aria-role="button"
+            >
+              <view class="prc-item-main">
+                <view class="prc-item-name-row">
+                  <text class="prc-item-name">{{item.productName}}</text>
+                  <text class="prc-item-points">{{item.pointsValueText}}</text>
+                </view>
+                <view class="prc-item-date">{{item.dateText}}</view>
+              </view>
+              <view class="prc-item-side">
+                <view class="prc-status prc-status-{{item.statusTone}}">{{item.statusText}}</view>
+                <view class="prc-view-btn">查看</view>
+              </view>
+            </view>
+          </view>
+
+          <view wx:if="{{loadingMore}}" class="prc-foot">
+            <view class="prc-spinner prc-spinner-sm"></view>
+            <text>加载中...</text>
+          </view>
+          <view wx:elif="{{loadMoreError}}" class="prc-foot-btn" bindtap="loadMore" hover-class="prc-hover" aria-role="button">{{loadMoreError}}</view>
+          <view wx:elif="{{hasMore}}" class="prc-foot-btn" bindtap="loadMore" hover-class="prc-hover" aria-role="button">加载更多</view>
+          <view wx:elif="{{rows.length > 0}}" class="prc-foot">已加载全部记录</view>
+        </block>
+      </block>
+    </block>
+  </view>
+<ui-sheet
+  show="{{showDetail}}"
+  title="兑换详情"
+  bind:close="onCloseDetail"
+>
+  <view wx:if="{{detailLoading}}" class="prc-detail-state">
+    <view class="prc-spinner prc-spinner-sm"></view>
+    <text>正在加载兑换详情...</text>
+  </view>
+  <view wx:elif="{{detailError}}" class="prc-detail-state prc-detail-error">{{detailError}}</view>
+  <block wx:elif="{{detail}}">
+    <view class="prc-detail-card">
+      <view class="prc-detail-top">
+        <view class="prc-detail-headinfo">
+          <view class="prc-detail-kicker">兑换礼品</view>
+          <view class="prc-detail-name">{{detail.productName}}</view>
+        </view>
+        <view class="prc-status prc-status-{{detail.statusTone}}">{{detail.statusText}}</view>
+      </view>
+
+      <view class="prc-detail-points-bar">
+        <view class="prc-detail-points-value">
+          <text class="prc-detail-points-num">{{detail.pointsNumber}}</text>
+          <text class="prc-detail-points-unit">积分</text>
+        </view>
+        <text wx:if="{{detail.priceText}}" class="prc-detail-price">{{detail.priceText}}</text>
+      </view>
+
+      <view class="prc-detail-rows">
+        <view class="prc-detail-row">
+          <text class="prc-detail-key">兑换时间</text>
+          <text class="prc-detail-val">{{detail.createdText}}</text>
+        </view>
+        <view wx:if="{{detail.fulfilledText}}" class="prc-detail-row">
+          <text class="prc-detail-key">发货时间</text>
+          <text class="prc-detail-val">{{detail.fulfilledText}}</text>
+        </view>
+        <view wx:if="{{detail.cancelNote}}" class="prc-detail-row">
+          <text class="prc-detail-key">取消说明</text>
+          <text class="prc-detail-val">{{detail.cancelNote}}</text>
+        </view>
+        <view wx:if="{{detail.refundedText}}" class="prc-detail-row">
+          <text class="prc-detail-key">退款</text>
+          <text class="prc-detail-val">{{detail.refundedText}}</text>
+        </view>
+        <view wx:if="{{detail.afterSalesReason}}" class="prc-detail-row">
+          <text class="prc-detail-key">售后原因</text>
+          <text class="prc-detail-val">{{detail.afterSalesReason}}</text>
+        </view>
+        <view wx:if="{{detail.afterSalesReviewNote}}" class="prc-detail-row">
+          <text class="prc-detail-key">售后说明</text>
+          <text class="prc-detail-val">{{detail.afterSalesReviewNote}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{detail.recipient}}" class="prc-address-card">
+        <view class="prc-address-label">收货信息</view>
+        <view class="prc-address-name">
+          <text>{{detail.recipient}}</text>
+          <text wx:if="{{detail.phoneMasked}}" class="prc-address-phone">{{detail.phoneMasked}}</text>
+        </view>
+        <view wx:if="{{detail.address}}" class="prc-address-detail">{{detail.address}}</view>
+      </view>
+
+      <view wx:if="{{!detail.waybillNo && !trackingLoading}}" class="prc-detail-note">礼品备货中，发货后将在此更新物流信息</view>
+    </view>
+
+    <view class="prc-logistics-card">
+      <view class="prc-logistics-head">
+        <view class="prc-logistics-info">
+          <view class="prc-logistics-title">物流轨迹</view>
+          <view wx:if="{{detail.waybillNo}}" class="prc-logistics-sub">{{detail.carrier || '快递'}} · {{detail.waybillNo}}</view>
+        </view>
+        <view wx:if="{{detail.waybillNo}}" class="prc-copy-btn" bindtap="onCopyWaybill" hover-class="prc-hover" aria-role="button">复制</view>
+      </view>
+
+      <view wx:if="{{!detail.waybillNo}}" class="prc-logistics-state">发货后可查看物流轨迹</view>
+      <view wx:elif="{{trackingLoading}}" class="prc-logistics-state">
+        <view class="prc-spinner prc-spinner-sm"></view>
+        <text>轨迹查询中...</text>
+      </view>
+      <view wx:elif="{{trackingRoutes.length > 0}}" class="prc-tracking-card">
+        <view wx:for="{{trackingRoutes}}" wx:key="key" class="prc-tracking-item">
+          <view class="prc-tracking-dot {{index === 0 ? 'prc-tracking-dot-on' : ''}}"></view>
+          <view class="prc-tracking-line" wx:if="{{trackingRoutes.length - 1 > index}}"></view>
+          <view class="prc-tracking-content">
+            <view class="prc-tracking-desc">{{item.description}}</view>
+            <view class="prc-tracking-time">{{item.location ? item.location + ' · ' : ''}}{{item.time}}</view>
+          </view>
+        </view>
+      </view>
+      <view wx:elif="{{trackingMessage}}" class="prc-logistics-state">{{trackingMessage}}</view>
+      <view wx:else class="prc-logistics-state">物流轨迹暂不可用</view>
+    </view>
+  </block>
+</ui-sheet>

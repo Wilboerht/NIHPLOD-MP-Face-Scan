@@ -1,0 +1,45 @@
+<view class="ac-page">
+  <view class="ac-hint">用于会员服务与个性化推荐；可随时修改或设为保密。</view>
+
+  <view wx:if="{{loading}}" class="ac-state-card">
+    <view class="ac-spinner"></view>
+    <view class="ac-state-text">加载中…</view>
+  </view>
+
+  <view wx:else class="ac-form">
+    <view class="pg-options" aria-role="radiogroup" aria-label="性别">
+      <view
+        wx:for="{{options}}"
+        wx:key="key"
+        class="pg-option {{selected === item.value ? 'pg-option-on' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="onSelect"
+        hover-class="pg-option-hover"
+        aria-role="radio"
+        aria-checked="{{selected === item.value}}"
+        aria-label="{{item.label}}"
+      >
+        <text class="pg-option-label">{{item.label}}</text>
+        <view class="pg-radio">
+          <image
+            wx:if="{{selected === item.value}}"
+            class="pg-radio-icon"
+            src="{{assetBase}}/mp-assets/icons/check-white.png"
+            mode="aspectFit"
+          />
+        </view>
+      </view>
+    </view>
+
+    <view class="ac-actions">
+      <view class="ac-btn-plain {{saving ? 'ac-btn-disabled' : ''}}" bindtap="onCancel" hover-class="ac-btn-hover" aria-role="button">取消</view>
+      <button
+        class="ac-btn-primary"
+        loading="{{saving}}"
+        disabled="{{saving || !canSave}}"
+        bindtap="onSave"
+        hover-class="ac-btn-hover"
+      >{{saving ? '保存中...' : '保存'}}</button>
+    </view>
+  </view>
+</view>

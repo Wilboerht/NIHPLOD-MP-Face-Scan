@@ -1,5 +1,6 @@
 // 收货地址簿（积分兑礼寄送用）：列表 / 新增 / 编辑 / 删除
 // 直连主站 /api/oauth/addresses（Bearer；编辑用 PUT 别名，wx.request 不支持 PATCH）
+var config = require('../../config.js');
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
@@ -9,14 +10,15 @@ var MAX_ADDRESSES = 20;
 
 definePage({
   data: {
+    assetBase: config.ADVISORY_BASE_URL,
     loading: true,
     notLoggedIn: false,
     loadError: false,
+    loadErrorNeedConsent: false,
     loadErrorMessage: '地址加载失败',
     list: [],
     view: 'list', // list | form
     editingId: '',
-    regionArray: [],
     form: {
       recipient: '',
       phone: '',
@@ -52,7 +54,7 @@ definePage({
 
   load: function () {
     var self = this;
-    self.setData({ loadError: false });
+    self.setData({ loadError: false, loadErrorNeedConsent: false });
     request({
       base: 'official',
       url: '/api/oauth/addresses',
@@ -61,14 +63,21 @@ definePage({
     }).then(function (res) {
       var raw = res && res.data && res.data.addresses;
       var list = Array.isArray(raw) ? raw : [];
-      self.setData({ loading: false, loadError: false, list: list });
+      self.setData({ loading: false, loadError: false, loadErrorNeedConsent: false, list: list });
     }).catch(function (err) {
+      var message = '地址加载失败，请检查网络后重试';
+      if (account.isConsentRequired(err)) {
+        message = '请先在首页同意隐私政策与服务条款后再使用地址簿';
+      } else if (account.isInsufficientScope(err)) {
+        message = '当前登录未获得地址管理权限，请退出后重新登录再试';
+      } else if (err && err.statusCode === 403) {
+        message = '地址管理暂不可用，请稍后重试或联系客服';
+      }
       self.setData({
         loading: false,
         loadError: true,
-        loadErrorMessage: err && err.statusCode === 403
-          ? '地址管理暂不可用，请稍后重试或联系客服'
-          : '地址加载失败，请检查网络后重试',
+        loadErrorNeedConsent: account.isConsentRequired(err),
+        loadErrorMessage: message,
       });
     });
   },
@@ -78,6 +87,10 @@ definePage({
     this.load();
   },
 
+  onGoHomeConsent: function () {
+    wx.reLaunch({ url: '/pages/index/index' });
+  },
+
   // --------------------------------------------------------------------------
   // 表单视图
   // --------------------------------------------------------------------------
@@ -85,7 +98,6 @@ definePage({
   resetForm: function () {
     this.setData({
       editingId: '',
-      regionArray: [],
       form: { recipient: '', phone: '', region: '', detail: '', isDefault: false },
     });
   },
@@ -105,7 +117,6 @@ definePage({
     if (!item) return;
     this.setData({
       editingId: item.id,
-      regionArray: item.region ? item.region.split(' ') : [],
       form: {
         recipient: item.recipient || '',
         phone: item.phone || '',
@@ -144,12 +155,8 @@ definePage({
     this.setData({ 'form.phone': String(e.detail.value || '').replace(/\D/g, '') });
   },
 
-  onRegionChange: function (e) {
-    var arr = e.detail.value || [];
-    this.setData({
-      regionArray: arr,
-      'form.region': arr.join(' '),
-    });
+  onRegionInput: function (e) {
+    this.setData({ 'form.region': (e.detail.value || '').slice(0, 50) });
   },
 
   onDetailInput: function (e) {
@@ -158,6 +165,10 @@ definePage({
 
   onDefaultChange: function (e) {
     this.setData({ 'form.isDefault': !!e.detail.value });
+  },
+
+  onToggleDefault: function () {
+    this.setData({ 'form.isDefault': !this.data.form.isDefault });
   },
 
   onFormSave: function () {
@@ -181,7 +192,11 @@ definePage({
       return;
     }
     if (!region) {
-      account.toast('请选择省市区');
+      account.toast('请填写省市区');
+      return;
+    }
+    if (region.length > 50) {
+      account.toast('省市区过长');
       return;
     }
     if (!detail) {
@@ -225,6 +240,14 @@ definePage({
     }).catch(function (err) {
       self._saving = false;
       self.setData({ saving: false });
+      if (account.isConsentRequired(err)) {
+        account.toast('请先在首页同意隐私政策与服务条款');
+        return;
+      }
+      if (account.isInsufficientScope(err)) {
+        account.toast('当前登录未获得地址管理权限，请退出后重新登录');
+        return;
+      }
       account.toast((err && err.message) || '网络异常，保存失败，请稍后重试');
     });
   },
@@ -265,6 +288,10 @@ definePage({
     }).catch(function (err) {
       self._deleting = false;
       self.setData({ deleting: false });
+      if (account.isInsufficientScope(err)) {
+        account.toast('当前登录未获得地址管理权限，请退出后重新登录');
+        return;
+      }
       account.toast((err && err.message) || '网络异常，删除失败，请稍后重试');
     });
   },

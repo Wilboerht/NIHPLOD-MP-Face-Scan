@@ -91,7 +91,8 @@ function cleanupExpiredCache() {
   } catch (e) {}
 }
 
-function fetchView(sessionId) {
+function fetchView(sessionId, options) {
+  var useCache = !options || options.cache !== false;
   return request({
     base: 'advisory',
     url: '/api/advisor/reports/' + encodeURIComponent(sessionId) + '/view',
@@ -100,7 +101,7 @@ function fetchView(sessionId) {
   }).then(function (res) {
     var view = res && res.view;
     if (!view || !view.meta) throw new Error('报告视图为空');
-    setCachedView(sessionId, view);
+    if (useCache) setCachedView(sessionId, view);
     return view;
   });
 }

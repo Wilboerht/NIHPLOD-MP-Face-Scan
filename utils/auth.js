@@ -62,7 +62,9 @@ function saveSession(data, options) {
  * 一键登录：wx.login → miniprogram-login → 存 token + user
  * resolve 登录响应 data（含 needBinding；本期只记录状态，不强制绑定手机号）
  */
-function login() {
+function login(options) {
+  var preserveEpoch = !!(options && options.preserveEpoch);
+  var bumpEpoch = !preserveEpoch;
   return wxLogin().then(function (code) {
     return rawRequest({
       base: 'official',
@@ -79,15 +81,15 @@ function login() {
     }
     // needBinding=true 时无 accessToken：新用户需先一键绑手机号（bindToken 已存）
     if (body.data.needBinding) {
-      clearSession({ preservePendingRoute: true, preserveFlow: true });
-      saveSession(body.data);
+      clearSession({ preservePendingRoute: true, preserveFlow: true, bumpEpoch: bumpEpoch });
+      saveSession(body.data, { bumpEpoch: bumpEpoch });
       return body.data;
     }
     if (!body.data.accessToken) {
       throw new Error('登录失败，请重试');
     }
-    clearSession({ preservePendingRoute: true, preserveFlow: true });
-    saveSession(body.data);
+    clearSession({ preservePendingRoute: true, preserveFlow: true, bumpEpoch: bumpEpoch });
+    saveSession(body.data, { bumpEpoch: bumpEpoch });
     return body.data;
   });
 }
@@ -153,13 +155,13 @@ function refresh() {
       // 主站法律同意缺失/被撤回：重新 wx.login 换新 access token，并在本地仍有
       // 有效同意记录时补写主站同意（即使 pendingSync 已被 SKIN 同步置为 false，
       // 只要主站同步标记缺失/失败也应重试，避免刷新循环卡死在 consent_uri）。
-      return login().then(function (data) {
+      return login({ preserveEpoch: true }).then(function (data) {
         try {
           var mainConsent = require('./main-consent.js');
           var record = wx.getStorageSync(KEYS.PRIVACY_AGREED) || null;
           var user = wx.getStorageSync(KEYS.USER_INFO) || {};
           if (mainConsent && mainConsent.syncMainLegalConsent &&
-              record && record.version === config.PRIVACY_VERSION &&
+              record && config.isConsentVersionCompatible(record.version) &&
               String(record.userId || '') === String(user.id || '') &&
               record.mainConsentVersion !== config.PRIVACY_VERSION) {
             return mainConsent.syncMainLegalConsent({ force: true }).then(
@@ -191,8 +193,10 @@ function refresh() {
   });
 }
 
-var PENDING_FLOW_TTL_MS = 30 * 60 * 1000;
-var DRAFT_FLOW_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// 失败会话续跑窗口对齐 H5：已出面部结果的会话可复用 24 小时；
+// 本地照片/未完成流程保留 6 小时（与拍摄页文案「异常中断时本地最多保留 6 小时」一致）。
+var PENDING_FLOW_TTL_MS = 24 * 60 * 60 * 1000;
+var PHOTO_FLOW_TTL_MS = 6 * 60 * 60 * 1000;
 
 function unlinkFaceFiles() {
   try {
@@ -217,7 +221,13 @@ function clearFlowState() {
   wx.removeStorageSync(KEYS.FACE_IMAGE_SIDE_PATHS);
   wx.removeStorageSync(KEYS.ANSWERS);
   wx.removeStorageSync(KEYS.ANSWERS_SAVED_AT);
+  wx.removeStorageSync(KEYS.ANSWERS_STEP);
   wx.removeStorageSync(KEYS.SKIN_STATE);
+  wx.removeStorageSync(KEYS.LAST_GENDER);
+  wx.removeStorageSync(KEYS.FACE_ERROR);
+  wx.removeStorageSync(KEYS.FREE_RETRY);
+  wx.removeStorageSync(KEYS.FREE_RETRY_SESSION_ID);
+  wx.removeStorageSync(KEYS.GENDER_MISMATCH_ACK);
   wx.removeStorageSync(KEYS.LATEST_SESSION);
   wx.removeStorageSync(KEYS.LATEST_SESSION_OWNER);
   wx.removeStorageSync(KEYS.PENDING_ANALYSIS);
@@ -226,32 +236,64 @@ function clearFlowState() {
   wx.removeStorageSync(KEYS.FLOW_OWNER);
 }
 
-// App 启动清理：失败会话超过 30 分钟、或没有待恢复会话时，清掉残留照片和流状态。
-// 问卷草稿（ANSWERS）保留用于继续答题；pending 有效时照片/答案一并保留。
+// 从首页发起「开始测肤」时清空上一次问卷草稿/拍照/重试状态，保证全新开始（对齐 H5 startNewTest）；
+// 保留最近已完成报告（LATEST_SESSION）与登录态。
+function clearTestDraft() {
+  unlinkFaceFiles();
+  wx.removeStorageSync(KEYS.FACE_IMAGE_PATH);
+  wx.removeStorageSync(KEYS.FACE_IMAGE_SIDE_PATHS);
+  wx.removeStorageSync(KEYS.ANSWERS);
+  wx.removeStorageSync(KEYS.ANSWERS_SAVED_AT);
+  wx.removeStorageSync(KEYS.ANSWERS_STEP);
+  wx.removeStorageSync(KEYS.SKIN_STATE);
+  wx.removeStorageSync(KEYS.LAST_GENDER);
+  wx.removeStorageSync(KEYS.FACE_ERROR);
+  wx.removeStorageSync(KEYS.FREE_RETRY);
+  wx.removeStorageSync(KEYS.FREE_RETRY_SESSION_ID);
+  wx.removeStorageSync(KEYS.GENDER_MISMATCH_ACK);
+  wx.removeStorageSync(KEYS.PENDING_ANALYSIS);
+  wx.removeStorageSync(KEYS.FLOW_OWNER);
+  wx.removeStorageSync('mp_flow_session_id');
+}
+
+// App 启动清理：
+// - 已出面部结果的失败会话（faceReady）保留 24 小时用于幂等重试（不依赖本地照片）；
+// - 未完成流程/本地照片保留 6 小时，过期清掉残留照片和流状态；
+// - 问卷草稿（ANSWERS）不再设 TTL，与 H5 一致，仅在登出/清流程时清理。
 function cleanupStaleFlowState() {
   var pending = null;
   try { pending = wx.getStorageSync(KEYS.PENDING_ANALYSIS); } catch (e) {}
-  var valid = pending && pending.sessionId && pending.createdAt &&
-    Date.now() - pending.createdAt <= PENDING_FLOW_TTL_MS;
-  if (valid) {
+  var now = Date.now();
+  var pendingAge = pending && pending.createdAt ? now - pending.createdAt : Infinity;
+  var sessionValid = pending && pending.sessionId && pendingAge <= PENDING_FLOW_TTL_MS;
+  var photoValid = sessionValid && pendingAge <= PHOTO_FLOW_TTL_MS;
+  if (sessionValid) {
     // 旧版本 pending 里可能残留完整面部结果：只保留就绪标记，清掉健康数据
     if (pending.faceAnalysis) {
       pending.faceReady = pending.faceAnalysis.status !== 'analyzing';
       delete pending.faceAnalysis;
       try { wx.setStorageSync(KEYS.PENDING_ANALYSIS, pending); } catch (e) {}
     }
-    return false;
+    // 24 小时内但已超过 6 小时：保留会话元数据，清理本地照片，避免隐私滞留
+    if (!photoValid && pending.faceReady) {
+      unlinkFaceFiles();
+      wx.removeStorageSync(KEYS.FACE_IMAGE_PATH);
+      wx.removeStorageSync(KEYS.FACE_IMAGE_SIDE_PATHS);
+      wx.removeStorageSync(KEYS.SKIN_STATE);
+      wx.removeStorageSync('mp_flow_session_id');
+      return false;
+    }
+    if (photoValid) return false;
   }
   var hasDraft = false;
   try {
     var answers = wx.getStorageSync(KEYS.ANSWERS) || {};
-    var savedAt = Number(wx.getStorageSync(KEYS.ANSWERS_SAVED_AT)) || 0;
-    hasDraft = savedAt > 0 && Date.now() - savedAt <= DRAFT_FLOW_TTL_MS &&
-      typeof answers === 'object' && !Array.isArray(answers) && Object.keys(answers).length > 0;
+    hasDraft = typeof answers === 'object' && !Array.isArray(answers) && Object.keys(answers).length > 0;
   } catch (e) {}
   if (!hasDraft) {
     wx.removeStorageSync(KEYS.ANSWERS);
     wx.removeStorageSync(KEYS.ANSWERS_SAVED_AT);
+    wx.removeStorageSync(KEYS.ANSWERS_STEP);
   }
   wx.removeStorageSync(KEYS.PENDING_ANALYSIS);
   unlinkFaceFiles();
@@ -290,7 +332,7 @@ function clearSession(options) {
     previousUserId = currentUser && currentUser.id ? String(currentUser.id) : '';
   } catch (e) {}
 
-  sessionEpoch += 1;
+  if (opts.bumpEpoch !== false) sessionEpoch += 1;
   wx.removeStorageSync(KEYS.ACCESS_TOKEN);
   wx.removeStorageSync(KEYS.REFRESH_TOKEN);
   wx.removeStorageSync(KEYS.TOKEN_EXPIRES_AT);
@@ -299,6 +341,11 @@ function clearSession(options) {
   wx.removeStorageSync('mp_bind_token');
   wx.removeStorageSync('mp_bind_token_at');
   wx.removeStorageSync(KEYS.ADVISOR_REPORT_CONTEXT);
+  // 清理私有凭证缩略图临时缓存与文件，避免退出/切换账号后残留上一账号凭证图
+  try {
+    var secureImage = require('./secure-image.js');
+    if (secureImage && secureImage.clearSecureImageCache) secureImage.clearSecureImageCache();
+  } catch (e) {}
 
   if (opts.preserveFlow) {
     if (previousUserId) {
@@ -315,6 +362,7 @@ function clearSession(options) {
     var keys = wx.getStorageInfoSync().keys || [];
     for (var i = 0; i < keys.length; i++) {
       if (keys[i].indexOf(KEYS.RESULT_PREFIX) === 0 ||
+          keys[i].indexOf(KEYS.REPORT_FEEDBACK_PREFIX) === 0 ||
           keys[i].indexOf('mp_report_view_') === 0) {
         wx.removeStorageSync(keys[i]);
       }
@@ -420,7 +468,7 @@ function getUser() {
 }
 
 // 一次性 bindToken 客户端 TTL：超时后视为过期并清理（服务端另有时效校验）
-var BIND_TOKEN_TTL_MS = 30 * 60 * 1000;
+var BIND_TOKEN_TTL_MS = 55 * 60 * 1000;
 
 function getBindToken() {
   var token = wx.getStorageSync('mp_bind_token') || '';
@@ -485,16 +533,52 @@ function bindWithSms(phone, code, bindToken) {
   });
 }
 
+// 账户登录（手机号 + 验证码）：复用微信静默 code 换取 bindToken，
+// 当前微信已绑定账号时直接登录；未绑定时通过短信验证码绑定/合并账号后登录。
+function prepareAccountLogin() {
+  var existing = getBindToken();
+  if (existing) return Promise.resolve({ alreadyLoggedIn: false, bindToken: existing });
+  return login().then(function (data) {
+    if (data && !data.needBinding && data.accessToken) {
+      return { alreadyLoggedIn: true, bindToken: '' };
+    }
+    var token = getBindToken();
+    if (!token) throw new Error('登录会话已失效，请重试');
+    return { alreadyLoggedIn: false, bindToken: token };
+  });
+}
+
+function sendAccountLoginCode(phone) {
+  return prepareAccountLogin().then(function (prepared) {
+    if (prepared.alreadyLoggedIn) return { alreadyLoggedIn: true };
+    return sendBindSmsCode(phone, prepared.bindToken).then(function () {
+      return { alreadyLoggedIn: false };
+    });
+  });
+}
+
+function accountLogin(phone, code) {
+  return prepareAccountLogin().then(function (prepared) {
+    if (prepared.alreadyLoggedIn) return { alreadyLoggedIn: true };
+    return bindWithSms(phone, code, prepared.bindToken).then(function () {
+      return { alreadyLoggedIn: false };
+    });
+  });
+}
+
 module.exports = {
   login: login,
   bindPhoneAndLogin: bindPhoneAndLogin,
   sendBindSmsCode: sendBindSmsCode,
   bindWithSms: bindWithSms,
+  sendAccountLoginCode: sendAccountLoginCode,
+  accountLogin: accountLogin,
   refresh: refresh,
   logout: logout,
   flushPendingRevocations: flushPendingRevocations,
   clearSession: clearSession,
   clearFlowState: clearFlowState,
+  clearTestDraft: clearTestDraft,
   cleanupStaleFlowState: cleanupStaleFlowState,
   ensureFlowOwnerForCurrentUser: ensureFlowOwnerForCurrentUser,
   isLoggedIn: isLoggedIn,

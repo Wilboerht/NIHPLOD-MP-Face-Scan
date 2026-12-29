@@ -1,53 +1,202 @@
-<view class="capture-page">
-  <view class="camera-wrap">
-    <camera
-      device-position="front"
-      flash="off"
-      mode="normal"
-      class="camera"
-      bindinitdone="onInitDone"
-      binderror="onCameraError"
-    ></camera>
-    <view class="face-guide"></view>
-    <view class="camera-flash {{capturing ? 'flash-on' : ''}}"></view>
+<flow-chrome
+  back-label="返回问卷"
+  show-exit="{{true}}"
+  intercept-tab-nav="{{true}}"
+  bind:back="onBackTap"
+  bind:exit="onExitHome"
+  bind:tabnav="onHeaderTabNav"
+>
+  <!-- 扫描引导（对齐 H5 FaceScanIntro） -->
+  <block wx:if="{{phase === 'intro'}}">
+    <scroll-view scroll-y class="flow-scroll">
+      <view class="cap-intro">
+        <view class="cap-intro-head">
+          <view class="cap-intro-title font-light">准备开始面部扫描</view>
+          <view class="cap-intro-sub font-light">正对镜头，摘掉眼镜口罩，保持光线充足</view>
+          <view class="cap-intro-sub2 font-light">依次完成：正面 → 右转 → 左转 → 抬头 · 约 10 秒</view>
+        </view>
 
-    <!-- 步骤指示：正脸 → 右转 → 左转 → 抬头 -->
-    <view class="step-bar">
-      <view
-        wx:for="{{steps}}"
-        wx:key="key"
-        class="step-item {{item.done ? 'step-done' : ''}} {{item.active ? 'step-active' : ''}}"
-      >{{item.label}}</view>
+        <view wx:if="{{previousFaceError}}" class="cap-face-error">
+          <view class="cap-face-error-title">上次分析未通过面部校验</view>
+          <view class="cap-face-error-msg">{{previousFaceError}}</view>
+          <view class="cap-face-error-sub">请摘掉口罩、眼镜，确保单人、正对镜头、光线均匀后重拍。</view>
+        </view>
+
+        <view class="cap-state-card">
+          <view class="cap-state-title font-medium">拍摄时面部状态</view>
+          <view class="cap-state-tabs">
+            <view
+              wx:for="{{skinStateTabs}}"
+              wx:key="value"
+              class="cap-state-tab {{item.selected ? 'cap-state-tab-on' : ''}}"
+              data-value="{{item.value}}"
+              bindtap="onSkinStateTap"
+              hover-class="cap-state-tab-hover"
+              aria-role="radio"
+              aria-checked="{{item.selected}}"
+              aria-label="{{item.label}}"
+            >
+              <image
+                class="cap-state-icon"
+                src="{{assetBase}}/mp-assets/icons/{{item.icon}}-{{item.selected ? 'charcoal' : 'ink'}}.png"
+              />
+              <text class="cap-state-label {{item.selected ? 'font-medium' : 'font-light'}}">{{item.label}}</text>
+            </view>
+          </view>
+          <view wx:if="{{isMakeup}}" class="cap-makeup-note">
+            <image class="cap-makeup-icon" src="{{assetBase}}/mp-assets/icons/info.png" />
+            <text class="cap-makeup-text font-light">带妆会掩盖色斑与泛红，相关结论仅供参考。</text>
+          </view>
+        </view>
+
+        <view class="cap-confirm-wrap">
+          <view
+            class="cap-confirm-btn"
+            bindtap="onIntroConfirm"
+            hover-class="cap-confirm-hover"
+            aria-role="button"
+          >
+            <text>开始扫描</text>
+            <image
+              class="cap-confirm-arrow"
+              src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png"
+            />
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="cap-privacy-footer">
+      <view class="cap-privacy-line">
+        <image
+          class="cap-privacy-icon"
+          src="{{assetBase}}/mp-assets/icons/shield-check-green.png"
+        />
+        <text class="cap-privacy-text">照片仅用于本次分析，完成后即删除</text>
+      </view>
+      <view class="cap-privacy-sub font-light">异常中断时本地最多保留 6 小时</view>
+    </view>
+  </block>
+
+  <!-- 拍摄卡片（对齐 H5 FaceCapture + FaceScanOverlay） -->
+  <view wx:else class="cap-camera-stage">
+    <view class="cap-camera-card">
+      <camera
+        wx:if="{{cameraMounted}}"
+        device-position="{{cameraPosition}}"
+        flash="off"
+        mode="normal"
+        class="cap-camera"
+        bindinitdone="onInitDone"
+        binderror="onCameraError"
+      ></camera>
+      <view class="cap-card-ring"></view>
+      <view class="cap-flash {{capturing ? 'cap-flash-on' : ''}}"></view>
+      <view class="cap-vignette"></view>
+
+      <view wx:if="{{cameraReady && !cameraError}}" class="cap-steps">
+        <view
+          wx:for="{{steps}}"
+          wx:key="key"
+          class="cap-step {{item.active ? 'cap-step-active' : ''}} {{item.done ? 'cap-step-done' : ''}}"
+        >
+          <view wx:if="{{item.done}}" class="cap-step-check">
+            <image class="cap-step-check-icon" src="{{assetBase}}/mp-assets/icons/check-white.png" />
+          </view>
+          <view wx:else class="cap-step-dot"></view>
+          <text class="cap-step-label">{{item.label}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{cameraReady && !cameraError}}" class="cap-overlay">
+        <view class="cap-oval-wrap">
+          <view
+            class="cap-oval {{faceStatus === 'adjusting' ? 'cap-oval-gold' : ''}} {{faceStatus === 'holding' ? 'cap-oval-ready' : ''}} {{faceStatus === 'searching' || faceStatus === 'multiple' || faceStatus === 'success' ? 'cap-oval-idle' : ''}}"
+          ></view>
+          <view wx:if="{{faceStatus === 'adjusting'}}" class="cap-oval-glow"></view>
+          <view
+            wx:if="{{faceStatus === 'holding'}}"
+            class="cap-oval-progress"
+            style="background: conic-gradient(from -90deg, #C9A86C {{stabilityProgress}}%, transparent 0);"
+          ></view>
+          <view wx:if="{{successLabel}}" class="cap-success">
+            <view class="cap-success-ring"></view>
+            <view class="cap-success-inner">
+              <view class="cap-success-badge">
+                <image
+                  class="cap-success-icon"
+                  src="{{assetBase}}/mp-assets/icons/check-white.png"
+                />
+              </view>
+              <text class="cap-success-text font-medium">{{successLabel}}</text>
+            </view>
+          </view>
+          <view
+            wx:if="{{stepIndex === 0 && (faceStatus === 'searching' || faceStatus === 'adjusting')}}"
+            class="cap-laser"
+          ></view>
+        </view>
+      </view>
+
+      <view wx:if="{{cameraReady && !cameraError}}" class="cap-bottom">
+        <view class="cap-instruction">{{instruction}}</view>
+        <view
+          wx:if="{{mode === 'auto'}}"
+          class="cap-flip-btn"
+          bindtap="onFlipCamera"
+          hover-class="cap-manual-hover"
+          aria-role="button"
+          aria-label="切换摄像头"
+        >{{cameraPosition === 'front' ? '切换后置摄像头' : '切换前置摄像头'}}</view>
+        <view class="cap-helper">
+          <view
+            class="cap-helper-dot {{faceStatus === 'holding' || faceStatus === 'adjusting' ? 'cap-helper-dot-on' : ''}}"
+          ></view>
+          <text class="cap-helper-text font-light">{{mode === 'manual' ? '手动拍摄' : '自动拍摄'}}</text>
+        </view>
+        <view wx:if="{{statusHint}}" class="cap-hint">{{statusHint}}</view>
+        <view wx:if="{{(showManualBtn || mode === 'manual') && !successLabel}}" class="cap-manual-wrap">
+          <view
+            class="cap-manual-btn"
+            bindtap="onShutter"
+            hover-class="cap-manual-hover"
+            aria-role="button"
+            aria-label="手动拍照"
+          >手动拍照</view>
+        </view>
+      </view>
+
+      <view wx:if="{{!cameraReady && !cameraError}}" class="cap-cover">
+        <view class="cap-spinner"></view>
+        <view class="cap-cover-title">正在启动摄像头</view>
+        <view class="cap-cover-sub font-light">如出现摄像头权限弹窗，请点击「允许」</view>
+      </view>
+
+      <view wx:if="{{cameraError}}" class="cap-cover cap-cover-error">
+        <image
+          class="cap-error-icon"
+          src="{{assetBase}}/mp-assets/icons/alert-circle-red.png"
+        />
+        <view class="cap-cover-title">拍摄遇到问题</view>
+        <view class="cap-cover-sub font-light">{{cameraError}}</view>
+        <view class="cap-error-actions">
+          <view class="cap-error-btn cap-error-btn-ghost" bindtap="onBackTap" hover-class="cap-manual-hover">返回问卷</view>
+          <view class="cap-error-btn cap-error-btn-solid" bindtap="onRetryCamera" hover-class="cap-manual-hover">重试</view>
+        </view>
+      </view>
     </view>
   </view>
+</flow-chrome>
 
-  <view class="instruction">
-    <text wx:if="{{poseArrow}}" class="instruction-arrow">{{poseArrow}}</text>{{instruction}}
+<ui-dialog
+  show="{{showExitConfirm}}"
+  title="退出测试？"
+  icon="log-out"
+  bind:close="onExitCancel"
+  footer="{{true}}"
+>
+  <view class="dialog-text-soft">退出后将清除已拍摄的照片，下次进入需重新拍摄；问卷答案会保留。</view>
+  <view slot="footer" class="dialog-actions dialog-actions-2">
+    <view class="dialog-btn dialog-btn-secondary" bindtap="onExitConfirm" hover-class="button-hover">{{exitConfirmLabel}}</view>
+    <view class="dialog-btn dialog-btn-primary" bindtap="onExitCancel" hover-class="button-hover">继续测试</view>
   </view>
-  <view class="pose-tip text-muted" wx:if="{{poseTip}}">{{poseTip}}</view>
-  <view class="status-hint" wx:if="{{statusHint}}">{{statusHint}}</view>
-  <view class="text-muted mode-tip" wx:if="{{mode === 'manual'}}">当前为手动模式：摆好姿势后点击快门</view>
-
-  <view class="skin-state">
-    <view class="ss-label text-muted">拍摄时的肌肤状态</view>
-    <ui-chip-group
-      options="{{skinStateOptions}}"
-      value="{{skinState}}"
-      columns="{{3}}"
-      size="sm"
-      bind:change="onSkinStateChange"
-    />
-  </view>
-
-  <view class="shutter-area">
-    <block wx:if="{{cameraReady}}">
-      <block wx:if="{{showManualBtn || mode === 'manual'}}">
-      <view class="shutter {{capturing ? 'shutter-disabled' : ''}}" bindtap="onShutter" hover-class="chip-hover" aria-role="button" aria-label="拍摄">
-        <view class="shutter-inner"></view>
-      </view>
-    </block>
-      <view wx:else class="auto-tip text-muted">识别到姿态后将自动拍摄</view>
-    </block>
-    <view wx:else class="auto-tip text-muted">相机不可用，请检查摄像头权限</view>
-  </view>
-</view>
+</ui-dialog>

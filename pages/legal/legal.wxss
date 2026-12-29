@@ -1,50 +1,89 @@
 .legal-page {
-  padding-bottom: calc(60rpx + env(safe-area-inset-bottom));
-}
-
-.legal-meta {
-  margin: 8rpx 0 32rpx;
-  text-align: center;
-  font-size: 24rpx;
-  color: var(--color-muted-strong);
+  width: 100%;
+  min-height: 100vh;
+  padding: 20px 24px calc(32px + env(safe-area-inset-bottom));
+  background: var(--brand-dialog);
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
+  box-sizing: border-box;
 }
 
 .legal-section {
-  margin-bottom: 36rpx;
+  padding-top: 20px;
+  border-top: 1px solid rgba(220, 216, 206, 0.6);
 }
 
-.legal-section:last-of-type {
-  margin-bottom: 0;
+.legal-section:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.legal-section + .legal-section {
+  margin-top: 20px;
 }
 
 .legal-heading {
-  font-size: 32rpx;
-  font-weight: 600;
-  margin-bottom: 14rpx;
-  color: var(--color-text);
+  margin-bottom: 10px;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--brand-charcoal);
+}
+
+.legal-paras {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .legal-para {
-  font-size: 28rpx;
-  line-height: 1.9;
-  color: var(--color-text);
-  margin-bottom: 12rpx;
-}
-
-.legal-para:last-child {
-  margin-bottom: 0;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13.5px;
+  line-height: 1.85;
+  letter-spacing: 0.01em;
+  color: var(--brand-charcoal-light);
 }
 
 .legal-foot {
-  margin-top: 48rpx;
-  padding: 0 8rpx;
-  font-size: 24rpx;
-  line-height: 1.8;
-  color: var(--color-muted-strong);
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 18px;
+  background: rgba(245, 240, 231, 0.7);
+  box-sizing: border-box;
+}
+
+.legal-foot-text {
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--brand-ink-soft);
 }
 
 .legal-full-link {
-  margin: 12rpx 0;
-  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--brand-charcoal);
   text-decoration: underline;
+  text-decoration-color: rgba(139, 115, 85, 0.5);
+  text-underline-offset: 4px;
+}
+
+.legal-link-hover {
+  opacity: 0.7;
+}
+
+.legal-link-icon {
+  width: 14px;
+  height: 14px;
 }

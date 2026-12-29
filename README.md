@@ -31,15 +31,24 @@
 | 问卷 | `pages/questionnaire` | 动态题目、`dependsOn` 条件显示、测肤次数限额拦截 |
 | 拍摄 | `pages/capture` | 四步姿态引导（方向箭头/提示/暗角），VisionKit 106 关键点自动检测与拍摄；分析只用正脸单图 |
 | 分析中 | `pages/analyzing` | 提交异步分析任务并轮询状态，模拟进度条 |
-| 报告 | `pages/result` | 吸顶章节导航（总览/十维/问题/方案/产品）、十维雷达图（canvas 2d）、商品推荐、证书海报；端侧 canvas 失败自动回退服务端 `/api/advisor/reports/:id/poster` |
+| 报告 | `pages/result` | 吸顶章节导航（总览/十维/问题/方案/产品）、十维雷达图（canvas 2d）、商品推荐、证书海报；海报优先使用服务端 `/api/advisor/reports/:id/poster`（与 H5 同款新版模板），失败时端侧 canvas 兜底 |
 | 档案 | `pages/archive` | 底部 tab；统计 / 趋势 / 打卡 / 护肤历程；统计后置产品反馈入口 |
 | 历史 | `pages/history` | 档案的二级页「全部测肤报告」，分页回看；档案仍是测肤记录主入口 |
 | 产品反馈 | `pages/product-feedback` | 使用 28 天后对推荐产品评分、肤感、效果、回购意愿（统一 Sheet） |
-| 我的 | `pages/profile` | 底部 tab；资料 / 手机号 / 密码 / 地址 / 会员用量 / 积分商城 / 账号注销 |
+| 我的 | `pages/profile` | 底部 tab；资料 / 手机号 / 密码 / 地址 / 通知设置 / 会员用量 / 积分商城 / 消费补录 / 账号注销 / 备案信息 |
+| 资料编辑 | `pages/profile-nickname`、`pages/profile-gender`、`pages/profile-birthday` | 昵称 / 性别 / 生日各自独立页面编辑 |
+| 会员中心 | `pages/membership/membership` | 对齐 H5 VipPanel 手机端；会员卡、升级进度、权益列表、AI 测肤额度、等级权益对比 |
+| 通知设置 | `pages/notifications/notifications` | 6 类通知偏好开关（服务通知默认开启，营销默认关闭） |
+| 重置密码 | `pages/password-reset/password-reset` | 忘记原密码：手机号 + 短信验证码 + 新密码重置 |
+| 积分商城 | `pages/points/points` | 积分总览 / 即将过期提醒 / 礼品详情与兑换（选择收货地址）/ 积分规则 |
+| 积分明细 | `pages/points-ledger/points-ledger` | 积分获取/消费流水，支持分页与复制流水号 |
+| 兑换记录 | `pages/points-records/points-records` | 兑换列表、详情与物流轨迹、运单号复制 |
+| 消费补录 | `pages/spent-adjustments/spent-adjustments`、`pages/spent-adjustment-new/spent-adjustment-new` | 补录申请列表/审核状态、提交申请（含凭证上传） |
 | 护肤顾问 | `pages/advisor` | 底部 tab；报告上下文通过本地交接；AI/人工会话、图片消息；人工转接仅钻石卡权益（`access.humanAdvisor`） |
 | 隐私与授权 | `pages/consent` | 查看/撤回主站隐私政策、服务条款与护肤顾问 AI 处理同意 |
 | 账号注销 | `pages/account-deletion` | 短信验证 + 冷静期申请 / 撤回注销 |
-| 法务 | `pages/legal` | 隐私政策 / 用户协议（登录页与首页入口） |
+| 法务 | `pages/legal` | 隐私政策 / 服务条款（登录页与首页入口） |
+| 常见问题 / 派系 | `pages/faq/faq`、`pages/skin-types/skin-types` | 9 条 FAQ；8 大肌肤派系完整内容 |
 
 ### 护肤顾问图片消息
 
@@ -56,6 +65,8 @@
 ├── project.config.json            # 开发者工具项目配置（appid 等）
 ├── images/                        # 静态图片资源（tabbar/ 下为底部导航图标）
 ├── components/                    # 基础 UI 组件
+│   ├── site-header/               # H5 TopBarShell 同款顶部栏（汉堡菜单 / 首页礼盒入口，与微信胶囊居中对齐）
+│   ├── flow-chrome/               # 流程页顶栏与进度条（返回 / 退出 / 进度）
 │   ├── ui-sheet/                  # 统一底部弹层（遮罩 / 标题 / 滚动区 / footer 插槽）
 │   ├── ui-empty/                  # 统一空状态 / 登录态 / 错误态
 │   ├── ui-skeleton/               # 统一骨架屏
@@ -76,7 +87,7 @@
     ├── analytics.js               # 埋点（与 H5 analytics/track 共用事件枚举）
     ├── radar.js                   # 十维雷达图绘制（canvas 2d，dpr 适配）
     ├── trend.js                   # 肌肤趋势折线图（canvas 2d）
-    ├── poster.js                  # 证书海报端侧合成（底图 + 动态数据叠加 + 二维码）
+    ├── poster.js                  # 证书海报端侧兜底合成（与服务端新版模板一致）
     ├── ingredients.js             # 成分名称规范化
     ├── util.js                    # 维度标签、格式化等公共方法
     └── uuid.js                    # sessionId 生成
@@ -86,8 +97,8 @@
 
 | 域名 | 用途 |
 | --- | --- |
-| `https://nihplod.cn` | 官网主站：登录（`/api/auth/wechat/miniprogram-login`）、token 刷新（`/api/oauth/token`）、撤销（`/api/oauth/revoke`）、资料/地址/密码/换绑、头像上传（`/api/oauth/userinfo/avatar`）、顾问会话图片上传（`/api/advisor/chat/upload`）、主站法律同意（`/api/oauth/consent`）、账号注销（`/api/oauth/account/deletion`，验证码端点 `/api/oauth/account/deletion/send-code`）、专属顾问会话（`/api/advisor/chat`、`/api/advisor/chat/messages`、`/api/advisor/chat/handoff`、`/api/advisor/consent`、`/api/advisor/profile`） |
-| `https://smart.nihplod.cn` | 测肤子站：`questions` / `face-analyze` / `analyze` / `session/status` / `advisor/reports/:id/view` / `advisor/reports/:id/feedback` / `advisor/history?view=1` / `user/diary` / `user/skin-trends` / `user/product-feedback/pending` / `user/product-feedback` / `score-percentile` |
+| `https://nihplod.cn` | 官网主站：登录（`/api/auth/wechat/miniprogram-login`）、token 刷新（`/api/oauth/token`）、撤销（`/api/oauth/revoke`）、资料/地址/密码/换绑、头像上传（`/api/oauth/userinfo/avatar`）、顾问会话图片上传（`/api/advisor/chat/upload`）、主站法律同意（`/api/oauth/consent`）、账号注销（`/api/oauth/account/deletion`，验证码端点 `/api/oauth/account/deletion/send-code`）、积分（`/api/oauth/points`、`/gifts`、`/ledger`、`/redeem`、`/redemptions`、`/rules`）、消费补录（`/api/oauth/spent-adjustments`、`/upload`、`/image`）、专属顾问会话（`/api/advisor/chat`、`/api/advisor/chat/messages`、`/api/advisor/chat/handoff`、`/api/advisor/consent`、`/api/advisor/profile`） |
+| `https://smart.nihplod.cn` | 测肤子站：`questions` / `face-analyze` / `analyze` / `session/status` / `advisor/reports/:id/view` / `advisor/reports/:id/feedback` / `advisor/reports/previous-summary` / `advisor/history?view=1` / `user/diary` / `user/skin-trends` / `user/product-feedback/pending` / `user/product-feedback` / `score-percentile`；账号 BFF：`/api/account/notifications`、`/api/account/password-reset`、`/api/account/password-reset/send-code` |
 
 鉴权模型：登录拿到 `accessToken` + `refreshToken`，请求层自动注入 `Authorization: Bearer`；token 过期前 5 分钟主动预刷新，401 时静默刷新一次并重试原请求，仅服务端明确拒绝（4xx ≠ 429）才清登录态跳登录页。
 
@@ -124,12 +135,29 @@
 
 ## 发版前置检查
 
-- **OAuth scope**：`wechat-mp-skin` 的 OAuth Client 与官网 `MINIPROGRAM_CLIENTS` 需包含
-  `profile:write`（资料/头像）、`password:write`（密码）、`phone:write`（换绑手机号）、
-  `account:delete`（注销）。缺少时对应页面会返回 403。
+- **小程序登录凭证**：官网 `MINIPROGRAM_CLIENTS` 必须包含 `wechat-mp-skin`
+  （`appId` + `appSecret`，以及 `oauthScopes` 至少含 `profile:write`、`password:write`、
+  `phone:write`、`account:delete`）；缺失时小程序登录返回 400 `UNKNOWN_CLIENT`，
+  缺失 scope 时对应页面返回 403。
+- **内部密钥**：主站与子站 `INTERNAL_API_KEYS` 的 `project:"advisor"` 必须是同一组
+  `key`/`secret`（主站不可配置重复 project，否则后者会被拒绝加载），
+  否则顾问 AI、同意撤回同步、注销清理、积分/通知等内部调用全部 401。
 - **收货地址**：官网 `OAUTH_ADDRESS_ALLOWED_CLIENTS` 需包含 `wechat-mp-skin`；
   否则 `/api/oauth/addresses` 全部 403（用户中心显示「暂不可用」）。
-- **订阅消息**：`config.js` 中 `SUBSCRIBE_TEMPLATES` 的两个模板需已在小程序后台启用。
+- **积分商城 / 消费补录**：官网 `.env.production` 需将 `wechat-mp-skin` 加入
+  `OAUTH_POINTS_REDEEM_ALLOWED_CLIENTS`（兑礼）、`OAUTH_MALL_PII_ALLOWED_CLIENTS`
+  （兑换记录/物流）、`OAUTH_SPENT_PII_ALLOWED_CLIENTS`（消费补录与凭证）；测肤小程序
+  默认 scope 已含 `membership`，无需额外 scope。缺失时对应接口返回 403。
+- **找回密码 / 通知设置**：子站需部署 `/api/account/password-reset`、
+  `/api/account/password-reset/send-code`（公共接口、IP 限流）与 `/api/account/notifications`
+  （支持小程序 Bearer）；子站需先于小程序发布。
+- **订阅消息**：`config.js` 中 `SUBSCRIBE_TEMPLATES` 的两个模板需已在小程序后台启用，
+  且官网 `.env.production` 需配置 `MP_SKIN_TEMPLATE_REPORT_READY`、
+  `MP_SKIN_TEMPLATE_RETEST_REMINDER`（与 `config.js` 一致）及 `MP_ADVISOR_CHAT_PAGE=pages/advisor/advisor`；
+  未配置时用户授权订阅后收不到任何推送（`MP_ADVISOR_TEMPLATE_REPLY` 为人工回复模板，按需配置）。
+- **状态变更 Webhook**：主站 `SSO_STATUS_CHANGE_WEBHOOK_URLS` 指向
+  `https://smart.nihplod.cn/api/auth/status-webhook` 时，两端需配置相同的 `SSO_WEBHOOK_SECRET`，
+  否则封禁/注销状态不会同步到子站。
 - **隐私版本**：`config.js` 的 `PRIVACY_VERSION` 必须与子站 `CONSENT_VERSION` 兼容。
 - **顾问图片**：主站需配置私有图片存储（私有 OSS 或 `ALLOW_LOCAL_CHAT_MEDIA_STORAGE=true`）；
   微信后台隐私保护指引需声明「选中的照片或视频信息」用途；`uploadFile` 域名需包含 `https://nihplod.cn`。
@@ -145,7 +173,7 @@
 - `config.js`
   - `OFFICIAL_BASE_URL` / `ADVISORY_BASE_URL`：双后端域名
   - `WECHAT_SHOP`：微信小店 `store-product` 升级用 appid 占位；当前每个商品使用后端 `purchaseLinks` 中的 `miniProgramShortLink`，有短链才显示「微信小店购买」
-  - `POINTS_MP`：积分商城小程序 appid/path（用户中心入口；跳转前由用户确认）
+  - `POINTS_MP`：独立积分商城小程序 appid/path（保留占位；当前「我的 → 积分商城」进入内嵌 `pages/points/points`）
   - `PRIVACY_VERSION`：隐私协议版本，随 analyze 请求以上报 `privacyConsent`
   - `STORAGE_KEYS.PENDING_ANALYSIS`：分析失败会话暂存（重试复用 sessionId，避免重复扣次）
 - `pages/capture/capture.js` 顶部 `CALIBRATION`：真机方向校准开关（`MIRROR_X` / `SWAP_XY`），跨机型适配时调整

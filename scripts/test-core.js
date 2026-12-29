@@ -46,6 +46,9 @@ global.Page = (obj) => {
 
 const config = require(path.join(ROOT, 'config.js'));
 const handoff = require(path.join(ROOT, 'utils/handoff.js'));
+const percentileUtil = require(path.join(ROOT, 'utils/percentile.js'));
+const accountUtil = require(path.join(ROOT, 'utils/account.js'));
+const pointsUi = require(path.join(ROOT, 'utils/points-ui.js'));
 const K = config.STORAGE_KEYS;
 const auth = require(path.join(ROOT, 'utils/auth.js'));
 const util = require(path.join(ROOT, 'utils/util.js'));
@@ -57,6 +60,8 @@ require(path.join(ROOT, 'pages/history/history.js'));
 const historyPage = capturedPage;
 require(path.join(ROOT, 'pages/advisor/advisor.js'));
 const advisorPage = capturedPage;
+require(path.join(ROOT, 'pages/questionnaire/questionnaire.js'));
+const questionnairePage = capturedPage;
 
 function baseSession() {
   storage[K.USER_INFO] = { id: 'u1', name: 'A' };
@@ -127,13 +132,13 @@ function baseSession() {
   const pending = storage[K.PENDING_ANALYSIS];
   assert(pending && !pending.faceAnalysis && pending.faceReady === true, 'cleanup strips pending PII');
 
-  // 过期问卷草稿清理
+  // 问卷草稿不再设 TTL（与 H5 一致），启动清理保留草稿与归属
   resetStorage();
   storage[K.ANSWERS] = { gender: 'female' };
   storage[K.ANSWERS_SAVED_AT] = Date.now() - 8 * 24 * 3600 * 1000;
   storage[K.FLOW_OWNER] = 'u1';
   auth.cleanupStaleFlowState();
-  assert(!storage[K.ANSWERS] && !storage[K.FLOW_OWNER], 'expired draft and owner removed');
+  assert(!!storage[K.ANSWERS] && storage[K.FLOW_OWNER] === 'u1', 'stale draft kept without TTL');
 
   // 分析 session 复用规则
   storage['mp_flow_session_id'] = 's1';
@@ -142,7 +147,17 @@ function baseSession() {
   assert(analyzingPage.loadPending('fp2') === false && analyzingPage._needsNewSession === true, 'changed fingerprint on same flow forces new session');
   storage[K.PENDING_ANALYSIS] = { sessionId: 's2', fingerprint: 'fp2', createdAt: Date.now() - 31 * 60 * 1000 };
   storage['mp_flow_session_id'] = 's2';
-  assert(analyzingPage.loadPending('fp2') === false && analyzingPage._needsNewSession === true, 'expired pending forces new session');
+  assert(analyzingPage.loadPending('fp2', '', true) === true, 'photo pending reused within 6 hours');
+  storage[K.PENDING_ANALYSIS] = { sessionId: 's2b', fingerprint: 'fp2', createdAt: Date.now() - 7 * 3600 * 1000 };
+  storage['mp_flow_session_id'] = 's2b';
+  assert(analyzingPage.loadPending('fp2', '', true) === false && analyzingPage._needsNewSession === true, 'photo pending expires after 6 hours');
+  storage[K.PENDING_ANALYSIS] = { sessionId: 's2c', fingerprint: 'fp2', faceReady: true, createdAt: Date.now() - 23 * 3600 * 1000 };
+  storage['mp_flow_session_id'] = 's2c';
+  analyzingPage._faceReady = false;
+  assert(analyzingPage.loadPending('fp2', '', false) === true, 'faceReady pending reused within 24 hours');
+  storage[K.PENDING_ANALYSIS] = { sessionId: 's2d', fingerprint: 'fp2', faceReady: true, createdAt: Date.now() - 25 * 3600 * 1000 };
+  storage['mp_flow_session_id'] = 's2d';
+  assert(analyzingPage.loadPending('fp2', '', false) === false && analyzingPage._needsNewSession === true, 'faceReady pending expires after 24 hours');
   storage[K.PENDING_ANALYSIS] = { sessionId: 's3', fingerprint: 'fp3', faceReady: true, faceAnalysis: { secret: 1 }, createdAt: Date.now() };
   storage['mp_flow_session_id'] = 'new';
   analyzingPage._faceAnalysis = null;
@@ -186,8 +201,61 @@ function baseSession() {
   );
 
   assert(analyzingPage.errorActionFor({ isConsent: true }) === 'reconsent', 'consent error routed to reconsent');
-  assert(analyzingPage.errorActionFor({ statusCode: 429 }) === 'home', 'quota error routed home');
+  assert(analyzingPage.errorActionFor({ statusCode: 429 }) === 'retry', 'rate limit error routed to retry');
+  assert(analyzingPage.errorActionFor({ statusCode: 403 }) === 'home', 'forbidden error routed home');
   assert(analyzingPage.errorActionFor(null, 'FACE_REQUIRED') === 'retake', 'face error routed to retake');
+
+  // 百分位兜底与密码规则
+  const lowPct = percentileUtil.fallbackPercentileForScore(60);
+  const midPct = percentileUtil.fallbackPercentileForScore(72);
+  const highPct = percentileUtil.fallbackPercentileForScore(84);
+  assert(lowPct >= 1 && highPct <= 97 && lowPct < midPct && midPct < highPct, 'percentile fallback monotonic');
+  assert(percentileUtil.fallbackPercentileForScore(NaN) >= 1, 'percentile fallback handles NaN');
+  assert(accountUtil.validatePassword('Aa1' + '密'.repeat(29)) === '', 'password utf8 > 72 bytes allowed');
+  assert(accountUtil.validatePassword('adminadmin') !== '', 'password rejects extra weak word');
+  assert(accountUtil.validatePassword('Ax9Kp2Lm') === '', 'password valid baseline');
+  assert(accountUtil.validatePassword('abcdef12') !== '', 'password requires uppercase');
+
+  // 同意版本兼容旧版本
+  resetStorage(); baseSession();
+  storage[K.PRIVACY_AGREED] = {
+    version: '2026-11-11',
+    consentedAt: new Date().toISOString(),
+    userId: 'u1',
+    scopes: ['privacy', 'terms', 'face', 'health', 'ai'],
+    pendingSync: false,
+  };
+  assert(app.hasPrivacyConsentForCurrentUser() === true, 'compatible consent version accepted');
+
+  // 问卷多选不再限制 primaryConcern 数量；none/unknown 在所有多选题互斥
+  questionnairePage.data.questions = [{
+    id: 'primaryConcern',
+    fieldName: 'primaryConcern',
+    type: 'multiple',
+    options: [
+      { value: 'aging', label: 'A' }, { value: 'acne', label: 'B' }, { value: 'spots', label: 'C' },
+      { value: 'dryness', label: 'D' }, { value: 'sensitivity', label: 'E' }, { value: 'dark_circles', label: 'F' },
+    ],
+  }, {
+    id: 'medicalBeauty',
+    fieldName: 'medicalBeauty',
+    type: 'multiple',
+    options: [{ value: 'none', label: '无' }, { value: 'laser', label: '激光' }, { value: 'acid', label: '酸' }],
+  }];
+  questionnairePage.data.answers = {};
+  questionnairePage._genderConfirmed = true;
+  questionnairePage.refreshVisible(0);
+  assert(questionnairePage.data.maxSelect === 0, 'primaryConcern has no client-side max');
+  ['aging', 'acne', 'spots', 'dryness', 'sensitivity', 'dark_circles'].forEach((value) => {
+    questionnairePage.onMultiTap({ currentTarget: { dataset: { value } } });
+  });
+  assert(questionnairePage.data.multiDraft.length === 6, 'primaryConcern allows selecting all options');
+  questionnairePage.data.multiDraft = ['laser', 'acid'];
+  questionnairePage.onMultiTap({ currentTarget: { dataset: { value: 'none' } } });
+  assert(questionnairePage.data.multiDraft.length === 1 && questionnairePage.data.multiDraft[0] === 'none', 'none is exclusive on all multiple questions');
+  if (questionnairePage._advanceTimer) clearTimeout(questionnairePage._advanceTimer);
+  questionnairePage._advanceTimer = null;
+  questionnairePage._advancing = false;
 
   // ReportView 文本清洗与 key
   resetStorage(); baseSession();
@@ -448,7 +516,7 @@ function baseSession() {
   assert(advisorPage.data.notLoggedIn === true, 'signed-out sets login state');
   assert(advisorPage.data.messages.length === 0, 'signed-out clears messages');
   assert(advisorPage.data.membershipLabel === '' && advisorPage.data.membershipLevel === '', 'signed-out clears membership header');
-  assert(advisorPage.data.profileEntries.length === 0 && advisorPage.data.showProfile === false, 'signed-out clears profile');
+    assert(advisorPage.data.copiedMessageId === '', 'signed-out clears copy state');
   assert(advisorPage.data.pendingImage === null && advisorPage.data.input === '', 'signed-out clears draft and pending image');
   assert(advisorPage.data.hasReportContext === false, 'signed-out hides report context');
   assert(advisorPage._userId === '', 'signed-out clears identity');
@@ -475,6 +543,26 @@ function baseSession() {
     'same-user epoch change clears transient loading'
   );
   assert(advisorPage._pendingHandoffAt === 0, 'same-user epoch change clears handoff marker');
+
+  // 积分商城展示映射与响应解包
+  assert(pointsUi.unwrap({ success: true, data: { available: 10 } }).available === 10, 'points unwrap data envelope');
+  assert(pointsUi.unwrap({ available: 8 }).available === 8, 'points unwrap flat body');
+  const lockedGift = pointsUi.mapGift({ id: 'g1', name: 'A', cost: null, stock: null, affordable: false }, { unlockLevelName: '银卡会员' });
+  assert(lockedGift.action === 'vip' && lockedGift.buttonText === '查看会员权益', 'gift locked for regular member');
+  const soldOutGift = pointsUi.mapGift({ id: 'g2', name: 'B', cost: 100, stock: 0, affordable: true }, {});
+  assert(soldOutGift.action === 'disabled' && soldOutGift.statusClass === 'soldout', 'gift sold out disabled');
+  const redeemableGift = pointsUi.mapGift({ id: 'g3', name: 'C', cost: 100, stock: 2, affordable: true }, {});
+  assert(redeemableGift.action === 'redeem' && redeemableGift.costText === '100 积分', 'gift redeemable mapping');
+  const ledgerRow = pointsUi.mapLedgerRow({ id: 'l1', type: 'CHECKIN', amount: 2, remaining: 2, expiresAt: '2027-01-01T00:00:00.000Z', createdAt: '2026-12-01T00:00:00.000Z' });
+  assert(ledgerRow.typeLabel === '打卡奖励' && ledgerRow.amountText === '+2', 'ledger row mapping');
+  const redemptionRow = pointsUi.mapRedemptionRow({ id: 'r1', productName: '礼品', status: 'FULFILLED', points: 120, createdAt: '2026-12-01T00:00:00.000Z' });
+  assert(redemptionRow.statusText === '已发货' && redemptionRow.pointsText === '-120 积分', 'redemption row mapping');
+  assert(redemptionRow.pointsValueText === '120 积分' && redemptionRow.statusTone === 'fulfilled', 'redemption display fields');
+  assert(redeemableGift.costNumber === '100' && redeemableGift.descriptionText === '', 'gift display fields');
+  const htmlGift = pointsUi.mapGift({ id: 'g4', name: 'D', description: '<p>舒缓修护</p>', cost: 100, stock: 1, affordable: true }, {});
+  assert(htmlGift.descriptionText === '舒缓修护' && pointsUi.stripHtml('<p>A <b>B</b></p>') === 'A B', 'gift description strip html');
+  const ledgerRowWithNote = pointsUi.mapLedgerRow({ id: 'l2', type: 'CHECKIN', amount: 3, note: '连续打卡第3天', createdAt: '2026-12-01T00:00:00.000Z' });
+  assert(ledgerRowWithNote.displayLabel === '打卡奖励（连续打卡第3天）' && /^\d{4}-\d{2}-\d{2}$/.test(ledgerRowWithNote.dateOnly), 'ledger display label');
 
   if (failures > 0) {
     console.error(`\n${failures} test(s) failed`);

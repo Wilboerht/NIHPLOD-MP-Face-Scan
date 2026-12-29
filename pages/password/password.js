@@ -38,6 +38,19 @@ definePage({
     this.loadProfile();
   },
 
+  onGoPasswordReset: function () {
+    wx.navigateTo({ url: '/pages/password-reset/password-reset' });
+  },
+
+  onCancel: function () {
+    wx.navigateBack({
+      delta: 1,
+      fail: function () {
+        wx.switchTab({ url: '/pages/profile/profile' });
+      },
+    });
+  },
+
   onGoLogin: function () {
     wx.navigateTo({ url: '/pages/login/login' });
   },

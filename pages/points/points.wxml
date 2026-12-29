@@ -1,0 +1,347 @@
+<view class="pt-page">
+    <ui-empty
+      wx:if="{{notLoggedIn}}"
+      title="登录后查看积分商城"
+      desc="登录后可查看积分余额、兑换好礼与兑换记录"
+      action-text="微信一键登录"
+      bind:action="onGoLogin"
+    />
+
+    <block wx:else>
+      <view wx:if="{{error}}" class="pt-error-card">
+        <view class="pt-error-text">{{error}}</view>
+        <view class="pt-pill-btn" bindtap="load" hover-class="pt-hover" aria-role="button">重新加载</view>
+      </view>
+
+      <view wx:elif="{{loading}}" class="pt-page-state">
+        <view class="pt-spinner"></view>
+        <text>积分商城加载中...</text>
+      </view>
+
+      <block wx:else>
+        <!-- 积分余额概览 -->
+        <view class="pt-balance" style="border-color: {{balanceBorder}};">
+          <image class="pt-balance-bg" src="{{balanceBg}}" mode="aspectFill" aria-hidden="true" />
+          <view class="pt-balance-scrim" aria-hidden="true"></view>
+          <view class="pt-balance-inner">
+            <view class="pt-balance-top">
+              <view class="pt-balance-left">
+                <view class="pt-coin" aria-hidden="true">
+                  <view class="pt-coin-inner"></view>
+                </view>
+                <view class="pt-balance-info">
+                  <view class="pt-balance-label">积分余额</view>
+                  <view class="pt-balance-amount">
+                    <text class="pt-balance-num">{{availableText}}</text>
+                    <text class="pt-balance-unit">积分</text>
+                  </view>
+                </view>
+              </view>
+              <view
+                class="pt-balance-toggle"
+                bindtap="onToggleLedger"
+                hover-class="pt-hover"
+                aria-role="button"
+                aria-expanded="{{showLedger}}"
+              >{{showLedger ? '收起' : '明细'}}</view>
+            </view>
+
+            <view wx:if="{{expiringSoonText}}" class="pt-expiring">
+              <image class="pt-expiring-icon" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" aria-hidden="true" />
+              <text>{{expiringSoonText}} 积分将于 {{expiringSoonDate}} 过期，请尽快使用</text>
+            </view>
+
+            <view wx:if="{{showLedger}}" class="pt-ledger-panel">
+              <view class="pt-ledger-card">
+                <view wx:if="{{recentRows.length === 0}}" class="pt-ledger-empty">暂无积分明细</view>
+                <view wx:for="{{recentRows}}" wx:key="id" class="pt-ledger-row">
+                  <view class="pt-ledger-main">
+                    <view class="pt-ledger-type">{{item.displayLabel}}</view>
+                    <view class="pt-ledger-date">{{item.dateOnly}}</view>
+                  </view>
+                  <view class="pt-ledger-amount {{item.amountPositive ? 'pt-ledger-plus' : ''}}">{{item.amountText}}</view>
+                </view>
+              </view>
+              <view class="pt-ledger-more" bindtap="onGoLedger" hover-class="pt-hover" aria-role="button">
+                <text>查看全部明细</text>
+                <image class="pt-inline-arrow" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" aria-hidden="true" />
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view class="pt-quick-links">
+          <view class="pt-pill-btn" bindtap="onOpenRules" hover-class="pt-hover" aria-role="button">积分规则</view>
+          <view class="pt-pill-btn" bindtap="onGoSpentAdjustments" hover-class="pt-hover" aria-role="button">赚积分</view>
+        </view>
+
+        <!-- 兑换好礼 -->
+        <view class="pt-section">
+          <view class="pt-section-head">
+            <text class="pt-section-title">兑换好礼</text>
+            <text wx:if="{{canRedeem && visibleGifts.length > 0}}" class="pt-section-note">按当前会员等级折算所需积分</text>
+          </view>
+
+          <view wx:if="{{!canRedeem}}" class="pt-empty-card">
+            <view class="pt-empty-icon">
+              <image class="pt-empty-icon-img" src="{{assetBase}}/mp-assets/icons/lock-muted.png" mode="aspectFit" />
+            </view>
+            <view class="pt-empty-title">升级{{unlockLevelName || '会员'}}解锁积分兑换</view>
+            <view class="pt-empty-desc">银卡及以上会员可使用积分兑换好礼</view>
+            <view class="pt-empty-btn" bindtap="onGoMembership" hover-class="pt-hover" aria-role="button">去会员中心</view>
+          </view>
+
+          <view wx:elif="{{gifts.length === 0}}" class="pt-empty-card">
+            <view class="pt-empty-icon">
+              <image class="pt-empty-icon-img" src="{{assetBase}}/mp-assets/icons/gift.png" mode="aspectFit" />
+            </view>
+            <view class="pt-empty-title">暂无上架礼品</view>
+            <view class="pt-empty-desc">礼品正在准备中，敬请期待</view>
+          </view>
+
+          <block wx:else>
+            <view class="pt-gifts">
+              <view
+                wx:for="{{visibleGifts}}"
+                wx:key="id"
+                class="pt-gift {{item.soldOut ? 'pt-gift-soldout' : ''}}"
+              >
+                <view
+                  class="pt-gift-thumb"
+                  data-id="{{item.id}}"
+                  bindtap="onOpenGift"
+                  hover-class="pt-hover"
+                  aria-role="button"
+                  aria-label="查看「{{item.name}}」详情"
+                >
+                  <image wx:if="{{item.imageUrl}}" class="pt-gift-img" src="{{item.imageUrl}}" mode="aspectFill" lazy-load />
+                  <image wx:else class="pt-gift-ph" src="{{assetBase}}/mp-assets/icons/gift.png" mode="aspectFit" />
+                </view>
+                <view class="pt-gift-body">
+                  <view class="pt-gift-name" data-id="{{item.id}}" bindtap="onOpenGift">{{item.name}}</view>
+                  <view wx:if="{{item.descriptionText}}" class="pt-gift-desc">{{item.descriptionText}}</view>
+                  <view class="pt-gift-foot">
+                    <view class="pt-gift-cost">
+                      <text class="pt-gift-cost-num">{{item.costNumber}}</text>
+                      <text class="pt-gift-cost-unit">积分</text>
+                    </view>
+                    <view
+                      class="pt-gift-btn {{item.affordable && !item.soldOut ? 'pt-gift-btn-on' : 'pt-gift-btn-off'}}"
+                      data-id="{{item.id}}"
+                      bindtap="onOpenGift"
+                      hover-class="pt-hover"
+                      aria-role="button"
+                    >{{item.action === 'disabled' ? '已兑完' : (item.affordable ? '兑换' : '积分不足')}}</view>
+                  </view>
+                </view>
+              </view>
+            </view>
+
+            <view
+              wx:if="{{hiddenGiftsCount > 0}}"
+              class="pt-more-btn"
+              bindtap="onToggleGifts"
+              hover-class="pt-hover"
+              aria-role="button"
+              aria-expanded="{{giftsExpanded}}"
+            >
+              <text>{{giftsExpanded ? '收起' : '展开更多（还有 ' + hiddenGiftsCount + ' 件）'}}</text>
+              <image
+                class="pt-more-icon {{giftsExpanded ? 'pt-more-icon-open' : ''}}"
+                src="{{assetBase}}/mp-assets/icons/chevron-down.png"
+                mode="aspectFit"
+                aria-hidden="true"
+              />
+            </view>
+          </block>
+        </view>
+
+        <!-- 我的兑换记录 -->
+        <view class="pt-section">
+          <view class="pt-section-head">
+            <view class="pt-section-title-row">
+              <text class="pt-section-title">我的兑换记录</text>
+              <text wx:if="{{redemptionTotal > 0}}" class="pt-section-count">（{{redemptionTotal}}）</text>
+            </view>
+          </view>
+
+          <view class="pt-records-card">
+            <view wx:if="{{redemptionsLoading}}" class="pt-ledger-empty">
+              <view class="pt-spinner pt-spinner-sm"></view>
+              <text>记录加载中...</text>
+            </view>
+            <view wx:elif="{{redemptionsError}}" class="pt-record-error">
+              <text>记录加载失败</text>
+              <view class="pt-pill-btn pt-pill-btn-sm" bindtap="loadRedemptionsPreview" hover-class="pt-hover" aria-role="button">重新加载</view>
+            </view>
+            <view wx:elif="{{previewRedemptions.length === 0}}" class="pt-ledger-empty">暂无兑换记录</view>
+            <view wx:else class="pt-records-list">
+              <view
+                wx:for="{{previewRedemptions}}"
+                wx:key="id"
+                class="pt-record-row"
+                bindtap="onGoRecords"
+                hover-class="pt-row-hover"
+                aria-role="button"
+              >
+                <view class="pt-record-main">
+                  <text class="pt-record-name">{{item.productName}}</text>
+                  <text class="pt-record-points">{{item.pointsValueText}}</text>
+                </view>
+                <view class="pt-record-right">
+                  <text class="pt-record-date">{{item.dateText}}</text>
+                  <view class="pt-record-view">查看</view>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <view
+            wx:if="{{redemptionTotal > 3}}"
+            class="pt-more-btn"
+            bindtap="onGoRecords"
+            hover-class="pt-hover"
+            aria-role="button"
+          >
+            <text>查看全部</text>
+            <image class="pt-inline-arrow" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" aria-hidden="true" />
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+<ui-sheet
+  show="{{showDetail}}"
+  title="{{detailGift.name || '礼品详情'}}"
+  footer="{{true}}"
+  bind:close="onCloseDetail"
+>
+  <block wx:if="{{detailGift}}">
+    <view class="pt-detail-hero" bindtap="onPreviewGiftImage" aria-role="button">
+      <image wx:if="{{detailGift.imageUrl}}" class="pt-detail-img" src="{{detailGift.imageUrl}}" mode="aspectFit" />
+      <image wx:else class="pt-detail-ph" src="{{assetBase}}/mp-assets/icons/gift.png" mode="aspectFit" />
+    </view>
+    <view class="pt-detail-price-row">
+      <view class="pt-detail-cost">
+        <text class="pt-detail-cost-num">{{detailGift.costNumber}}</text>
+        <text class="pt-detail-unit">积分</text>
+      </view>
+      <text class="pt-detail-price">{{detailGift.priceText}}</text>
+    </view>
+    <view class="pt-detail-meta">
+      <text wx:if="{{detailGift.stockText}}" class="pt-detail-stock">{{detailGift.stockText}}</text>
+      <text wx:if="{{detailGift.statusText}}" class="pt-detail-status pt-status-{{detailGift.statusClass}}">{{detailGift.statusText}}</text>
+    </view>
+    <view wx:if="{{detailGift.descriptionText}}" class="pt-detail-desc">{{detailGift.descriptionText}}</view>
+
+    <block wx:if="{{detailGift.action === 'redeem'}}">
+      <view class="pt-detail-heading">
+        <text class="pt-detail-heading-title">收货地址</text>
+        <text class="pt-detail-heading-note">礼品将寄送至所选地址</text>
+      </view>
+
+      <view wx:if="{{addressesLoading}}" class="pt-address-state">
+        <view class="pt-spinner pt-spinner-sm"></view>
+        <text>地址加载中...</text>
+      </view>
+      <view wx:elif="{{addressesError}}" class="pt-address-error">
+        <text>{{addressesError}}</text>
+        <view class="pt-pill-btn pt-pill-btn-sm" bindtap="loadAddresses" hover-class="pt-hover" aria-role="button">重试</view>
+      </view>
+      <view wx:elif="{{addresses.length === 0}}" class="pt-address-empty">
+        <text>暂无收货地址，请先新增收货地址</text>
+      </view>
+      <view wx:else class="pt-address-list">
+        <view
+          wx:for="{{addresses}}"
+          wx:key="id"
+          class="pt-address {{addressId === item.id ? 'pt-address-on' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelectAddress"
+          hover-class="pt-hover"
+          aria-role="radio"
+          aria-checked="{{addressId === item.id}}"
+        >
+          <view class="pt-address-radio">
+            <image
+              wx:if="{{addressId === item.id}}"
+              class="pt-address-check"
+              src="{{assetBase}}/mp-assets/icons/check-white.png"
+              mode="aspectFit"
+            />
+          </view>
+          <view class="pt-address-body">
+            <view class="pt-address-top">
+              <text class="pt-address-name">{{item.recipient}}</text>
+              <view wx:if="{{item.isDefault}}" class="pt-address-default">默认</view>
+              <text class="pt-address-phone">{{item.phoneMasked}}</text>
+            </view>
+            <view class="pt-address-detail">{{item.region}} {{item.detail}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="pt-address-add" bindtap="onAddAddress" hover-class="pt-hover" aria-role="button">
+        <image class="pt-address-add-plus" src="{{assetBase}}/mp-assets/icons/plus-charcoal.png" mode="aspectFit" />
+        <text>{{addresses.length ? '使用新地址' : '新增收货地址'}}</text>
+        <image class="pt-inline-arrow" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+      </view>
+      <view class="pt-redeem-tip">兑换成功后可在「我的兑换记录」查看物流进度</view>
+    </block>
+    <view wx:elif="{{detailGift.action === 'earn'}}" class="pt-redeem-tip">当前积分不足，可通过积分明细查看获取记录</view>
+    <view wx:elif="{{detailGift.action === 'vip'}}" class="pt-redeem-tip">升级会员等级后即可兑换该礼品</view>
+    <view wx:elif="{{detailGift.action === 'disabled'}}" class="pt-redeem-tip">该礼品已兑完，敬请期待补货</view>
+  </block>
+
+  <view slot="footer" class="pt-detail-footer" wx:if="{{detailGift}}">
+    <view
+      class="pt-detail-btn {{detailGift.action === 'redeem' && !addressId ? 'pt-detail-btn-off' : ''}} {{detailGift.action === 'disabled' ? 'pt-detail-btn-off' : ''}}"
+      bindtap="onDetailAction"
+      hover-class="pt-hover"
+      aria-role="button"
+    >
+      <block wx:if="{{submitting}}">
+        <view class="pt-spinner pt-spinner-sm pt-spinner-light"></view>
+        <text>提交中...</text>
+      </block>
+      <block wx:elif="{{detailGift.action === 'redeem'}}">
+        <block wx:if="{{addressId}}">
+          <text>确认兑换</text>
+          <view class="pt-detail-btn-badge">
+            <text>{{detailGift.costNumber}} 积分</text>
+          </view>
+        </block>
+        <block wx:else>
+          <text>请先选择收货地址</text>
+        </block>
+      </block>
+      <block wx:else>
+        <text>{{detailGift.buttonText}}</text>
+      </block>
+    </view>
+    <view wx:if="{{detailGift.action === 'redeem' && !addressId}}" class="pt-detail-help">请先选择收货地址，或点击上方新增地址</view>
+  </view>
+</ui-sheet>
+
+<ui-sheet
+  show="{{showRules}}"
+  title="积分规则"
+  bind:close="onCloseRules"
+>
+  <block wx:if="{{rules}}">
+    <view class="pt-rule-card">
+      <view class="pt-rule-line">消费回馈：每消费 {{rules.earnYuanPerPoint}} 元累计 1 积分</view>
+      <view class="pt-rule-line">积分有效期：自到账起 {{rules.expiryMonths}} 个月</view>
+    </view>
+    <view class="pt-detail-heading">
+      <text class="pt-detail-heading-title">各等级兑礼率</text>
+    </view>
+    <view class="pt-rule-table">
+      <view wx:for="{{rules.levels}}" wx:key="level" class="pt-rule-row">
+        <text>{{item.name}}</text>
+        <text class="pt-rule-val">{{item.redeemRate === null ? '不可兑礼' : '1 积分 ≈ ¥' + item.redeemRate}}</text>
+      </view>
+    </view>
+  </block>
+  <view wx:else class="pt-detail-hint">积分规则暂不可用</view>
+</ui-sheet>

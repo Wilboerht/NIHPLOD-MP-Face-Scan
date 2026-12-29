@@ -1,15 +1,15 @@
 // 账号注销（主站 OAuth /api/oauth/account/deletion）：
 // GET 查询进行中申请 / POST 提交（冷静期）/ DELETE 撤回
+var config = require('../../config.js');
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
 var util = require('../../utils/util.js');
 var definePage = require('../../utils/page.js').definePage;
 
-var SERVICE_EMAIL = 'service@nihplod.cn';
-
 definePage({
   data: {
+    assetBase: config.ADVISORY_BASE_URL,
     loading: true,
     loggedIn: false,
     request: null,
@@ -22,7 +22,6 @@ definePage({
     confirmed: false,
     submitting: false,
     error: '',
-    email: SERVICE_EMAIL,
   },
 
   onLoad: function () {
@@ -71,7 +70,7 @@ definePage({
         loading: false,
         loggedIn: true,
         request: data.request ? self.decorate(data.request) : null,
-        warnings: Array.isArray(data.warnings) ? data.warnings : [],
+        warnings: Array.isArray(data.warnings) ? data.warnings : (self.data.warnings || []),
       });
     }).catch(function (err) {
       if (err && err.statusCode === 401) {
@@ -141,6 +140,10 @@ definePage({
       wx.showToast({ title: '验证码已发送', icon: 'none' });
     }).catch(function (err) {
       self.setData({ codeSending: false, codeSent: false });
+      if (account.isInsufficientScope(err)) {
+        account.toast('当前登录未获得注销权限，请退出后重新登录');
+        return;
+      }
       account.toast((err && err.message) || '验证码发送失败，请稍后重试');
     });
   },
@@ -149,8 +152,8 @@ definePage({
     this.setData({ reason: e.detail.value || '', error: '' });
   },
 
-  onConfirmChange: function (e) {
-    this.setData({ confirmed: (e.detail.value || []).length > 0 });
+  onToggleConfirm: function () {
+    this.setData({ confirmed: !this.data.confirmed });
   },
 
   submit: function () {
@@ -168,7 +171,7 @@ definePage({
       title: '确认申请注销',
       content: '冷静期内可随时撤回；生效后账号不可恢复，确定继续吗？',
       confirmText: '继续申请',
-      confirmColor: '#c25450',
+      confirmColor: '#A33A36',
       success: function (res) {
         if (res.confirm) self.doSubmit();
       },
@@ -189,7 +192,9 @@ definePage({
       method: 'POST',
       data: payload,
       showError: false,
-    }).then(function () {
+    }).then(function (res) {
+      var data = (res && res.data) || {};
+      var warnings = Array.isArray(data.warnings) ? data.warnings : [];
       self._submitting = false;
       self.stopCodeCountdown();
       self.setData({
@@ -198,12 +203,17 @@ definePage({
         reason: '',
         smsCode: '',
         codeSent: false,
+        warnings: warnings,
       });
       wx.showToast({ title: '已提交注销申请', icon: 'success' });
       // POST 的 request 回显不是稳定契约，以 GET 的服务端状态为准
       self.load();
     }).catch(function (err) {
       self._submitting = false;
+      if (account.isInsufficientScope(err)) {
+        self.setData({ submitting: false, error: '当前登录未获得注销权限，请退出后重新登录再试' });
+        return;
+      }
       self.setData({ submitting: false, error: (err && err.message) || '提交失败，请稍后重试' });
     });
   },
@@ -237,6 +247,10 @@ definePage({
       self.load();
     }).catch(function (err) {
       self._submitting = false;
+      if (account.isInsufficientScope(err)) {
+        self.setData({ submitting: false, error: '当前登录未获得注销权限，请退出后重新登录再试' });
+        return;
+      }
       self.setData({ submitting: false, error: (err && err.message) || '撤回失败，请稍后重试' });
     });
   },
@@ -246,23 +260,7 @@ definePage({
   },
 
   onOpenPrivacy: function () {
-    if (wx.openPrivacyContract) {
-      wx.openPrivacyContract({
-        fail: function () {
-          wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
-        },
-      });
-      return;
-    }
     wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
   },
 
-  copyEmail: function () {
-    wx.setClipboardData({
-      data: this.data.email,
-      success: function () {
-        wx.showToast({ title: '邮箱已复制', icon: 'none' });
-      },
-    });
-  },
 });

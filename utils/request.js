@@ -44,24 +44,34 @@ function extractErrorMessage(data, fallback) {
 // 底层请求：不做鉴权/重试，resolve 原始响应（含非 2xx），网络层错误才 reject
 function rawRequest(options) {
   return new Promise(function (resolve, reject) {
-    wx.request({
+    var task = wx.request({
       url: buildUrl(options.url, options.base),
       method: options.method || 'GET',
       data: options.data,
       header: Object.assign({ 'Content-Type': 'application/json' }, options.header || {}),
       timeout: options.timeout || 60000,
       dataType: 'json',
-      success: function (res) { resolve(res); },
+      success: function (res) {
+        if (typeof options.onHeaders === 'function') {
+          try { options.onHeaders(res.header || {}); } catch (e) {}
+        }
+        resolve(res);
+      },
       fail: function (err) {
         var errMsg = (err && err.errMsg) || '';
         var msg = errMsg.indexOf('timeout') > -1
           ? '请求超时，请检查网络后重试'
           : '网络连接异常，请检查网络后重试';
+        /** @type {any} */
         var error = new Error(msg);
         error.isNetworkError = true;
+        error.aborted = errMsg.indexOf('abort') > -1;
         reject(error);
       },
     });
+    if (typeof options.onTask === 'function') {
+      try { options.onTask(task); } catch (e) {}
+    }
   });
 }
 
@@ -152,7 +162,7 @@ function handleResponse(res, showError, base, context) {
       businessError.data = data;
       businessError.headers = res.header || {};
       if (showError) {
-        wx.showToast({ title: String(businessMessage).slice(0, 28), icon: 'none', duration: 2500 });
+        wx.showToast({ title: String(businessMessage), icon: 'none', duration: 2500 });
       }
       throw businessError;
     }
@@ -176,7 +186,7 @@ function handleResponse(res, showError, base, context) {
       advisoryError.headers = res.header || {};
       advisoryError.isAdvisoryDisabled = true;
       if (showError) {
-        wx.showToast({ title: String(advisoryMessage).slice(0, 28), icon: 'none', duration: 2500 });
+        wx.showToast({ title: String(advisoryMessage), icon: 'none', duration: 2500 });
       }
       throw advisoryError;
     }
@@ -189,19 +199,33 @@ function handleResponse(res, showError, base, context) {
   var consentErrorCode =
     data && typeof data === 'object' && data.error && typeof data.error === 'object'
       ? data.error.code
-      : '';
-  if (res.statusCode === 403 && consentErrorCode === 'CONSENT_REQUIRED') {
+      : (data && typeof data === 'object' && typeof data.error === 'string'
+        ? data.error
+        : (data && typeof data === 'object' && data.code) || '');
+  var isConsentRequired = res.statusCode === 403 &&
+    String(consentErrorCode).toLowerCase() === 'consent_required';
+  if (isConsentRequired) {
     try { wx.removeStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED); } catch (e) {}
   }
-  var message = extractErrorMessage(data, '请求失败（' + res.statusCode + '）');
-  var error = new Error(message);
+  var message = extractErrorMessage(data, '请求失败，请稍后重试');
+  var error = /** @type {any} */ (new Error(message));
   error.statusCode = res.statusCode;
   error.data = data;
   error.headers = res.header || {};
+  if (isConsentRequired) error.isConsentRequired = true;
   // 游客限额等场景的登录引导标记（H5 返回 requireLogin: true）
   if (data && data.requireLogin) error.requireLogin = true;
+  // 子站数据接口明确返回同意缺失：统一引导回首页重新同意（顾问聊天等主站接口不触发，保留其页面内同意卡）
+  if (isConsentRequired && base === 'advisory' && !(context && context.redirectOnConsentRequired === false)) {
+    try {
+      var appForConsent = getApp();
+      if (appForConsent && appForConsent.handleConsentRequired) {
+        appForConsent.handleConsentRequired();
+      }
+    } catch (e) {}
+  }
   if (showError) {
-    wx.showToast({ title: String(message).slice(0, 28), icon: 'none', duration: 2500 });
+    wx.showToast({ title: String(message), icon: 'none', duration: 2500 });
   }
   throw error;
 }
@@ -278,7 +302,10 @@ function request(options) {
     });
   }
 
-  var responseContext = { isStale: isStale };
+  var responseContext = {
+    isStale: isStale,
+    redirectOnConsentRequired: opts.redirectOnConsentRequired !== false,
+  };
 
   return preflight.then(function () {
     if (isStale()) throw staleSessionError();

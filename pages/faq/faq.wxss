@@ -1,0 +1,111 @@
+.faq-page {
+  min-height: 100vh;
+  padding: 16px 24px calc(32px + env(safe-area-inset-bottom));
+  background: var(--brand-dialog);
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
+  box-sizing: border-box;
+}
+
+.faq-list {
+  width: 100%;
+}
+
+.faq-item {
+  border-bottom: 1px solid rgba(220, 216, 206, 0.6);
+}
+
+.faq-item:last-child {
+  border-bottom: none;
+}
+
+.faq-q {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.faq-item:first-child .faq-q {
+  padding-top: 0;
+}
+
+.faq-hover .faq-q-text {
+  color: var(--brand-primary);
+}
+
+.faq-q-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  color: var(--brand-charcoal);
+  transition: color 0.15s ease;
+}
+
+.faq-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--brand-selected);
+  color: var(--brand-charcoal);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.faq-plus-open {
+  background: rgba(139, 115, 85, 0.15);
+  color: var(--brand-bronze-dark);
+}
+
+.faq-plus-sign {
+  display: block;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+
+.faq-plus-open .faq-plus-sign {
+  transform: rotate(45deg);
+}
+
+.faq-a-wrap {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.faq-a-wrap-open {
+  max-height: 700px;
+  opacity: 1;
+}
+
+.faq-a-clip {
+  padding-bottom: 16px;
+  padding-right: 36px;
+  box-sizing: border-box;
+}
+
+.faq-a {
+  display: block;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--brand-charcoal-light);
+  white-space: pre-wrap;
+}

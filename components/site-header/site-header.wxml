@@ -1,0 +1,122 @@
+<view class="sh-header" style="padding-top: {{statusBarHeight}}px;">
+  <view class="sh-bar" style="height: {{navBarHeight}}px;">
+    <view
+      class="sh-menu-btn"
+      style="height: {{navBarHeight}}px;"
+      bindtap="onToggleMenu"
+      hover-class="sh-btn-hover"
+      aria-role="button"
+      aria-label="{{menuOpen ? '关闭菜单' : '打开菜单'}}"
+    >
+      <view wx:if="{{!menuOpen}}" class="sh-bars">
+        <view class="sh-bar-line"></view>
+        <view class="sh-bar-line"></view>
+        <view class="sh-bar-line"></view>
+      </view>
+      <view wx:else class="sh-bars sh-bars-close">
+        <view class="sh-bar-line sh-line-a"></view>
+        <view class="sh-bar-line sh-line-b"></view>
+      </view>
+    </view>
+    <view wx:if="{{title}}" class="sh-title">{{title}}</view>
+    <image
+      wx:else
+      class="sh-logo"
+      src="{{assetBase}}/mp-assets/icons/nihplod-logo.png"
+      mode="aspectFit"
+      bindtap="onLogo"
+      aria-label="NIHPLOD"
+    />
+  </view>
+</view>
+
+<view
+  wx:if="{{menuOpen}}"
+  class="sh-menu"
+  style="top: {{headerHeight}}px;"
+  catchtouchmove="noop"
+>
+  <image
+    class="sh-menu-bg"
+    src="{{assetBase}}/mp-assets/icons/n-mobile.webp"
+    mode="widthFix"
+  />
+  <scroll-view scroll-y class="sh-menu-scroll">
+    <view class="sh-menu-inner">
+      <view class="sh-menu-main">
+        <view class="sh-menu-title font-light">探索更多</view>
+        <view class="sh-menu-list">
+          <view
+            wx:for="{{menuItems}}"
+            wx:key="key"
+            class="sh-menu-item"
+            data-key="{{item.key}}"
+            bindtap="onMenuItem"
+            hover-class="sh-menu-item-hover"
+            aria-role="button"
+            aria-label="{{item.label}}"
+          >
+            <view class="sh-menu-icon" style="background: {{item.tintBg}};">
+              <image
+                class="sh-menu-icon-img"
+                src="{{assetBase}}/mp-assets/icons/{{item.icon}}.png"
+              />
+            </view>
+            <view class="sh-menu-text">
+              <view class="sh-menu-label">{{item.label}}</view>
+              <view class="sh-menu-desc">{{item.description}}</view>
+            </view>
+            <view wx:if="{{item.badge}}" class="sh-menu-badge">{{item.badge}}</view>
+            <view class="sh-menu-arrow">
+              <image
+                class="sh-menu-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/chevron-right.png"
+              />
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{showExit}}" class="sh-menu-exit-wrap">
+          <view
+            class="sh-menu-exit {{exitDisabled ? 'sh-menu-exit-disabled' : ''}}"
+            bindtap="onExitTap"
+            hover-class="sh-menu-item-hover"
+            aria-role="button"
+            aria-label="退出测评"
+          >
+            <image class="sh-menu-exit-icon" src="{{assetBase}}/mp-assets/icons/log-out.png" />
+            <text>退出测评</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="sh-menu-foot">
+        <view class="sh-utility">
+          <block wx:if="{{mode === 'report'}}">
+            <text
+              class="sh-utility-link"
+              bindtap="onReturnHome"
+              hover-class="sh-utility-hover"
+              aria-role="button"
+            >返回首页</text>
+            <text class="sh-utility-sep">|</text>
+          </block>
+          <text
+            class="sh-utility-link"
+            bindtap="onOpenPrivacy"
+            hover-class="sh-utility-hover"
+            aria-role="button"
+          >隐私政策</text>
+          <text class="sh-utility-sep">|</text>
+          <text
+            class="sh-utility-link"
+            bindtap="onOpenTerms"
+            hover-class="sh-utility-hover"
+            aria-role="button"
+          >服务条款</text>
+        </view>
+        <view class="sh-copyright">© {{year}} NIHPLOD. All Rights Reserved.</view>
+      </view>
+    </view>
+  </scroll-view>
+</view>

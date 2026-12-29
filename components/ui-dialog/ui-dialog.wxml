@@ -1,0 +1,50 @@
+<view
+  wx:if="{{show}}"
+  class="ud-mask {{variant === 'alert' ? 'ud-mask-alert' : ''}}"
+  bindtap="onMaskTap"
+  catchtouchmove="noop"
+>
+  <view wx:if="{{variant === 'alert'}}" class="ud-alert" catchtap="noop">
+    <view class="ud-alert-head">
+      <view class="ud-alert-title">{{title}}</view>
+    </view>
+    <view class="ud-alert-body">
+      <slot></slot>
+    </view>
+    <view wx:if="{{footer}}" class="ud-alert-footer">
+      <slot name="footer"></slot>
+    </view>
+  </view>
+
+  <view wx:else class="ud-sheet" catchtap="noop">
+    <view class="ud-head">
+      <view class="ud-title-wrap">
+        <image
+          wx:if="{{icon}}"
+          class="ud-title-icon"
+          src="{{assetBase}}/mp-assets/icons/{{icon}}.png"
+        />
+        <view class="ud-title">{{title}}</view>
+      </view>
+      <view
+        wx:if="{{closeButton && dismissible}}"
+        class="ud-close"
+        bindtap="onClose"
+        hover-class="ud-close-hover"
+        aria-role="button"
+        aria-label="关闭"
+      >
+        <image class="ud-close-img" src="{{assetBase}}/mp-assets/icons/x.png" />
+      </view>
+    </view>
+    <view class="ud-body">
+      <slot></slot>
+    </view>
+    <view
+      wx:if="{{footer}}"
+      class="ud-footer {{footerCols === '1' ? 'ud-footer-one' : 'ud-footer-two'}}"
+    >
+      <slot name="footer"></slot>
+    </view>
+  </view>
+</view>

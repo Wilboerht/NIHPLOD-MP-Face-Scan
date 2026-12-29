@@ -1,110 +1,361 @@
-.card-title {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: var(--color-text);
-  margin-bottom: 16rpx;
-}
-
-.tip {
-  font-size: 26rpx;
-  color: var(--color-text-secondary);
-  line-height: 1.7;
-  margin-bottom: 8rpx;
-}
-
-.action-btn {
-  margin-top: 24rpx;
-}
-
-.reason-input {
-  width: 100%;
-  height: auto;
-  min-height: 120rpx;
+.del-page {
+  min-height: 100vh;
+  padding: 20px 24px calc(28px + env(safe-area-inset-bottom));
+  background: var(--brand-dialog);
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
   box-sizing: border-box;
-  padding: 20rpx;
-  border-radius: 16rpx;
-  background: var(--color-warm-soft);
-  font-size: 28rpx;
-  color: var(--color-text);
 }
 
-.code-row {
+.del-hover {
+  opacity: 0.82;
+}
+
+.del-skeleton {
+  padding: 4px;
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.7);
+  box-sizing: border-box;
+}
+
+/* 区块标题与卡片：对齐个人中心分组样式 */
+.del-group {
+  margin-bottom: 16px;
+}
+
+.del-group-label {
+  margin-bottom: 8px;
+  padding: 0 16px;
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--brand-ink-soft);
+}
+
+.del-card {
+  padding: 16px;
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.7);
+  box-sizing: border-box;
+}
+
+.del-bullet {
+  position: relative;
+  padding-left: 12px;
+  margin-bottom: 6px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--brand-charcoal-light);
+}
+
+.del-bullet:last-child {
+  margin-bottom: 0;
+}
+
+.del-bullet::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.77em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--brand-bronze-dark);
+  opacity: 0.55;
+}
+
+.del-link {
+  color: var(--brand-charcoal);
+  text-decoration: underline;
+  text-decoration-color: rgba(139, 115, 85, 0.5);
+  text-underline-offset: 3px;
+}
+
+/* 处理中状态 */
+.del-pending-head {
   display: flex;
   align-items: center;
-  gap: 16rpx;
-  margin-top: 16rpx;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
-.code-input {
+.del-status-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand-selected);
+  box-sizing: border-box;
+}
+
+.del-status-icon-img {
+  width: 18px;
+  height: 18px;
+}
+
+.del-pending-title {
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--brand-charcoal);
+}
+
+.del-pending-time {
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--brand-charcoal);
+}
+
+.del-pending-desc {
+  margin-top: 6px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--brand-ink-soft);
+}
+
+/* 表单 */
+.del-label {
+  margin-bottom: 6px;
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+}
+
+.del-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 14px;
+  background: rgba(245, 240, 231, 0.45);
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.del-code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.del-code-input {
   flex: 1;
+  min-width: 0;
+}
+
+.del-card .del-code-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   width: auto;
   min-width: 0;
-  min-height: 88rpx;
-  height: 88rpx;
+  max-width: none;
+  height: 44px;
+  line-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--brand-charcoal);
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
-.code-btn {
-  flex-shrink: 0;
-  width: 240rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  padding: 0 16rpx;
-  font-size: 26rpx;
+.del-card .del-code-btn::after {
+  border: none;
 }
 
-.confirm-label {
+.del-card .del-code-btn[disabled] {
+  opacity: 0.5;
+}
+
+.del-hint {
+  margin-top: 8px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--brand-ink-soft);
+}
+
+.del-textarea {
+  display: block;
+  width: 100%;
+  height: 84px;
+  min-height: 84px;
+  padding: 10px 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 14px;
+  background: rgba(245, 240, 231, 0.45);
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.del-placeholder {
+  font-family: var(--font-light);
+  color: rgba(79, 107, 122, 0.55);
+}
+
+/* 确认勾选（与登录页协议勾选同款） */
+.del-agree {
   display: flex;
   align-items: flex-start;
-  margin-bottom: 24rpx;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.confirm-text {
-  margin-left: 12rpx;
-  font-size: 28rpx;
-  color: var(--color-text-secondary);
-  line-height: 1.6;
+.del-agree-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1.5px solid rgba(139, 115, 85, 0.45);
+  border-radius: 50%;
+  background: transparent;
+  box-sizing: border-box;
 }
 
-.contact-btn {
-  margin-top: 20rpx;
+.del-agree-box-on {
+  border-color: var(--brand-danger-strong);
+  background: var(--brand-danger-strong);
 }
 
-.error-card {
-  color: var(--color-danger-strong);
-  font-size: 26rpx;
+.del-agree-check {
+  width: 10px;
+  height: 10px;
 }
 
-.retry-btn {
-  margin-top: 20rpx;
+.del-agree-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+  color: rgba(23, 62, 85, 0.7);
 }
 
-.link {
-  display: inline;
-  min-height: 0;
-  padding: 16rpx 8rpx;
-  margin: -16rpx -8rpx;
-  color: var(--color-primary);
-  text-decoration: underline;
+/* 按钮 */
+.del-page .del-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 44px;
+  line-height: 44px;
+  margin: 0;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0 20px;
+  border: none;
+  border-radius: 999px;
+  box-sizing: border-box;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
-.state {
-  padding: 80rpx 0;
-  text-align: center;
+.del-page .del-btn::after {
+  border: none;
 }
 
-.login-btn {
-  margin-top: 24rpx;
+.del-page .del-btn-primary {
+  background: var(--brand-selected);
+  color: var(--brand-charcoal);
 }
 
-.warn-card {
-  background: var(--color-danger-soft);
-  border: 1rpx solid rgba(194, 84, 80, 0.16);
+.del-page .del-btn-danger {
+  background: var(--brand-danger-strong);
+  color: #FFFFFF;
 }
 
-.warn-card .card-title {
-  color: var(--color-danger-strong);
+.del-page .del-btn-plain {
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  background: rgba(255, 255, 255, 0.6);
+  font-family: var(--font-regular);
+  font-weight: 400;
+  color: var(--brand-charcoal);
 }
 
-.deletion-skeleton {
-  padding: 32rpx 28rpx;
+.del-page .del-btn[disabled] {
+  opacity: 1;
+}
+
+.del-page .del-btn-primary[disabled] {
+  background: rgba(234, 224, 212, 0.72);
+  color: rgba(23, 62, 85, 0.42);
+}
+
+.del-page .del-btn-danger[disabled] {
+  background: rgba(163, 58, 54, 0.32);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.del-page .del-btn-plain[disabled] {
+  opacity: 0.5;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--brand-charcoal);
+}
+
+.del-submit-btn {
+  margin-top: 4px;
+}
+
+.del-btn-hover {
+  opacity: 0.85;
+}
+
+/* 错误态 */
+.del-error-card {
+  padding: 16px;
+  border: 1px solid rgba(163, 58, 54, 0.16);
+  border-radius: 24px;
+  background: rgba(163, 58, 54, 0.08);
+  box-sizing: border-box;
+}
+
+.del-error-text {
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--brand-danger-strong);
+}
+
+.del-retry-btn {
+  margin-top: 12px;
 }

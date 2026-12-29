@@ -1,0 +1,128 @@
+/* 流程页共用样式（与 H5 FlowChrome / FlowStateContent / FlowActionButton 对齐） */
+.flow-scroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.flow-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 40px 24px;
+  box-sizing: border-box;
+}
+
+.flow-state {
+  width: 100%;
+  max-width: 512px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.flow-state-icon {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 32px;
+  opacity: 0.9;
+}
+
+.flow-state-title {
+  margin-bottom: 20px;
+  font-family: var(--font-light);
+  font-size: 24px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: var(--brand-charcoal);
+}
+
+.flow-state-message {
+  margin-bottom: 28px;
+  font-family: var(--font-light);
+  font-size: 14px;
+  line-height: 1.8;
+  letter-spacing: 0.06em;
+  color: rgba(23, 62, 85, 0.75);
+}
+
+.flow-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  width: 100%;
+  text-align: left;
+}
+
+.flow-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 76px;
+  padding: 16px 20px;
+  border-radius: 24px;
+  background: var(--brand-surface);
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+  transition: background-color 0.16s ease;
+}
+
+.flow-action-hover {
+  background: var(--brand-surface-warm);
+}
+
+.flow-action-label {
+  font-family: var(--font-regular);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brand-charcoal);
+}
+
+.flow-action-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--brand-control);
+  box-sizing: border-box;
+}
+
+.flow-action-arrow-img {
+  width: 14px;
+  height: 14px;
+}
+
+.flow-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.flow-loading-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(111, 90, 65, 0.25);
+  border-top-color: rgba(111, 90, 65, 0.7);
+  animation: flow-spin 0.9s linear infinite;
+}
+
+@keyframes flow-spin {
+  to { transform: rotate(360deg); }
+}
+
+.flow-loading-text {
+  font-family: var(--font-light);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  color: var(--brand-ink-soft);
+}

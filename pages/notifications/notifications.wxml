@@ -1,0 +1,76 @@
+<view class="nt-page">
+    <view class="nt-intro">
+      <image class="nt-intro-icon" src="{{assetBase}}/mp-assets/icons/sparkles-bronze.png" mode="aspectFit" aria-hidden="true" />
+      <view class="nt-intro-text">
+        <text class="nt-intro-strong">当前仅提供报告完成通知与定期复测提醒。</text>
+        关闭后尚未发送的同类提醒也会停止。微信通知需在小程序内完成订阅授权（一次性授权，用完后可点击下方按钮重新授权）。
+      </view>
+    </view>
+
+    <view wx:if="{{loading}}" class="nt-state-card">
+      <view class="nt-spinner"></view>
+      <view class="nt-state-text">正在加载通知偏好…</view>
+    </view>
+
+    <view wx:elif="{{error}}" class="nt-state-card">
+      <view class="nt-state-text">{{error}}</view>
+      <view class="nt-plain-btn nt-retry" bindtap="load" hover-class="nt-hover" aria-role="button">重新加载</view>
+    </view>
+
+    <block wx:else>
+      <view class="nt-groups">
+        <view wx:for="{{groups}}" wx:key="key" class="nt-group">
+          <view class="nt-group-head">
+            <text class="nt-group-title">{{item.title}}</text>
+            <text wx:if="{{item.hint}}" class="nt-group-hint">{{item.hint}}</text>
+          </view>
+          <view class="nt-group-list">
+            <view
+              wx:for="{{item.items}}"
+              wx:for-item="pref"
+              wx:key="topic"
+              class="nt-row {{pref.available === false ? 'nt-row-unavailable' : ''}}"
+              data-topic="{{pref.topic}}"
+              bindtap="onToggle"
+              hover-class="{{pref.available === false ? '' : 'nt-row-hover'}}"
+              aria-role="switch"
+              aria-checked="{{pref.available === false ? false : pref.enabled}}"
+              aria-disabled="{{pref.available === false}}"
+              aria-label="{{pref.label}}"
+            >
+              <view class="nt-row-main">
+                <view class="nt-row-label">
+                  <text>{{pref.label}}</text>
+                  <text wx:if="{{pref.available === false}}" class="nt-unavailable-tag">{{pref.tag}}</text>
+                </view>
+                <view wx:if="{{pref.description}}" class="nt-row-desc">{{pref.description}}</view>
+              </view>
+              <view class="nt-switch {{pref.available !== false && pref.enabled ? 'nt-switch-on' : ''}}">
+                <view class="nt-switch-knob"></view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{unavailableText}}" class="nt-unavailable">{{unavailableText}}</view>
+
+      <view wx:if="{{saveError}}" class="nt-save-error">{{saveError}}</view>
+
+      <view class="nt-actions">
+        <button
+          class="nt-primary-btn"
+          loading="{{saving}}"
+          disabled="{{saving || !dirty}}"
+          bindtap="onSave"
+          hover-class="nt-btn-hover"
+        >{{saving ? '保存中...' : (dirty ? '保存偏好' : '所有更改已保存')}}</button>
+        <button
+          class="nt-plain-btn nt-plain-btn-full"
+          disabled="{{saving}}"
+          bindtap="onResubscribe"
+          hover-class="nt-btn-hover"
+        >授权 / 重新授权微信通知</button>
+      </view>
+    </block>
+  </view>

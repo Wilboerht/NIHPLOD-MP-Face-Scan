@@ -1,97 +1,101 @@
-<view class="container safe-bottom">
-  <ui-empty
-    wx:if="{{notLoggedIn}}"
-    title="登录后换绑手机号"
-    desc="为保障账户安全，换绑手机号需要先登录并完成双向短信验证"
-    action-text="微信一键登录"
-    bind:action="onGoLogin"
-  />
+<view class="ac-page">
+    <ui-empty
+      wx:if="{{notLoggedIn}}"
+      title="登录后换绑手机号"
+      desc="为保障账户安全，换绑手机号需要先登录并完成双向短信验证"
+      action-text="微信一键登录"
+      bind:action="onGoLogin"
+    />
 
-  <view wx:elif="{{loading}}" class="state text-muted">加载中…</view>
-
-  <ui-empty
-    wx:elif="{{loadError}}"
-    title="信息加载失败"
-    desc="可能是网络波动，请稍后重试"
-    action-text="重试"
-    action-type="plain"
-    bind:action="onRetry"
-  />
-
-  <block wx:else>
-    <view class="card">
-      <view class="cur-row">
-        <text class="cur-label text-muted">当前手机号</text>
-        <text class="cur-value">{{phoneLabel}}</text>
-      </view>
-      <view class="tip text-muted">
-        {{hasRealPhone ? '为保障账户安全，需验证当前手机号和新手机号各一次；换绑成功后需重新登录。' : '当前账号未绑定手机号，验证新手机号后即可完成换绑；换绑成功后需重新登录。'}}
-      </view>
+    <view wx:elif="{{loading}}" class="ac-state-card">
+      <view class="ac-spinner"></view>
+      <view class="ac-state-text">加载中…</view>
     </view>
 
-    <view class="card">
-      <view class="field-label">新手机号</view>
-      <input
-        class="field-input"
-        type="number"
-        value="{{newPhone}}"
-        maxlength="11"
-        cursor-spacing="24"
-        placeholder-class="input-placeholder"
-        placeholder="输入新手机号"
-        bindinput="onNewPhoneInput"
-      />
+    <view wx:elif="{{loadError}}" class="ac-state-card">
+      <view class="ac-state-title">信息加载失败</view>
+      <view class="ac-state-text">可能是网络波动，请稍后重试</view>
+      <view class="ac-btn-plain ac-state-btn" bindtap="onRetry" hover-class="ac-hover" aria-role="button">重新加载</view>
+    </view>
 
-      <block wx:if="{{hasRealPhone}}">
-        <view class="field-label">当前手机验证码</view>
-        <view class="code-row">
+    <block wx:else>
+      <view class="ac-hint">{{hasRealPhone ? '为保障账户安全，需验证当前手机号和新手机号各一次；换绑成功后需重新登录。' : '当前账号未绑定手机号，验证新手机号后即可完成换绑；换绑成功后需重新登录。'}}</view>
+
+      <view class="ac-form">
+        <view class="ac-field">
+          <view class="ac-label">新手机号 <text class="ac-req">*</text></view>
           <input
-            class="field-input code-input"
+            class="ac-input"
             type="number"
-            value="{{currentCode}}"
-            maxlength="6"
+            value="{{newPhone}}"
+            maxlength="11"
             cursor-spacing="24"
-            placeholder-class="input-placeholder"
-            placeholder="6位验证码"
-            bindinput="onCurrentCodeInput"
+            placeholder-class="ac-placeholder"
+            placeholder="输入新手机号"
+            bindinput="onNewPhoneInput"
           />
-          <button
-            class="code-btn"
-            size="mini"
-            disabled="{{cdCurrent > 0 || sending === 'current'}}"
-            data-target="current"
-            bindtap="onSendCode"
-          >{{cdCurrent > 0 ? cdCurrent + 's 后重发' : '发送验证码'}}</button>
         </view>
-      </block>
 
-      <view class="field-label">新手机验证码</view>
-      <view class="code-row">
-        <input
-          class="field-input code-input"
-          type="number"
-          value="{{newCode}}"
-          maxlength="6"
-          cursor-spacing="24"
-          placeholder-class="input-placeholder"
-          placeholder="6位验证码"
-          bindinput="onNewCodeInput"
-        />
-        <button
-          class="code-btn"
-          size="mini"
-          disabled="{{cdNew > 0 || sending === 'new'}}"
-          data-target="new"
-          bindtap="onSendCode"
-        >{{cdNew > 0 ? cdNew + 's 后重发' : '发送验证码'}}</button>
+        <view wx:if="{{hasRealPhone}}" class="ac-field">
+          <view class="ac-label">当前手机验证码 <text class="ac-req">*</text></view>
+          <view class="ac-field-row">
+            <view class="ac-field-grow">
+              <input
+                class="ac-input"
+                type="number"
+                value="{{currentCode}}"
+                maxlength="6"
+                cursor-spacing="24"
+                placeholder-class="ac-placeholder"
+                placeholder="6 位验证码"
+                bindinput="onCurrentCodeInput"
+              />
+            </view>
+            <view
+              class="ac-code-btn {{cdCurrent > 0 || sending === 'current' ? 'ac-code-btn-disabled' : ''}}"
+              data-target="current"
+              bindtap="onSendCode"
+              hover-class="ac-hover"
+              aria-role="button"
+            >{{sending === 'current' ? '发送中...' : (cdCurrent > 0 ? cdCurrent + 's 后重发' : '发送验证码')}}</view>
+          </view>
+        </view>
+
+        <view class="ac-field">
+          <view class="ac-label">新手机验证码 <text class="ac-req">*</text></view>
+          <view class="ac-field-row">
+            <view class="ac-field-grow">
+              <input
+                class="ac-input"
+                type="number"
+                value="{{newCode}}"
+                maxlength="6"
+                cursor-spacing="24"
+                placeholder-class="ac-placeholder"
+                placeholder="6 位验证码"
+                bindinput="onNewCodeInput"
+              />
+            </view>
+            <view
+              class="ac-code-btn {{cdNew > 0 || sending === 'new' ? 'ac-code-btn-disabled' : ''}}"
+              data-target="new"
+              bindtap="onSendCode"
+              hover-class="ac-hover"
+              aria-role="button"
+            >{{sending === 'new' ? '发送中...' : (cdNew > 0 ? cdNew + 's 后重发' : '发送验证码')}}</view>
+          </view>
+        </view>
+
+        <view class="ac-actions">
+          <view class="ac-btn-plain {{submitting ? 'ac-btn-disabled' : ''}}" bindtap="onCancel" hover-class="ac-btn-hover" aria-role="button">取消</view>
+          <button
+            class="ac-btn-primary"
+            loading="{{submitting}}"
+            disabled="{{submitting}}"
+            bindtap="onSubmit"
+            hover-class="ac-btn-hover"
+          >{{submitting ? '提交中...' : '确认换绑'}}</button>
+        </view>
       </view>
-    </view>
-
-    <button
-      class="btn-primary submit-btn"
-      loading="{{submitting}}"
-      disabled="{{submitting}}"
-      bindtap="onSubmit"
-    >确认换绑</button>
-  </block>
-</view>
+    </block>
+  </view>

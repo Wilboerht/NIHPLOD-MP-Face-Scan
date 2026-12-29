@@ -1,0 +1,25 @@
+<view class="faq-page">
+  <view class="faq-list">
+    <view wx:for="{{items}}" wx:key="question" class="faq-item">
+      <view
+        class="faq-q"
+        data-index="{{index}}"
+        bindtap="onToggle"
+        hover-class="faq-hover"
+        aria-role="button"
+        aria-expanded="{{expanded === index}}"
+        aria-controls="faq-panel-{{index}}"
+      >
+        <text class="faq-q-text">{{item.question}}</text>
+        <view class="faq-plus {{expanded === index ? 'faq-plus-open' : ''}}" aria-hidden="true">
+          <text class="faq-plus-sign">+</text>
+        </view>
+      </view>
+      <view id="faq-panel-{{index}}" class="faq-a-wrap {{expanded === index ? 'faq-a-wrap-open' : ''}}">
+        <view class="faq-a-clip">
+          <text class="faq-a">{{item.answer}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

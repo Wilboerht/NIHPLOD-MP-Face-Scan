@@ -1,0 +1,2 @@
+@import "../../styles/account-form.wxss";
+@import "../../styles/profile-edit.wxss";

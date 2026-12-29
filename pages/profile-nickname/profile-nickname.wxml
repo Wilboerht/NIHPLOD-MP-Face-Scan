@@ -1,0 +1,34 @@
+<view class="ac-page">
+  <view class="ac-hint">昵称支持 1–20 个字符，保存后全站同步展示。</view>
+
+  <view class="ac-form">
+    <view class="ac-field">
+      <view class="ac-label-row">
+        <view class="ac-label">昵称 <text class="ac-req">*</text></view>
+        <text class="ac-note">{{draft.length}}/20</text>
+      </view>
+      <input
+        class="ac-input"
+        type="nickname"
+        value="{{draft}}"
+        maxlength="20"
+        cursor-spacing="24"
+        placeholder="请输入昵称"
+        placeholder-class="ac-placeholder"
+        bindinput="onInput"
+        bindconfirm="onSave"
+      />
+    </view>
+
+    <view class="ac-actions">
+      <view class="ac-btn-plain {{saving ? 'ac-btn-disabled' : ''}}" bindtap="onCancel" hover-class="ac-btn-hover" aria-role="button">取消</view>
+      <button
+        class="ac-btn-primary"
+        loading="{{saving}}"
+        disabled="{{saving || !canSave}}"
+        bindtap="onSave"
+        hover-class="ac-btn-hover"
+      >{{saving ? '保存中...' : '保存'}}</button>
+    </view>
+  </view>
+</view>

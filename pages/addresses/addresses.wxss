@@ -1,112 +1,362 @@
-.state {
+.addr-page {
+  min-height: 100vh;
+  padding: 20px 24px calc(32px + env(safe-area-inset-bottom));
+  background: var(--brand-dialog);
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
+  box-sizing: border-box;
+}
+
+.addr-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 24px 16px;
   text-align: center;
-  padding: 100rpx 0;
 }
 
-.form-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  margin-bottom: 12rpx;
+.addr-state-title {
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--brand-charcoal);
 }
 
-.tip {
-  line-height: 1.7;
+.addr-state-text {
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--brand-ink-soft);
 }
 
-.field-label {
-  font-size: 26rpx;
-  color: var(--color-muted-strong);
-  margin: 28rpx 0 12rpx;
+.addr-state-btn {
+  margin-top: 6px;
+  padding: 0 20px;
 }
 
-.req {
+.addr-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(139, 115, 85, 0.25);
+  border-top-color: var(--brand-bronze-dark);
+  border-radius: 50%;
+  box-sizing: border-box;
+  animation: addr-spin 0.8s linear infinite;
+}
+
+@keyframes addr-spin {
+  to { transform: rotate(360deg); }
+}
+
+.addr-hover {
+  opacity: 0.82;
+}
+
+.addr-btn-disabled {
+  opacity: 0.5;
+}
+
+/* 表单 */
+.addr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.addr-field {
+  min-width: 0;
+}
+
+.addr-label {
+  margin-bottom: 6px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--brand-ink-soft);
+}
+
+.addr-req {
   color: var(--color-danger-strong);
 }
 
-.picker-field {
-  height: 88rpx;
+.addr-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 14px;
+  background: rgba(245, 240, 231, 0.45);
+  box-sizing: border-box;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--brand-charcoal);
 }
 
-.picker-placeholder {
-  color: var(--color-muted);
+.addr-placeholder {
+  font-family: var(--font-light);
+  color: rgba(79, 107, 122, 0.6);
 }
 
-.default-row {
+.addr-default-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 32rpx;
+  gap: 10px;
+  margin-top: 2px;
 }
 
-.default-label {
-  font-size: 28rpx;
-}
-
-.submit-btn {
-  margin-top: 48rpx;
-}
-
-.cancel-btn {
-  margin-top: 24rpx;
-}
-
-.add-btn {
-  margin-top: 32rpx;
-}
-
-.limit-tip {
-  text-align: center;
-  margin-top: 32rpx;
-}
-
-/* 地址卡片 */
-.addr-skeleton {
-  padding: 32rpx 28rpx;
-}
-
-.addr {
+.addr-checkbox {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20rpx;
-  min-height: 100rpx;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 6px;
+  background: rgba(245, 240, 231, 0.45);
+  box-sizing: border-box;
 }
 
-.addr-main {
-  min-width: 0;
+.addr-checkbox-on {
+  border-color: var(--brand-charcoal);
+  background: var(--brand-charcoal);
+}
+
+.addr-checkbox-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.addr-default-label {
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--brand-charcoal);
+}
+
+.addr-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.addr-primary-btn,
+.addr-plain-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.addr-primary-btn {
   flex: 1;
+  background: var(--brand-selected);
+  font-family: var(--font-medium);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--brand-charcoal);
 }
 
-.addr-line1 {
+.addr-plain-btn {
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  background: rgba(251, 248, 241, 0.6);
+  font-family: var(--font-regular);
+  color: var(--brand-charcoal);
+}
+
+/* 列表 */
+.addr-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 180px;
+  padding: 28px 16px;
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.65);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.addr-empty-icon {
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(251, 248, 241, 0.75);
+}
+
+.addr-empty-icon-img {
+  width: 18px;
+  height: 18px;
+  opacity: 0.6;
+}
+
+.addr-empty-title {
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--brand-charcoal);
+}
+
+.addr-empty-desc {
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--brand-ink-soft);
+}
+
+.addr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.addr-card {
+  padding: 16px;
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.7);
+  box-sizing: border-box;
+}
+
+.addr-top {
+  display: flex;
   flex-wrap: wrap;
-  gap: 16rpx;
+  align-items: center;
+  gap: 4px 8px;
 }
 
 .addr-name {
-  font-size: 30rpx;
-  font-weight: 600;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--brand-charcoal);
 }
 
 .addr-badge {
-  font-size: 24rpx;
-  color: var(--color-primary-strong);
-  background: var(--color-primary-soft-2);
-  border-radius: 999rpx;
-  padding: 2rpx 16rpx;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(139, 115, 85, 0.15);
+  box-sizing: border-box;
+  font-family: var(--font-regular);
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--brand-bronze-dark);
+}
+
+.addr-phone {
+  margin-left: auto;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .addr-detail {
-  margin-top: 12rpx;
-  line-height: 1.6;
+  margin-top: 8px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--brand-charcoal-light);
 }
 
-.addr-actions {
-  flex-shrink: 0;
+.addr-card-actions {
   display: flex;
-  flex-direction: row;
   align-items: center;
-  gap: 8rpx;
-  margin-left: 8rpx;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.addr-delete-q {
+  margin-right: auto;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--brand-ink-soft);
+}
+
+.addr-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.6);
+  box-sizing: border-box;
+  font-family: var(--font-regular);
+  font-size: 12px;
+  color: var(--brand-charcoal);
+}
+
+.addr-mini-btn-danger {
+  border-color: transparent;
+  background: rgba(163, 58, 54, 0.1);
+  color: var(--brand-danger-strong);
+}
+
+.addr-mini-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.addr-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  margin-top: 20px;
+  border-radius: 999px;
+  background: var(--brand-selected);
+  box-sizing: border-box;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  color: var(--brand-charcoal);
+}
+
+.addr-add-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.addr-limit {
+  margin-top: 16px;
+  text-align: center;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--brand-ink-soft);
 }

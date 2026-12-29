@@ -1,7 +1,9 @@
+var config = require('../../config.js');
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var analytics = require('../../utils/analytics.js');
+var navMetrics = require('../../utils/nav-metrics.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var SKIN_FEEL_OPTIONS = [
@@ -19,6 +21,10 @@ var EFFECT_OPTIONS = [
 
 definePage({
   data: {
+    assetBase: config.ADVISORY_BASE_URL,
+    statusBarHeight: 20,
+    navBarHeight: 44,
+    contentTop: 64,
     loading: true,
     loadError: '',
     notLoggedIn: false,
@@ -29,22 +35,29 @@ definePage({
     ratingStars: [1, 2, 3, 4, 5],
     skinFeelOptions: SKIN_FEEL_OPTIONS,
     effectOptions: EFFECT_OPTIONS,
+    skinFeel: '',
+    effect: '',
+    repurchase: null,
     repurchaseOptions: [
       { value: 'yes', label: '愿意' },
       { value: 'no', label: '暂不' },
     ],
-    skinFeel: '',
-    effect: '',
-    repurchase: null,
     note: '',
     submitting: false,
   },
 
-  onLoad: function () {},
+  onLoad: function () {
+    var metrics = navMetrics.getNavMetrics();
+    this.setData({
+      statusBarHeight: metrics.statusBarHeight,
+      navBarHeight: metrics.navBarHeight,
+      contentTop: metrics.headerHeight,
+    });
+  },
 
   onShow: function () {
     if (!auth.isLoggedIn()) {
-      this.setData({ loading: false, notLoggedIn: true, items: [] });
+      this.setData({ loading: false, notLoggedIn: true, items: [], formOpen: false, selected: null });
       return;
     }
     this.setData({ notLoggedIn: false });
@@ -71,11 +84,12 @@ definePage({
           return Object.assign({}, item, {
             key: item.sessionId + '-' + item.productId,
             imageUrl: item.image ? util.absUrl(item.image) : '',
+            reasonText: util.plainText(item.reason || ''),
           });
         }),
       });
     }).catch(function (err) {
-      self.setData({ loading: false, loadError: err.message || '加载失败，请重试' });
+      self.setData({ loading: false, loadError: (err && err.message) || '加载失败，请重试' });
     });
   },
 
@@ -103,25 +117,23 @@ definePage({
     this.setData({ rating: Number(e.currentTarget.dataset.value) || 0 });
   },
 
-  onSkinFeelChange: function (event) {
-    var value = event && event.detail ? event.detail.value : '';
-    this.setData({ skinFeel: typeof value === 'string' ? value : '' });
+  onSkinFeelTap: function (e) {
+    var value = e.currentTarget.dataset.value || '';
+    this.setData({ skinFeel: this.data.skinFeel === value ? '' : value });
   },
 
-  onEffectChange: function (event) {
-    var value = event && event.detail ? event.detail.value : '';
-    this.setData({ effect: typeof value === 'string' ? value : '' });
+  onEffectTap: function (e) {
+    var value = e.currentTarget.dataset.value || '';
+    this.setData({ effect: this.data.effect === value ? '' : value });
   },
 
-  onRepurchaseChange: function (event) {
-    var value = event && event.detail ? event.detail.value : '';
+  onRepurchaseTap: function (e) {
+    var value = e.currentTarget.dataset.value;
     this.setData({ repurchase: value === 'yes' ? true : value === 'no' ? false : null });
   },
 
-  noop: function () {},
-
   onNote: function (e) {
-    this.setData({ note: e.detail.value || '' });
+    this.setData({ note: (e.detail.value || '').slice(0, 200) });
   },
 
   submit: function () {
@@ -145,7 +157,7 @@ definePage({
         skinFeel: self.data.skinFeel || null,
         effect: self.data.effect || null,
         repurchase: typeof self.data.repurchase === 'boolean' ? self.data.repurchase : null,
-        note: self.data.note || null,
+        note: (self.data.note || '').trim() || null,
       },
     }).then(function () {
       var items = self.data.items.filter(function (item) {
@@ -157,14 +169,18 @@ definePage({
         rating: self.data.rating,
       }, selected.sessionId);
       self.setData({ items: items, submitting: false, formOpen: false, selected: null });
-      wx.showToast({ title: '感谢反馈', icon: 'success' });
+      wx.showToast({ title: '感谢反馈，已记录你的使用感受', icon: 'none' });
     }).catch(function (err) {
       self.setData({ submitting: false });
-      wx.showToast({ title: (err && err.message) || '提交失败，请重试', icon: 'none' });
+      wx.showToast({ title: (err && err.message) || '提交失败，请稍后重试', icon: 'none' });
     });
   },
 
   onBack: function () {
-    wx.navigateBack();
+    wx.navigateBack({
+      fail: function () {
+        wx.switchTab({ url: '/pages/archive/archive' });
+      },
+    });
   },
 });

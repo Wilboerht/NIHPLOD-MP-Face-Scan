@@ -41,6 +41,15 @@ definePage({
     wx.navigateTo({ url: '/pages/login/login' });
   },
 
+  onCancel: function () {
+    wx.navigateBack({
+      delta: 1,
+      fail: function () {
+        wx.switchTab({ url: '/pages/profile/profile' });
+      },
+    });
+  },
+
   load: function () {
     var self = this;
     self.setData({ loading: true, loadError: false });
@@ -90,7 +99,7 @@ definePage({
   },
 
   onNewPhoneInput: function (e) {
-    this.setData({ newPhone: String(e.detail.value || '').replace(/\D/g, '') });
+    this.setData({ newPhone: String(e.detail.value || '').replace(/\D/g, '').slice(0, 11) });
   },
 
   onCurrentCodeInput: function (e) {
@@ -137,6 +146,10 @@ definePage({
       }
     }).catch(function (err) {
       done();
+      if (account.isInsufficientScope(err)) {
+        account.toast('当前登录未获得换绑手机号权限，请退出后重新登录');
+        return;
+      }
       account.toast((err && err.message) || '网络异常，验证码发送失败，请稍后再试');
     });
   },
@@ -175,6 +188,10 @@ definePage({
       }
     }).catch(function (err) {
       self.setData({ submitting: false });
+      if (account.isInsufficientScope(err)) {
+        account.toast('当前登录未获得换绑手机号权限，请退出后重新登录');
+        return;
+      }
       account.toast((err && err.message) || '网络异常，换绑结果未知，请稍后重新登录确认');
     });
   },

@@ -1,104 +1,222 @@
-<!-- 自绘导航栏（index.json navigationStyle: custom）：固定悬浮，logo 保持深蓝原色 -->
-<view class="nav-bar" style="padding-top: {{statusBarHeight}}px;">
-  <image class="nav-logo" src="/images/nihplod-logo.svg" mode="aspectFit" aria-label="肌智派" />
-</view>
-<view style="height: {{statusBarHeight + 44}}px;"></view>
+<site-header
+  mode="home"
+  bind:gift="onOpenGift"
+  bind:tabnav="onHeaderTabNav"
+/>
 
-<view class="container index-page">
-  <view class="hero">
-    <view class="brand">肌智派</view>
-    <view class="slogan">AI 智能测肤 · 一张照片读懂你的肌肤</view>
-    <view class="desc">十维肌肤评分 · 分区问题定位 · 个性化护肤方案</view>
+<view class="home-shell">
+  <view class="home-header-spacer" style="height: {{headerHeight}}px;"></view>
+
+  <view id="homeMain" class="home-main">
+    <image
+      class="home-bg"
+      src="{{assetBase}}/images/N-mobile.webp"
+      mode="aspectFill"
+      aria-hidden="true"
+    />
+
     <view
-      class="greeting"
-      wx:if="{{isLoggedIn && user}}"
-      bindtap="onEditProfile"
-      hover-class="chip-hover"
-      aria-role="button"
-      aria-label="进入我的"
-    >你好，{{user.name || '护肤达人'}} ›</view>
-  </view>
+      wx:if="{{heroReady}}"
+      class="home-hero-canvas"
+      style="left: {{heroLeft}}px; top: {{heroTop}}px; -webkit-transform: scale({{heroScale}}); transform: scale({{heroScale}});"
+    >
+      <view
+        class="hero-card hero-advisor"
+        bindtap="onOpenAdvisor"
+        hover-class="hero-card-hover"
+        aria-role="button"
+        aria-label="联系专属顾问"
+      >
+        <view class="hero-title-row">
+          <text class="hero-title">专属顾问</text>
+          <view class="hero-circle hero-circle-advisor">
+            <view class="hero-circle-chevron"></view>
+          </view>
+        </view>
+        <view class="hero-tag hero-tag-advisor"># 专属解析</view>
+      </view>
 
-  <view
-    wx:if="{{isLoggedIn && latestReport}}"
-    class="recent-card card"
-    bindtap="onOpenLatestReport"
-    hover-class="row-hover"
-    aria-role="button"
-    aria-label="查看上次测肤报告"
-  >
-    <view class="recent-main">
-      <view class="recent-label">上次测肤报告</view>
-      <view class="recent-meta">{{latestReport.skinTypeLabel || '查看完整肌肤报告'}}</view>
-      <view class="recent-time text-muted" wx:if="{{latestReport.analyzedAt}}">{{latestReport.analyzedAt}}</view>
-    </view>
-    <view class="recent-score" wx:if="{{latestReport.score !== null}}">
-      <text class="recent-score-num">{{latestReport.score}}</text>
-      <text class="recent-score-unit">分</text>
-    </view>
-    <view class="row-arrow" aria-hidden="true">›</view>
-  </view>
+      <view
+        class="hero-card hero-archive"
+        bindtap="onOpenArchive"
+        hover-class="hero-card-hover"
+        aria-role="button"
+        aria-label="查看护肤档案"
+      >
+        <view class="hero-tag hero-tag-archive"># 每日打卡</view>
+        <view class="hero-title-row hero-title-row-gap">
+          <text class="hero-title">护肤档案</text>
+          <view class="hero-circle hero-circle-archive">
+            <view class="hero-circle-chevron"></view>
+          </view>
+        </view>
+      </view>
 
-  <button class="btn-primary start-btn btn-block" bindtap="onStart">开始测肤</button>
-  <view class="start-hint text-muted">约 2 分钟 · 素颜、自然光下正对镜头</view>
+      <view
+        class="hero-card hero-center"
+        style="left: {{centerLeft}}px; width: {{centerWidth}}px;"
+        bindtap="onStart"
+        hover-class="hero-card-hover"
+        aria-role="button"
+        aria-label="{{starting ? '正在检查测肤资格' : '开始在线测肤'}}"
+      >
+        <view class="hero-bookmark" aria-hidden="true">
+          <image
+            class="hero-bookmark-icon"
+            src="{{assetBase}}/mp-assets/icons/scan-face-bronze.png"
+            mode="aspectFit"
+          />
+        </view>
 
-  <view class="card prep-card">
-    <view class="prep-head" bindtap="onTogglePrep" hover-class="row-hover" aria-role="button" aria-expanded="{{prepOpen}}">
-      <view class="prep-title">拍摄前准备</view>
-      <view class="prep-toggle">
-        {{prepOpen ? '收起' : '查看 3 条'}}
-        <text class="prep-chevron {{prepOpen ? 'open' : ''}}" aria-hidden="true">›</text>
+        <image
+          class="hero-logo"
+          src="{{assetBase}}/images/jzp-eyebrow.png"
+          mode="aspectFit"
+          aria-label="肌智派"
+        />
+
+        <view class="hero-chips">
+          <view class="hero-chip hero-chip-rose">
+            <view class="hero-search-icon" aria-hidden="true"></view>
+            <text>派系鉴定</text>
+          </view>
+          <view class="hero-chip hero-chip-sand">
+            <image
+              class="hero-chip-icon"
+              src="{{assetBase}}/mp-assets/icons/shield-check.png"
+              mode="aspectFit"
+              aria-hidden="true"
+            />
+            <text>专属测肤报告</text>
+          </view>
+        </view>
+
+        <view class="hero-bottom">
+          <text class="hero-title-main">在线测肤</text>
+          <view class="hero-cta">
+            <view wx:if="{{starting}}" class="hero-spinner" aria-hidden="true"></view>
+            <text>{{starting ? '正在检查' : '立即开始'}}</text>
+            <image
+              wx:if="{{!starting}}"
+              class="hero-cta-arrow"
+              src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png"
+              mode="aspectFit"
+              aria-hidden="true"
+            />
+          </view>
+        </view>
       </view>
     </view>
-    <view wx:if="{{prepOpen}}" class="prep-list">
-      <view class="prep-row">素颜或淡妆，摘掉眼镜、口罩和帽子</view>
-      <view class="prep-row">正对自然光，避免逆光和强烈滤镜</view>
-      <view class="prep-row">全程约 2 分钟，完成后可在「档案」回看报告</view>
-    </view>
   </view>
 
-  <view class="ai-disclaimer text-muted">AI 分析仅供护肤参考，不构成医疗诊断。</view>
-  <view class="privacy-line text-muted">
-    开始前需同意
-    <text class="privacy-link" bindtap="onOpenTerms">《用户协议》</text>
-    与
-    <text class="privacy-link" bindtap="onOpenPrivacy">《隐私政策》</text>
-    ，并单独授权面部照片与健康信息。
-  </view>
 </view>
 
 <ui-sheet
+  show="{{showGiftSheet}}"
+  title="肌智派送好礼"
+  subtitle="完成测肤并分享形象海报，赢取好礼"
+  bind:close="onGiftClose"
+>
+  <view class="gift-sheet">
+    <view class="gift-hero">
+      <view class="gift-hero-glow" aria-hidden="true"></view>
+      <image
+        class="gift-hero-img"
+        src="{{assetBase}}/images/gift-package.webp"
+        mode="aspectFit"
+        aria-hidden="true"
+      />
+    </view>
+
+    <view class="gift-steps">
+      <view class="gift-step">
+        <view class="gift-step-rail" aria-hidden="true"></view>
+        <view class="gift-step-num">01</view>
+        <view class="gift-step-body">
+          <view class="gift-step-title">登录完成测肤</view>
+          <view class="gift-step-desc">获取您的肌智派测肤结果及所属派系形象海报</view>
+        </view>
+      </view>
+      <view class="gift-step">
+        <view class="gift-step-rail" aria-hidden="true"></view>
+        <view class="gift-step-num">02</view>
+        <view class="gift-step-body">
+          <view class="gift-step-title">分享肌智派形象海报</view>
+          <view class="gift-step-desc">发布海报并 @NIHPLOD</view>
+        </view>
+      </view>
+      <view class="gift-step">
+        <view class="gift-step-num">03</view>
+        <view class="gift-step-body">
+          <view class="gift-step-title">赢取好礼</view>
+          <view class="gift-step-desc">参与活动即可获得抽奖机会</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="gift-cta" bindtap="onGiftStart" hover-class="gift-cta-hover" aria-role="button">
+      <text>开始测肤</text>
+      <image
+        class="gift-cta-arrow"
+        src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png"
+        mode="aspectFit"
+        aria-hidden="true"
+      />
+    </view>
+    <view class="gift-note">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
+  </view>
+</ui-sheet>
+
+<ui-sheet
   show="{{showConsentSheet}}"
-  title="开始前请确认"
+  title="服务确认与授权"
   subtitle="面部照片与问卷仅用于本次 AI 测肤分析"
-  footer="{{true}}"
   bind:close="onConsentClose"
 >
   <view class="consent-block">
-    <view class="consent-row" bindtap="onToggleConsentTerms" aria-role="checkbox" aria-checked="{{consentTerms}}">
-      <checkbox checked="{{consentTerms}}" color="#8a6d4b" />
-      <view class="consent-text">
-        我已阅读并同意
-        <text class="privacy-link" catchtap="onOpenPrivacy">《隐私政策》</text>
-        和
-        <text class="privacy-link" catchtap="onOpenTerms">《服务条款》</text>
-        ，且已年满 14 周岁
+    <view class="consent-hero">
+      <image class="consent-hero-icon" src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png" mode="aspectFit" />
+    </view>
+
+    <view class="consent-card" bindtap="onToggleConsentTerms" aria-role="checkbox" aria-checked="{{consentTerms}}">
+      <view class="consent-check {{consentTerms ? 'consent-check-on' : ''}}">
+        <image wx:if="{{consentTerms}}" class="consent-check-icon" src="{{assetBase}}/mp-assets/icons/check-white.png" mode="aspectFit" />
+      </view>
+      <view class="consent-body">
+        <view class="consent-title">年龄与条款确认</view>
+        <view class="consent-text">
+          根据相关法律法规，请确认您已年满 14 周岁，且已阅读并同意我们的
+          <text class="consent-link" catchtap="onOpenPrivacy">隐私政策</text>
+          与
+          <text class="consent-link" catchtap="onOpenTerms">服务条款</text>。
+        </view>
       </view>
     </view>
+
+    <view class="consent-card" bindtap="onToggleConsentSensitive" aria-role="checkbox" aria-checked="{{consentSensitive}}">
+      <view class="consent-check {{consentSensitive ? 'consent-check-on' : ''}}">
+        <image wx:if="{{consentSensitive}}" class="consent-check-icon" src="{{assetBase}}/mp-assets/icons/check-white.png" mode="aspectFit" />
+      </view>
+      <view class="consent-body">
+        <view class="consent-title">敏感信息处理授权</view>
+        <view class="consent-text">
+          我单独同意处理我的面部照片、肤质与健康状况，并用于第三方 AI 服务（DeepSeek/Qwen）分析。我理解此类信息属于敏感个人信息；如拒绝，将无法使用 AI 测肤，但不影响其他服务。
+        </view>
+      </view>
+    </view>
+
     <view
-      class="consent-row"
-      bindtap="onToggleConsentSensitive"
-      aria-role="checkbox"
-      aria-checked="{{consentSensitive}}"
+      class="consent-cta {{consentTerms && consentSensitive ? '' : 'consent-cta-disabled'}}"
+      bindtap="onConsentConfirm"
+      hover-class="consent-cta-hover"
+      aria-role="button"
+      aria-disabled="{{!(consentTerms && consentSensitive)}}"
     >
-      <checkbox checked="{{consentSensitive}}" color="#8a6d4b" />
-      <view class="consent-text">
-        我单独同意处理面部照片、肤质与健康状况，并用于第三方 AI 分析
+      <text>开始测试</text>
+      <view class="consent-cta-arrow">
+        <image class="consent-cta-arrow-img" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
       </view>
     </view>
-  </view>
-  <view slot="footer" class="consent-actions">
-    <button class="btn-primary btn-block" bindtap="onConsentConfirm">同意并开始测肤</button>
-    <view class="consent-cancel text-muted" bindtap="onConsentClose" hover-class="chip-hover" aria-role="button">暂不</view>
+    <view class="consent-cancel" bindtap="onConsentClose" hover-class="chip-hover" aria-role="button">暂不测试</view>
   </view>
 </ui-sheet>

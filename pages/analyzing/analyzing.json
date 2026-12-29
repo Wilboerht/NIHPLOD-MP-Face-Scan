@@ -1,3 +1,8 @@
 {
-  "navigationBarTitleText": "分析中"
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "usingComponents": {
+    "flow-chrome": "/components/flow-chrome/flow-chrome",
+    "ui-dialog": "/components/ui-dialog/ui-dialog"
+  }
 }

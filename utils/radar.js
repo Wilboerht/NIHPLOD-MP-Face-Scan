@@ -1,22 +1,21 @@
 // 十维雷达图绘制（canvas 2d）
 // data: [{ label, score(0-100) }] 固定十维顺序；centerScore: 中心总分（可空）
 
-var GRID_COLOR = 'rgba(43, 43, 43, 0.08)';
-var AXIS_COLOR = 'rgba(43, 43, 43, 0.08)';
-var LABEL_COLOR = '#5f5a54';
-var DATA_STROKE = '#8a6d4b';
-var DATA_FILL = 'rgba(138, 109, 75, 0.16)';
-var CENTER_COLOR = '#00263e';
+var GRID_COLOR = 'rgba(51, 85, 105, 0.12)';
+var AXIS_COLOR = 'rgba(51, 85, 105, 0.12)';
+var LABEL_COLOR = '#335569';
+var DATA_STROKE = '#8B7355';
+var DATA_FILL = 'rgba(217, 203, 185, 0.42)';
+var CENTER_COLOR = '#173E55';
 
 function pointAt(cx, cy, r, angleRad) {
   return { x: cx + r * Math.cos(angleRad), y: cy + r * Math.sin(angleRad) };
 }
 
-// size: 画布边长（逻辑 px），dpr: 设备像素比（wx.getWindowInfo().pixelRatio）
 function drawRadar(canvas, size, dpr, data, centerScore) {
   var ctx = canvas.getContext('2d');
   var n = data.length;
-  if (n < 3) return;
+  if (n < 3) return [];
 
   // dpr 缩放：缓冲放大 dpr 倍，逻辑坐标不变，保证高分屏不模糊
   canvas.width = size * dpr;
@@ -47,7 +46,7 @@ function drawRadar(canvas, size, dpr, data, centerScore) {
 
   // 轴线 + 维度标签
   ctx.strokeStyle = AXIS_COLOR;
-  ctx.font = '10px sans-serif';
+  ctx.font = '11px sans-serif';
   ctx.fillStyle = LABEL_COLOR;
   for (var j = 0; j < n; j++) {
     var a = startAngle + step * j;
@@ -87,6 +86,7 @@ function drawRadar(canvas, size, dpr, data, centerScore) {
   }
 
   // 数据多边形（半透明填充 + 描边）
+  var points = [];
   ctx.beginPath();
   for (var k = 0; k <= n; k++) {
     var idx = k % n;
@@ -95,12 +95,13 @@ function drawRadar(canvas, size, dpr, data, centerScore) {
     var dp = pointAt(cx, cy, dr, startAngle + step * idx);
     if (k === 0) ctx.moveTo(dp.x, dp.y);
     else ctx.lineTo(dp.x, dp.y);
+    if (k < n) points.push({ x: dp.x, y: dp.y, index: idx });
   }
   ctx.closePath();
   ctx.fillStyle = DATA_FILL;
   ctx.fill();
   ctx.strokeStyle = DATA_STROKE;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.8;
   ctx.stroke();
 
   // 中心总分
@@ -114,6 +115,7 @@ function drawRadar(canvas, size, dpr, data, centerScore) {
     ctx.fillStyle = LABEL_COLOR;
     ctx.fillText('综合评分', cx, cy + 18);
   }
+  return points;
 }
 
 module.exports = { drawRadar: drawRadar };

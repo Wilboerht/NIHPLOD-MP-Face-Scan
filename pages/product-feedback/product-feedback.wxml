@@ -1,86 +1,145 @@
-<view class="container feedback-page safe-bottom">
-  <view wx:if="{{loading}}" class="card feedback-skeleton">
-    <ui-skeleton rows="{{[1,2,3]}}" avatar="{{true}}" />
+<view class="pf-page" style="padding-top: {{contentTop}}px;">
+  <view class="pf-topbar" style="padding-top: {{statusBarHeight}}px;">
+    <view class="pf-topbar-inner" style="height: {{navBarHeight}}px;">
+      <view class="pf-back" bindtap="onBack" hover-class="pf-icon-hover" aria-role="button" aria-label="返回">
+        <image class="pf-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
+      </view>
+      <view class="pf-title">产品使用反馈</view>
+    </view>
   </view>
 
-  <ui-empty
-    wx:elif="{{notLoggedIn}}"
-    title="登录后填写产品反馈"
-    desc="记录真实使用感受，帮助后续推荐更准确"
-    action-text="微信一键登录"
-    bind:action="onGoLogin"
-  />
-
-  <ui-empty
-    wx:elif="{{loadError}}"
-    title="反馈列表加载失败"
-    desc="{{loadError}}"
-    action-text="重试"
-    action-type="plain"
-    bind:action="loadPending"
-  />
-
-  <ui-empty
-    wx:elif="{{items.length === 0}}"
-    title="暂无可反馈的产品"
-    desc="使用推荐产品满 28 天后，这里会提醒你记录真实感受"
-    action-text="返回"
-    action-type="plain"
-    bind:action="onBack"
-  />
-
-  <block wx:else>
-    <view class="page-hint text-muted">以下产品已使用 28 天以上，花 1 分钟记录真实感受，帮助后续方案更准确。</view>
-    <view class="card item" wx:for="{{items}}" wx:key="key" wx:for-item="item" wx:for-index="index">
-      <image wx:if="{{item.imageUrl}}" class="thumb" src="{{item.imageUrl}}" mode="aspectFill" lazy-load />
-      <view class="body">
-        <view class="name">{{item.productName}}</view>
-        <view class="meta text-muted">已使用 {{item.daysSince}} 天<text wx:if="{{item.category}}"> · {{item.category}}</text></view>
-        <view class="reason text-muted" wx:if="{{item.reason}}">{{item.reason}}</view>
-      </view>
-      <button class="btn-plain action" data-index="{{index}}" bindtap="openForm">填写反馈</button>
+  <view class="pf-body">
+    <view wx:if="{{loading}}" class="pf-panel pf-loading">
+      <view class="pf-spinner"></view>
+      <text class="pf-loading-text">正在查询待反馈产品...</text>
     </view>
-  </block>
 
-  <ui-sheet
-    wx:if="{{formOpen && selected}}"
-    show="{{true}}"
+    <view wx:elif="{{notLoggedIn}}" class="pf-panel pf-state">
+      <image class="pf-state-icon" src="{{assetBase}}/mp-assets/icons/star-muted.png" mode="aspectFit" />
+      <view class="pf-state-title">登录后填写产品反馈</view>
+      <view class="pf-state-text">记录真实使用感受，帮助后续推荐更准确</view>
+      <view class="pf-button pf-button-primary" bindtap="onGoLogin" hover-class="pf-button-hover">微信一键登录</view>
+    </view>
+
+    <view wx:elif="{{loadError}}" class="pf-panel pf-state">
+      <view class="pf-state-text">待反馈产品加载失败，请稍后重试</view>
+      <view class="pf-button" bindtap="loadPending" hover-class="pf-button-hover">重新加载</view>
+    </view>
+
+    <view wx:elif="{{items.length === 0}}" class="pf-panel pf-state pf-state-empty">
+      <view class="pf-empty-badge">
+        <image class="pf-empty-badge-icon" src="{{assetBase}}/mp-assets/icons/star-muted.png" mode="aspectFit" />
+      </view>
+      <view class="pf-state-title">暂无待反馈产品</view>
+      <view class="pf-state-text">使用满 28 天的推荐产品会出现在这里</view>
+    </view>
+
+    <block wx:else>
+      <view class="pf-hint">共 {{items.length}} 款产品已完成 28 天使用，等待你的真实反馈</view>
+      <view class="pf-list">
+        <view class="pf-card" wx:for="{{items}}" wx:key="key" wx:for-item="item" wx:for-index="index">
+          <image wx:if="{{item.imageUrl}}" class="pf-thumb" src="{{item.imageUrl}}" mode="aspectFill" lazy-load />
+          <view wx:else class="pf-thumb pf-thumb-empty">
+            <image class="pf-thumb-empty-icon" src="{{assetBase}}/mp-assets/icons/star-muted.png" mode="aspectFit" />
+          </view>
+          <view class="pf-info">
+            <view class="pf-name">{{item.productName}}</view>
+            <view class="pf-meta">已使用 {{item.daysSince}} 天<text wx:if="{{item.category}}"> · {{item.category}}</text></view>
+          </view>
+          <view class="pf-action" data-index="{{index}}" bindtap="openForm" hover-class="pf-action-hover">填写反馈</view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <ui-dialog
+    show="{{formOpen && selected}}"
     title="{{selected.productName}}"
-    subtitle="使用 28 天后的真实感受"
+    dismissible="{{!submitting}}"
     footer="{{true}}"
     bind:close="closeForm"
   >
-    <view class="pf-form">
-      <view class="form-label">整体评分</view>
-      <view class="stars">
-        <view
-          wx:for="{{ratingStars}}"
-          wx:key="*this"
-          class="star {{item <= rating ? 'star-active' : ''}}"
-          data-value="{{item}}"
-          bindtap="onRating"
-        >★</view>
+    <block wx:if="{{selected}}">
+      <view class="pf-dialog-desc">使用 {{selected.daysSince}} 天后的真实感受</view>
+
+      <view class="pf-field">
+        <view class="pf-label">整体评分</view>
+        <view class="pf-stars">
+          <view
+            wx:for="{{ratingStars}}"
+            wx:key="*this"
+            class="pf-star"
+            data-value="{{item}}"
+            bindtap="onRating"
+            hover-class="pf-star-hover"
+            aria-role="button"
+            aria-label="{{item}} 星"
+          >
+            <image
+              class="pf-star-icon"
+              src="{{assetBase}}/mp-assets/icons/{{rating >= item ? 'star-gold-fill' : 'star-muted'}}.png"
+              mode="aspectFit"
+            />
+          </view>
+        </view>
       </view>
 
-      <view class="form-label">肤感</view>
-      <ui-chip-group options="{{skinFeelOptions}}" value="{{skinFeel}}" bind:change="onSkinFeelChange" />
+      <view class="pf-field">
+        <view class="pf-label">肤感</view>
+        <view class="pf-chips">
+          <view
+            wx:for="{{skinFeelOptions}}"
+            wx:key="value"
+            class="pf-chip {{skinFeel === item.value ? 'pf-chip-on' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="onSkinFeelTap"
+            hover-class="pf-chip-hover"
+          >{{item.label}}</view>
+        </view>
+      </view>
 
-      <view class="form-label">效果变化</view>
-      <ui-chip-group options="{{effectOptions}}" value="{{effect}}" bind:change="onEffectChange" />
+      <view class="pf-field">
+        <view class="pf-label">效果变化</view>
+        <view class="pf-chips">
+          <view
+            wx:for="{{effectOptions}}"
+            wx:key="value"
+            class="pf-chip {{effect === item.value ? 'pf-chip-on' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="onEffectTap"
+            hover-class="pf-chip-hover"
+          >{{item.label}}</view>
+        </view>
+      </view>
 
-      <view class="form-label">是否愿意回购</view>
-      <ui-chip-group
-        options="{{repurchaseOptions}}"
-        value="{{repurchase === true ? 'yes' : repurchase === false ? 'no' : ''}}"
-        bind:change="onRepurchaseChange"
-      />
+      <view class="pf-field">
+        <view class="pf-label">是否愿意回购</view>
+        <view class="pf-chips">
+          <view
+            wx:for="{{repurchaseOptions}}"
+            wx:key="value"
+            class="pf-chip {{(item.value === 'yes' && repurchase === true) || (item.value === 'no' && repurchase === false) ? 'pf-chip-on' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="onRepurchaseTap"
+            hover-class="pf-chip-hover"
+          >{{item.label}}</view>
+        </view>
+      </view>
 
-      <view class="form-label">补充说明（可选）</view>
-      <textarea class="note" value="{{note}}" maxlength="200" bindinput="onNote" placeholder="比如：用了一周后脸颊更稳定" />
+      <view class="pf-field">
+        <textarea
+          class="pf-note"
+          value="{{note}}"
+          maxlength="200"
+          bindinput="onNote"
+          placeholder="补充说明（可选）"
+          placeholder-class="pf-note-placeholder"
+        />
+      </view>
+    </block>
+    <view slot="footer" class="dialog-actions dialog-actions-2">
+      <view class="dialog-btn dialog-btn-secondary {{submitting ? 'pf-btn-dim' : ''}}" bindtap="closeForm" hover-class="button-hover">取消</view>
+      <view class="dialog-btn dialog-btn-primary {{submitting ? 'pf-btn-dim' : ''}}" bindtap="submit" hover-class="button-hover">{{submitting ? '提交中...' : '提交反馈'}}</view>
     </view>
-    <view slot="footer" class="pf-actions">
-      <button class="btn-plain" bindtap="closeForm" disabled="{{submitting}}">取消</button>
-      <button class="btn-primary" bindtap="submit" loading="{{submitting}}" disabled="{{submitting}}">提交反馈</button>
-    </view>
-  </ui-sheet>
+  </ui-dialog>
 </view>

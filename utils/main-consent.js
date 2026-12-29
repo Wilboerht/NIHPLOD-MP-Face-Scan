@@ -20,7 +20,7 @@ function hasMainConsentScopes(record) {
 function syncMainLegalConsent(options) {
   var record = getConsentRecord();
   var ownerId = currentUserId();
-  if (!record || !record.consentedAt || record.version !== config.PRIVACY_VERSION) {
+  if (!record || !record.consentedAt || !config.isConsentVersionCompatible(record.version)) {
     return Promise.resolve(false);
   }
   if (!ownerId || String(record.userId || '') !== ownerId) {
@@ -48,7 +48,7 @@ function syncMainLegalConsent(options) {
     var body = res.data || {};
     if (body.success === false) return false;
     var latest = getConsentRecord();
-    if (latest && latest.version === config.PRIVACY_VERSION &&
+    if (latest && config.isConsentVersionCompatible(latest.version) &&
         String(latest.userId || '') === ownerId) {
       latest.mainConsentVersion = config.PRIVACY_VERSION;
       latest.mainConsentSyncedAt = new Date().toISOString();

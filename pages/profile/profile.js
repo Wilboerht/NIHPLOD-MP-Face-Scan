@@ -8,7 +8,12 @@ var account = require('../../utils/account.js');
 var uploadAvatar = require('../../utils/upload.js').uploadAvatar;
 var definePage = require('../../utils/page.js').definePage;
 
-// 会员等级文案（对齐 H5 member-badges.ts；历史值 ADVANCED 服务端已归一为 GOLD，保留兜底）
+// 会员等级文案（对齐 H5 member-badges.ts；历史值 ADVANCED 归一为 GOLD）
+var ADVISOR_LEVELS = { SILVER: true, GOLD: true, DIAMOND: true };
+
+function normalizeMembershipLevel(level) {
+  return level === 'ADVANCED' ? 'GOLD' : level;
+}
 var VIP_LEVEL_LABELS = {
   REGULAR: '普通会员',
   SILVER: '银卡会员',
@@ -16,9 +21,31 @@ var VIP_LEVEL_LABELS = {
   DIAMOND: '钻石会员',
   ADVANCED: '金卡会员',
 };
+var VIP_LEVEL_CLASSES = {
+  REGULAR: 'pf-level-regular',
+  SILVER: 'pf-level-silver',
+  GOLD: 'pf-level-gold',
+  DIAMOND: 'pf-level-diamond',
+  ADVANCED: 'pf-level-gold',
+};
+
+function formatDuration(iso) {
+  if (!iso) return '';
+  var start = new Date(iso);
+  if (isNaN(start.getTime())) return '';
+  var days = Math.max(0, Math.floor((Date.now() - start.getTime()) / 86400000));
+  if (days < 1) return '今日加入';
+  if (days < 30) return days + ' 天';
+  var totalMonths = Math.floor(days / 30);
+  if (totalMonths < 12) return totalMonths + ' 个月';
+  var years = Math.floor(totalMonths / 12);
+  var months = totalMonths % 12;
+  return months > 0 ? years + ' 年 ' + months + ' 个月' : years + ' 年';
+}
 
 definePage({
   data: {
+    assetBase: config.ADVISORY_BASE_URL,
     loading: true,
     notLoggedIn: false,
     // 基础资料
@@ -26,6 +53,11 @@ definePage({
     avatarUrl: '',
     avatarChar: '我',
     displayAvatar: '',
+    avatarFailed: false,
+    levelLabel: '普通会员',
+    levelClass: 'pf-level-regular',
+    accountDuration: '',
+    showLogoutConfirm: false,
     gender: null,
     genderLabel: '保密',
     birthday: '',
@@ -72,9 +104,9 @@ definePage({
     if (this.data.notLoggedIn) this.setData({ notLoggedIn: false });
     // 首次进入/从子页面返回时刷新；行内编辑或保存中不打断（避免覆盖头像预览等中间态）
     if (this._saving || this.data.editingNickname || this.data.editingGender || this.data.editingBirthday) return;
-    this.loadProfile();
     this.loadAddressLabel();
-    this.checkVipUsage();
+    // 先刷新主站资料/等级，再拉测肤用量，避免 webhook 刚落库时用量接口读到旧等级
+    this.loadProfile();
   },
 
   // 未登录点击底部 tab：直接把登录页推到最上层（登录成功后返回本页）
@@ -99,16 +131,24 @@ definePage({
   loadProfile: function () {
     var self = this;
     var seq = ++self._seq.profile;
-    account.fetchProfile().then(function (p) {
+    return account.fetchProfile().then(function (p) {
       if (seq !== self._seq.profile) return;
       var displayAvatar = self.data.displayAvatar;
       if (p.avatarUrl) displayAvatar = p.avatarUrl;
+      var level = normalizeMembershipLevel(p.membershipLevel || 'REGULAR');
+      if (p.avatarUrl && self.data.avatarFailed) {
+        displayAvatar = p.avatarUrl;
+      }
       self.setData({
         loading: false,
         nickname: p.nickname || self.data.nickname,
         avatarUrl: p.avatarUrl || self.data.avatarUrl,
         displayAvatar: displayAvatar,
+        avatarFailed: false,
         avatarChar: self.firstChar(p.nickname || self.data.nickname),
+        levelLabel: VIP_LEVEL_LABELS[level] || '普通会员',
+        levelClass: VIP_LEVEL_CLASSES[level] || 'pf-level-regular',
+        accountDuration: formatDuration(p.accountCreatedAt || ''),
         gender: p.gender,
         genderLabel: p.gender === 'male' ? '男' : p.gender === 'female' ? '女' : '保密',
         birthday: p.birthday,
@@ -147,8 +187,11 @@ definePage({
       if (Array.isArray(list)) self.setData({ addressLabel: list.length > 0 ? '已设置' : '未设置' });
     }).catch(function (err) {
       if (seq !== self._seq.address) return;
-      // 地址接口可能因 OAuth scope/allowlist 拒绝，不能静默显示为未设置
-      self.setData({ addressLabel: err && err.statusCode === 403 ? '暂不可用' : '加载失败' });
+      // 地址接口可能因 OAuth scope/allowlist/主站同意缺失被拒绝，不能静默显示为未设置
+      var label = '加载失败';
+      if (account.isConsentRequired(err)) label = '需同意隐私政策';
+      else if (err && err.statusCode === 403) label = '暂不可用';
+      self.setData({ addressLabel: label });
     });
   },
 
@@ -165,27 +208,60 @@ definePage({
       if (seq !== self._seq.vip) return;
       var usage = data && data.usage;
       if (!usage) return;
-      var level = data.level || 'REGULAR';
+      var level = normalizeMembershipLevel(data.level || 'REGULAR');
       var totalUsed = usage.totalUsed || 0;
-      var lifetimeLimit = usage.lifetimeLimit;
-      // 终身额度为 null 时（金卡/钻石/管理员自定义每日上限）按“不限次”展示；
-      // 不能只看 usage.unlimited：自定义每日上限会解除终身限制，但 unlimited 仍为 false。
-      var noLifetimeLimit = lifetimeLimit == null;
-      var remaining = noLifetimeLimit ? null : Math.max(0, lifetimeLimit - totalUsed);
+      var todayUsed = usage.todayUsed || 0;
+      var lifetimeLimit = usage.lifetimeLimit != null ? usage.lifetimeLimit : null;
+      var dailyLimit = usage.dailyLimit != null ? usage.dailyLimit : null;
+      var lifetimeRemaining = lifetimeLimit != null ? Math.max(0, lifetimeLimit - totalUsed) : null;
+      var dailyRemaining = dailyLimit != null ? Math.max(0, dailyLimit - todayUsed) : null;
+      var bounded = [lifetimeRemaining, dailyRemaining].filter(function (value) { return value !== null; });
+      var remaining = bounded.length > 0 ? Math.min.apply(null, bounded) : null;
+      var unlimited = remaining === null;
+      var lifetimeExhausted = !usage.unlimited && lifetimeLimit != null && lifetimeRemaining === 0;
+      var dailyExhausted = dailyRemaining === 0 && !lifetimeExhausted;
+      var primaryNum = totalUsed;
+      var primaryUnit = ' 次 · 不限次';
+      var primaryPercent = null;
+      if (!unlimited) {
+        if (lifetimeLimit != null) {
+          primaryNum = totalUsed;
+          primaryUnit = ' / 共 ' + lifetimeLimit + ' 次';
+          primaryPercent = Math.min(100, Math.round((totalUsed / Math.max(1, lifetimeLimit)) * 100));
+        } else if (dailyLimit != null) {
+          primaryNum = dailyRemaining;
+          primaryUnit = ' 次 · 今日可用';
+          primaryPercent = Math.min(100, Math.round((dailyRemaining / Math.max(1, dailyLimit)) * 100));
+        }
+      }
+      var exhaustedText = '';
+      if (remaining != null && remaining <= 0) {
+        if (dailyExhausted) {
+          exhaustedText = '今日测肤次数已用完，每日 0 点重置';
+        } else if (level === 'SILVER') {
+          exhaustedText = '测肤次数已用完，升级金卡会员可享不限次 AI 测肤';
+        } else {
+          exhaustedText = '测肤次数已用完，升级银卡会员可获更多测肤次数';
+        }
+      }
       self.setData({
         vip: {
+          levelKey: level,
           levelLabel: VIP_LEVEL_LABELS[level] || '普通会员',
-          usageText: noLifetimeLimit
-            ? '不限次'
-            : '已用 ' + totalUsed + ' / 共 ' + lifetimeLimit + ' 次',
-          todayText: usage.dailyLimit != null
-            ? '今日已用 ' + (usage.todayUsed || 0) + '/' + usage.dailyLimit
-            : '',
-          exhaustedText: !noLifetimeLimit && remaining != null && remaining <= 0
-            ? (level === 'SILVER'
-                ? '测肤次数已用完，升级金卡会员可享不限次 AI 测肤'
-                : '测肤次数已用完，升级银卡会员可获更多测肤次数')
-            : '',
+          levelClass: VIP_LEVEL_CLASSES[level] || 'pf-level-regular',
+          unlocked: !!ADVISOR_LEVELS[level],
+          unlimited: unlimited,
+          totalUsed: totalUsed,
+          lifetimeLimit: lifetimeLimit,
+          remaining: remaining,
+          primaryNum: primaryNum,
+          primaryUnit: primaryUnit,
+          primaryPercent: primaryPercent,
+          todayUsed: todayUsed,
+          dailyLimit: dailyLimit,
+          todayPercent: dailyLimit ? Math.min(100, Math.round((todayUsed / Math.max(1, dailyLimit)) * 100)) : 0,
+          todayText: dailyLimit != null ? '今日已用 ' + todayUsed + '/' + dailyLimit : '',
+          exhaustedText: exhaustedText,
         },
       });
     }).catch(function () {
@@ -262,103 +338,17 @@ definePage({
     });
   },
 
-  // 昵称：行内编辑
+  // 昵称 / 性别 / 生日：各自独立页面编辑
   onNicknameEdit: function () {
-    this.setData({
-      editingNickname: true,
-      editingGender: false,
-      editingBirthday: false,
-      nicknameDraft: this.data.nickname || '',
-    });
+    wx.navigateTo({ url: '/pages/profile-nickname/profile-nickname' });
   },
 
-  onNicknameInput: function (e) {
-    this.setData({ nicknameDraft: e.detail.value });
-  },
-
-  onNicknameCancel: function () {
-    this.setData({ editingNickname: false });
-  },
-
-  onNicknameSave: function () {
-    var self = this;
-    var name = (this.data.nicknameDraft || '').trim();
-    if (!name) {
-      account.toast('昵称不能为空');
-      return;
-    }
-    if (name.length > 20) {
-      account.toast('昵称最长 20 个字符');
-      return;
-    }
-    if (name === this.data.nickname) {
-      this.setData({ editingNickname: false });
-      return;
-    }
-    this.saveProfile({ nickname: name }, function () {
-      self.setData({ editingNickname: false, nickname: name, avatarChar: self.firstChar(name) });
-      account.updateLocalUser({ name: name });
-    });
-  },
-
-  // 性别：男/女/保密三态，点击即保存（与 H5 一致）
   onGenderToggle: function () {
-    this.setData({
-      editingGender: !this.data.editingGender,
-      editingNickname: false,
-      editingBirthday: false,
-    });
+    wx.navigateTo({ url: '/pages/profile-gender/profile-gender' });
   },
 
-  onGenderPick: function (e) {
-    var self = this;
-    var value = e.currentTarget.dataset.value;
-    var gender = value === 'male' || value === 'female' ? value : null;
-    if (gender === this.data.gender) {
-      this.setData({ editingGender: false });
-      return;
-    }
-    this.saveProfile({ gender: gender }, function () {
-      self.setData({
-        editingGender: false,
-        gender: gender,
-        genderLabel: gender === 'male' ? '男' : gender === 'female' ? '女' : '保密',
-      });
-    });
-  },
-
-  onGenderCancel: function () {
-    this.setData({ editingGender: false });
-  },
-
-  // 生日：仅未设置可设（主站设置后锁定）；picker mode=date 选择后保存
   onBirthdayEdit: function () {
-    this.setData({
-      editingBirthday: true,
-      editingNickname: false,
-      editingGender: false,
-      birthdayDraft: this.data.birthday || '',
-    });
-  },
-
-  onBirthdayChange: function (e) {
-    this.setData({ birthdayDraft: e.detail.value });
-  },
-
-  onBirthdayCancel: function () {
-    this.setData({ editingBirthday: false });
-  },
-
-  onBirthdaySave: function () {
-    var self = this;
-    var draft = this.data.birthdayDraft;
-    if (!draft) {
-      account.toast('请选择生日日期');
-      return;
-    }
-    this.saveProfile({ birthday: draft }, function () {
-      self.setData({ editingBirthday: false, birthday: draft });
-    });
+    wx.navigateTo({ url: '/pages/profile-birthday/profile-birthday' });
   },
 
   // --------------------------------------------------------------------------
@@ -377,6 +367,14 @@ definePage({
     wx.navigateTo({ url: '/pages/addresses/addresses' });
   },
 
+  onGoNotifications: function () {
+    wx.navigateTo({ url: '/pages/notifications/notifications' });
+  },
+
+  onGoSpentAdjustments: function () {
+    wx.navigateTo({ url: '/pages/spent-adjustments/spent-adjustments' });
+  },
+
   onGoArchive: function () {
     wx.switchTab({ url: '/pages/archive/archive' });
   },
@@ -386,16 +384,7 @@ definePage({
   },
 
   onGoPointsMall: function () {
-    /** @type {{ appid?: string, path?: string }} */
-    var points = config.POINTS_MP || {};
-    if (!points.appid) return;
-    wx.navigateToMiniProgram({
-      appId: points.appid,
-      path: points.path || undefined,
-      fail: function () {
-        wx.showToast({ title: '打开积分商城失败，请稍后重试', icon: 'none' });
-      },
-    });
+    wx.navigateTo({ url: '/pages/points/points' });
   },
 
   onGoAccountDeletion: function () {
@@ -407,14 +396,6 @@ definePage({
   },
 
   onGoPrivacy: function () {
-    if (wx.openPrivacyContract) {
-      wx.openPrivacyContract({
-        fail: function () {
-          wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
-        },
-      });
-      return;
-    }
     wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
   },
 
@@ -422,24 +403,55 @@ definePage({
     wx.navigateTo({ url: '/pages/legal/legal?type=terms' });
   },
 
-  onLogout: function () {
-    wx.showModal({
-      title: '退出登录',
-      content: '退出后本地登录态将被清除，历史报告仍保留在账号中。',
-      confirmText: '退出',
-      confirmColor: '#c25450',
-      success: function (res) {
-        if (!res.confirm) return;
-        auth.logout().then(function (serverRevoked) {
-          wx.showToast({
-            title: serverRevoked ? '已退出登录' : '本地已退出，撤销将自动重试',
-            icon: 'none',
-          });
-          setTimeout(function () {
-            wx.reLaunch({ url: '/pages/index/index' });
-          }, 600);
-        });
+  onAvatarError: function () {
+    this.setData({ avatarFailed: true, displayAvatar: '', avatarUrl: '', avatarChar: this.firstChar(this.data.nickname) });
+  },
+
+  onLevelTap: function () {
+    wx.navigateTo({ url: '/pages/membership/membership' });
+  },
+
+  onGoMembership: function () {
+    wx.navigateTo({ url: '/pages/membership/membership' });
+  },
+
+  onCopyBeian: function () {
+    wx.setClipboardData({
+      data: '沪公网安备31010702010178号',
+      success: function () {
+        wx.showToast({ title: '已复制备案号', icon: 'none' });
       },
+    });
+  },
+
+  onCopyIcp: function () {
+    wx.setClipboardData({
+      data: '沪ICP备2026014764号-1',
+      success: function () {
+        wx.showToast({ title: '已复制备案号', icon: 'none' });
+      },
+    });
+  },
+
+  onLogoutTap: function () {
+    this.setData({ showLogoutConfirm: true });
+  },
+
+  onLogoutCancel: function () {
+    this.setData({ showLogoutConfirm: false });
+  },
+
+  onLogoutConfirm: function () {
+    var self = this;
+    self.setData({ showLogoutConfirm: false });
+    auth.logout().then(function (serverRevoked) {
+      wx.showToast({
+        title: serverRevoked ? '已退出登录' : '本地已退出，撤销将自动重试',
+        icon: 'none',
+      });
+      setTimeout(function () {
+        wx.reLaunch({ url: '/pages/index/index' });
+      }, 600);
     });
   },
 });

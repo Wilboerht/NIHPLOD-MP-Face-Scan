@@ -1,18 +1,186 @@
-<view class="container analyzing-page">
-  <block wx:if="{{!error}}">
-    <view class="spinner"></view>
-    <view class="stage">{{stageText}}</view>
-    <view class="progress-bar">
-      <view class="progress-inner" style="width: {{progress}}%"></view>
-    </view>
-    <view class="text-muted tip">AI 正在深度分析，通常需要 1-2 分钟，请保持页面开启</view>
-  </block>
+<flow-chrome
+  show-exit="{{!error}}"
+  intercept-tab-nav="{{true}}"
+  bind:exit="onExitRequest"
+  bind:tabnav="onHeaderTabNav"
+>
+  <scroll-view wx:if="{{!error}}" scroll-y class="an-scroll">
+    <view class="an-inner">
+      <view class="an-pair">
+        <view class="an-row">
+          <view class="an-figure" style="{{first.figureStyle}}">
+            <view class="an-glow" style="{{first.glowStyle}}"></view>
+            <image
+              class="an-figure-img"
+              style="{{first.imageStyle}}"
+              src="{{first.imageUrl}}"
+              mode="scaleToFill"
+            />
+          </view>
+          <view class="an-copy">
+            <view class="an-name-row">
+              <image class="an-name-icon" src="{{first.iconUrl}}" />
+              <text class="an-name font-medium">{{first.name}}</text>
+            </view>
+            <view class="an-desc font-light">
+              <view class="an-desc-line">{{first.desc1}}</view>
+              <view class="an-desc-line">{{first.desc2}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="an-row">
+          <view class="an-copy">
+            <view class="an-name-row">
+              <image class="an-name-icon" src="{{second.iconUrl}}" />
+              <text class="an-name font-medium">{{second.name}}</text>
+            </view>
+            <view class="an-desc font-light">
+              <view class="an-desc-line">{{second.desc1}}</view>
+              <view class="an-desc-line">{{second.desc2}}</view>
+            </view>
+          </view>
+          <view class="an-figure" style="{{second.figureStyle}}">
+            <view class="an-glow" style="{{second.glowStyle}}"></view>
+            <image
+              class="an-figure-img"
+              style="{{second.imageStyle}}"
+              src="{{second.imageUrl}}"
+              mode="scaleToFill"
+            />
+          </view>
+        </view>
+      </view>
 
-  <block wx:else>
-    <view class="error-icon">!</view>
-    <view class="error-text">{{error}}</view>
-    <button wx:if="{{errorAction === 'retry'}}" class="btn-primary retry-btn" loading="{{running}}" disabled="{{running}}" bindtap="onRetry">重试</button>
-    <button wx:if="{{errorAction === 'home' || errorAction === 'reconsent'}}" class="btn-primary retry-btn" bindtap="onBackHome">{{errorAction === 'reconsent' ? '返回首页重新授权' : '返回首页'}}</button>
-    <button wx:if="{{errorAction === 'retry' || errorAction === 'retake'}}" class="btn-plain back-btn" bindtap="onBack">返回重拍</button>
-  </block>
-</view>
+      <view class="an-bottom">
+        <view class="an-meta-row">
+          <view
+            class="an-factions-link"
+            bindtap="onShowFactions"
+            hover-class="an-hover"
+            aria-role="button"
+          >
+            <text class="font-light">等待时，了解 8 大肌肤派系</text>
+            <image
+              class="an-factions-arrow"
+              src="{{assetBase}}/mp-assets/icons/chevron-right.png"
+            />
+          </view>
+          <view wx:if="{{showElapsed}}" class="an-elapsed">
+            <image
+              class="an-elapsed-icon"
+              src="{{assetBase}}/mp-assets/icons/clock-ink.png"
+            />
+            <text class="font-light">已等待 {{elapsedSeconds}} 秒</text>
+          </view>
+        </view>
+
+        <view class="an-progress-track">
+          <view class="an-progress-fill" style="transform: scaleX({{progress / 100}});">
+            <view
+              wx:if="{{progress > 0 && 100 > progress}}"
+              class="an-progress-sheen"
+            ></view>
+          </view>
+        </view>
+
+        <view class="an-status-row">
+          <view class="an-status-text" aria-live="polite">{{statusText}}</view>
+          <text class="an-percent">{{percentText}}</text>
+        </view>
+        <view wx:if="{{queueText}}" class="an-queue-text">{{queueText}}</view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view wx:else class="flow-scroll">
+    <view class="flow-center">
+      <view class="flow-state">
+        <image
+          class="flow-state-icon"
+          src="{{assetBase}}/mp-assets/icons/circle-alert-bronze.png"
+        />
+        <view class="flow-state-title">{{errorTitle || '分析未完成'}}</view>
+        <view class="flow-state-message">{{error}}</view>
+        <view class="flow-actions">
+          <view
+            wx:if="{{errorAction === 'retry'}}"
+            class="flow-action"
+            bindtap="onRetry"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">重试分析</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/refresh-cw.png"
+              />
+            </view>
+          </view>
+          <view
+            wx:if="{{errorAction === 'home' || errorAction === 'reconsent'}}"
+            class="flow-action"
+            bindtap="onBackHome"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">{{errorAction === 'reconsent' ? '返回首页重新授权' : '返回首页'}}</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+          <view
+            wx:if="{{errorAction === 'retry' || errorAction === 'retake'}}"
+            class="flow-action"
+            bindtap="onRetryCapture"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">{{errorAction === 'retry' ? '重新拍摄' : '返回重拍'}}</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</flow-chrome>
+
+<ui-dialog
+  show="{{showLeaveConfirm}}"
+  variant="alert"
+  title="离开分析页面？"
+  dismissible="{{false}}"
+  bind:close="onExitCancel"
+  footer="{{true}}"
+>
+  <view class="alert-desc">离开后本页将停止等待；分析可能仍在后台完成，可在历史报告中查看。</view>
+  <view slot="footer" class="alert-actions">
+    <view class="alert-btn alert-btn-outline" bindtap="onExitCancel" hover-class="alert-btn-hover">继续等待</view>
+    <view class="alert-btn alert-btn-default" bindtap="onExitConfirm" hover-class="alert-btn-hover">离开并停止等待</view>
+  </view>
+</ui-dialog>
+
+<ui-dialog
+  show="{{showFactionsSheet}}"
+  title="了解 8 大肌肤派系"
+  bind:close="onCloseFactions"
+  close-button="{{true}}"
+>
+  <view class="an-faction-list">
+    <view wx:for="{{factions}}" wx:key="key" class="an-faction-item">
+      <image class="an-faction-icon" src="{{item.iconUrl}}" />
+      <view class="an-faction-text">
+        <view class="an-faction-name font-medium">{{item.name}}</view>
+        <view class="an-faction-desc font-light">{{item.desc1}}{{item.desc2}}</view>
+      </view>
+    </view>
+  </view>
+</ui-dialog>

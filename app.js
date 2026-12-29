@@ -44,9 +44,12 @@ function syncMainConsent(ownerId, force) {
 }
 
 App({
-  globalData: {},
+  globalData: { _consentRedirectAt: 0 },
 
   onLaunch: function () {
+    try {
+      require('./utils/fonts.js').loadBrandFonts();
+    } catch (e) {}
     try {
       require('./utils/auth.js').cleanupStaleFlowState();
       require('./utils/auth.js').flushPendingRevocations();
@@ -61,21 +64,40 @@ App({
     return user && user.id ? String(user.id) : '';
   },
 
+  // 子站数据接口返回 403 CONSENT_REQUIRED 时：清本地同意后回首页，由首页弹出完整同意 Sheet。
+  // 3 秒内只触发一次，避免多请求并发失败导致重复 reLaunch。
+  handleConsentRequired: function () {
+    var now = Date.now();
+    if (this.globalData._consentRedirectAt && now - this.globalData._consentRedirectAt < 3000) return;
+    this.globalData._consentRedirectAt = now;
+    try { wx.removeStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED); } catch (e) {}
+    try { wx.setStorageSync('mp_force_consent_prompt', '1'); } catch (e) {}
+    try {
+      wx.reLaunch({ url: '/pages/index/index', fail: function () {} });
+    } catch (e) {}
+  },
+
   // pendingSync=true 表示这是用户刚刚主动给出的同意，允许向服务端补授权；
   // 已同步的历史同意不会因为再次进入页面而自动重新授予（避免覆盖服务端撤回）。
   recordPrivacyConsent: function (options) {
     var current = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
     var ownerId = this.currentUserId();
     var forceSync = !!(options && options.pendingSync);
-    if (current && current.consentedAt && current.version === config.PRIVACY_VERSION &&
+    if (current && current.consentedAt && config.isConsentVersionCompatible(current.version) &&
         String(current.userId || '') === ownerId && hasAllConsentScopes(current)) {
-      if (forceSync && !current.pendingSync) {
-        current.pendingSync = true;
-        wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, current);
-        consentCheckedAt = 0;
-        consentCheckedUserId = '';
+      if (forceSync) {
+        if (current.version !== config.PRIVACY_VERSION) {
+          current.version = config.PRIVACY_VERSION;
+          current.consentedAt = new Date().toISOString();
+        }
+        if (!current.pendingSync) {
+          current.pendingSync = true;
+          wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, current);
+          consentCheckedAt = 0;
+          consentCheckedUserId = '';
+        }
+        syncMainConsent(ownerId, true);
       }
-      if (forceSync) syncMainConsent(ownerId, true);
       return;
     }
     wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, {
@@ -93,7 +115,7 @@ App({
   // 读取 analyze 请求需要的 privacyConsent 载荷（H5 AnalyzeRequestSchema 同名字段）
   getPrivacyConsentPayload: function () {
     var agreed = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
-    if (!agreed || !agreed.consentedAt || agreed.version !== config.PRIVACY_VERSION) return null;
+    if (!agreed || !agreed.consentedAt || !config.isConsentVersionCompatible(agreed.version)) return null;
     if (String(agreed.userId || '') !== this.currentUserId()) return null;
     if (!hasAllConsentScopes(agreed)) return null;
     return { version: agreed.version, consentedAt: agreed.consentedAt };
@@ -104,7 +126,7 @@ App({
   adoptPrivacyConsentForCurrentUser: function () {
     var current = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
     var ownerId = this.currentUserId();
-    if (!ownerId || !current || !current.consentedAt || current.version !== config.PRIVACY_VERSION) {
+    if (!ownerId || !current || !current.consentedAt || !config.isConsentVersionCompatible(current.version)) {
       return false;
     }
     if (!current.userId) {
@@ -146,7 +168,7 @@ App({
   hasPrivacyConsentForCurrentUser: function () {
     var agreed = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
     return !!(agreed && agreed.consentedAt &&
-      agreed.version === config.PRIVACY_VERSION &&
+      config.isConsentVersionCompatible(agreed.version) &&
       String(agreed.userId || '') === this.currentUserId() &&
       hasAllConsentScopes(agreed));
   },
@@ -157,7 +179,7 @@ App({
     var done = function (value) { if (callback) callback(value); };
     var agreed = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
     var ownerId = this.currentUserId();
-    if (!agreed || !agreed.consentedAt || agreed.version !== config.PRIVACY_VERSION ||
+    if (!agreed || !agreed.consentedAt || !config.isConsentVersionCompatible(agreed.version) ||
         String(agreed.userId || '') !== ownerId || !hasAllConsentScopes(agreed)) {
       done(false);
       return;
@@ -188,7 +210,7 @@ App({
       var granted = Array.isArray(state.granted) ? state.granted : [];
       if (ALL_CONSENT_SCOPES.every(function (scope) { return granted.indexOf(scope) !== -1; })) {
         var latest = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
-        if (latest && latest.version === config.PRIVACY_VERSION &&
+        if (latest && config.isConsentVersionCompatible(latest.version) &&
             String(latest.userId || '') === ownerId && state.contentHashes) {
           latest.contentHashes = state.contentHashes;
           wx.setStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED, latest);
@@ -221,7 +243,7 @@ App({
     lastConsentError = null;
     var agreed = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
     var ownerId = this.currentUserId();
-    if (!agreed || !agreed.consentedAt || agreed.version !== config.PRIVACY_VERSION) {
+    if (!agreed || !agreed.consentedAt || !config.isConsentVersionCompatible(agreed.version)) {
       return Promise.resolve(false);
     }
     if (String(agreed.userId || '') !== ownerId) {
@@ -240,7 +262,7 @@ App({
 
     function markSynced(contentHashes) {
       var latest = wx.getStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED);
-      if (latest && latest.version === config.PRIVACY_VERSION &&
+      if (latest && config.isConsentVersionCompatible(latest.version) &&
           String(latest.userId || '') === ownerId) {
         latest.pendingSync = false;
         if (contentHashes) latest.contentHashes = contentHashes;

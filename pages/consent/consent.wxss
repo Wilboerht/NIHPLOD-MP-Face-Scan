@@ -133,3 +133,126 @@
   line-height: 1.7;
   color: #a49b91;
 }
+
+
+.page {
+  min-height: 100vh;
+  padding: 20px 24px calc(32px + env(safe-area-inset-bottom));
+  background: var(--brand-dialog);
+  box-sizing: border-box;
+}
+
+.consent-skeleton { padding: 32px 28px; }
+
+.consent-page .card,
+.page .card {
+  padding: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.page .row {
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(23, 62, 85, 0.06);
+}
+
+.page .row:last-child { border-bottom: none; }
+
+.page .row-label {
+  font-family: var(--font-regular);
+  font-size: 13.5px;
+  color: var(--brand-ink-soft);
+}
+
+.page .row-value {
+  font-family: var(--font-medium);
+  font-size: 13.5px;
+  color: var(--brand-charcoal);
+}
+
+.page .row-value.granted { color: var(--brand-success); }
+.page .row-value.warn { color: var(--brand-bronze-dark); }
+
+.page .links { gap: 12px; }
+
+.page .link {
+  font-family: var(--font-regular);
+  font-size: 13px;
+  color: var(--brand-charcoal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.page .action-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0 12px;
+}
+
+.page .action-row .btn-primary,
+.page .action-row .btn-plain {
+  width: 100%;
+  height: 44px;
+  line-height: 44px;
+  border-radius: 999px;
+  font-size: 13.5px;
+}
+
+.page .action-row .btn-primary {
+  background: var(--brand-selected);
+  color: var(--brand-charcoal);
+  font-family: var(--font-medium);
+  box-shadow: none;
+}
+
+.page .action-row .btn-plain {
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  background: rgba(251, 248, 241, 0.6);
+  color: var(--brand-charcoal);
+}
+
+.page .action-row .btn-plain.danger {
+  border-color: rgba(212, 76, 71, 0.3);
+  background: rgba(212, 76, 71, 0.08);
+  color: var(--brand-danger);
+}
+
+.page .notice-toggle {
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(23, 62, 85, 0.06);
+}
+
+.page .notice-text {
+  margin: 12px 0 4px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(245, 240, 231, 0.65);
+  font-family: var(--font-light);
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: var(--brand-charcoal-light);
+}
+
+.page .hint {
+  margin-bottom: 0;
+  font-family: var(--font-light);
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--brand-ink-soft);
+}
+
+.page .footnote {
+  margin-top: 20px;
+  padding: 0 4px;
+  font-family: var(--font-light);
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: var(--brand-ink-soft);
+}
+
+.page .section-title {
+  margin: 28px 8px 12px;
+  font-family: var(--font-medium);
+  font-size: 15px;
+  color: var(--brand-charcoal);
+}

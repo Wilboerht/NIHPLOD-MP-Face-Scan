@@ -1,11 +1,16 @@
 // 测肤档案（对齐 H5 用户中心「护肤档案」面板）：
 // 统计（连续/累计/最长打卡 + 测肤次数）+ 肌肤变化趋势 + 近30天打卡色带 + 护肤历程时间线 + 打卡表单
 // 数据直连子站（Bearer）：/api/user/diary（聚合/分页/增删）、/api/user/skin-trends、/api/advisor/history
+var config = require('../../config.js');
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
+var businessDate = require('../../utils/business-date.js');
 var account = require('../../utils/account.js');
 var trend = require('../../utils/trend.js');
+var personaUtil = require('../../utils/persona.js');
+var subscribe = require('../../utils/subscribe.js');
+var navMetrics = require('../../utils/nav-metrics.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var ENTRIES_PAGE_SIZE = 30;
@@ -15,16 +20,39 @@ var BACKFILL_DAYS = 90; // 可补打卡窗口（与服务端写入窗口一致�
 
 var STATE_KEYS = ['great', 'good', 'normal', 'bad', 'terrible'];
 var STATE_META = {
-  great: { label: '很好', color: '#3f8f5f' },
-  good: { label: '不错', color: '#6f9a75' },
-  normal: { label: '一般', color: '#b8a992' },
-  bad: { label: '较差', color: '#d08a5a' },
-  terrible: { label: '很差', color: '#c25450' },
+  great: { label: '很好', color: '#3D7A4D', icon: 'state-great' },
+  good: { label: '不错', color: '#5A7A43', icon: 'state-good' },
+  normal: { label: '一般', color: '#6F5A41', icon: 'state-normal' },
+  bad: { label: '较差', color: '#8A532F', icon: 'state-bad' },
+  terrible: { label: '很差', color: '#A33A36', icon: 'state-terrible' },
 };
+
+var FACTION_KEYS = ['sensitive', 'minimalist', 'luxury', 'ageless', 'desert', 'oily', 'combination', 'guardian'];
+
+function resolveAccent(persona, rawType) {
+  if (persona && FACTION_KEYS.indexOf(persona) >= 0) {
+    return personaUtil.getFaction(persona).accent;
+  }
+  var raw = String(rawType || '').toLowerCase();
+  if (!raw) return '';
+  if (/sensitive|敏感/.test(raw)) return personaUtil.getFaction('sensitive').accent;
+  if (/combination|mixed|combo|混合/.test(raw)) return personaUtil.getFaction('combination').accent;
+  if (/dry|干/.test(raw)) return personaUtil.getFaction('desert').accent;
+  if (/oily|油/.test(raw)) return personaUtil.getFaction('oily').accent;
+  if (/normal|中性|正常/.test(raw)) return personaUtil.getFaction('guardian').accent;
+  return '';
+}
 
 // 预置标签（与 H5 CheckInModal 一致）：肌肤表现 + 其他因素
 var SKIN_TAGS = ['出油', '干燥', '暗沉', '泛红', '痘痘', '闭口', '局部受损'];
 var SITUATION_TAGS = ['熬夜', '换季', '姨妈期', '压力', '医美', '醉酒', '暴晒'];
+
+function buildTagOptions(list, selected) {
+  var picked = Array.isArray(selected) ? selected : [];
+  return list.map(function (label) {
+    return { value: label, label: label, selected: picked.indexOf(label) !== -1 };
+  });
+}
 
 var AUTO_NOTE_PREFIX = '在线测肤';
 
@@ -50,14 +78,56 @@ function fmtDateLabel(dateStr) {
   return parseInt(dateStr.slice(5, 7), 10) + '月' + parseInt(dateStr.slice(8, 10), 10) + '日';
 }
 
+function pad2(n) {
+  return n < 10 ? '0' + n : String(n);
+}
+
+function formatClock(iso) {
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+function hexToRgb(hex) {
+  var value = String(hex || '').replace('#', '');
+  if (value.length === 3) {
+    value = value.charAt(0) + value.charAt(0) + value.charAt(1) + value.charAt(1) + value.charAt(2) + value.charAt(2);
+  }
+  var num = parseInt(value, 16);
+  if (isNaN(num)) return null;
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
+
+// 与 H5 color-mix(in srgb, colorA weightA, colorB) 等价的近似混色
+function mixHex(colorA, colorB, weightA) {
+  var a = hexToRgb(colorA);
+  var b = hexToRgb(colorB);
+  if (!a || !b) return colorB;
+  function part(n) {
+    var s = Math.max(0, Math.min(255, Math.round(n))).toString(16);
+    return s.length < 2 ? '0' + s : s;
+  }
+  return '#' + part(a.r * weightA + b.r * (1 - weightA)) +
+    part(a.g * weightA + b.g * (1 - weightA)) +
+    part(a.b * weightA + b.b * (1 - weightA));
+}
+
 definePage({
   data: {
+    assetBase: config.ADVISORY_BASE_URL,
+    headerHeight: 64,
     notLoggedIn: false,
     loading: true,
     loadError: false,
     todayStr: '',
     minDate: '',
     summary: null,
+    isEmpty: false,
+    showCheckInSection: false,
+    recentCheckinCount: 0,
+    nextCheckinPoints: 1,
+    testAccentBg: 'rgba(91, 124, 174, 0.14)',
 
     // 趋势
     trendsLoaded: false,
@@ -67,6 +137,11 @@ definePage({
     rangeOptions: [7, 30, 90],
     trendMetric: 'overall',
     trendMetrics: [],
+    trendMetricLabels: [],
+    trendMetricIndex: 0,
+    trendMetricLabel: '综合评分',
+    hasTrendMetricSelect: false,
+    activeTrendPoint: null,
     rangeEmpty: false,
     trendSummary: null,
 
@@ -81,19 +156,28 @@ definePage({
     entries: [],
     entriesHasMore: false,
     timeline: [],
+    timelineExpanded: false,
+    timelineHiddenCount: 0,
     band: [],
+    checkinCount: 0,
+    activeBand: null,
     manualToday: null,
+    pendingFeedbackCount: null,
+    pendingFeedbackLoading: true,
     loadingMore: false,
     confirmingDeleteId: '',
 
     // 打卡表单
     formOpen: false,
+    formTitle: '',
     formDate: '',
     formDateLabel: '',
     formState: 'good',
     formTags: [],
     formNote: '',
     formIsEdit: false,
+    formReward: 0,
+    formIsBackfill: false,
     saving: false,
     stateOptions: [],
     skinTagOptions: [],
@@ -101,24 +185,28 @@ definePage({
   },
 
   onLoad: function () {
+    var metrics = navMetrics.getNavMetrics();
+    this.setData({ headerHeight: metrics.headerHeight });
     this._trendDays = [];
     this._trendMetrics = [];
     this._loaded = false;
     this._submitting = false;
     this._deleting = false;
     this._seq = { entries: 0, tests: 0, trends: 0, form: 0 };
+    var assetBase = config.ADVISORY_BASE_URL;
     var stateOptions = STATE_KEYS.map(function (key) {
-      return { key: key, value: key, label: STATE_META[key].label, color: STATE_META[key].color };
+      return {
+        key: key,
+        value: key,
+        label: STATE_META[key].label,
+        color: STATE_META[key].color,
+        iconUrl: assetBase + '/mp-assets/icons/' + STATE_META[key].icon + '.png',
+      };
     });
-    var toChipOptions = function (list) {
-      return list.map(function (label) {
-        return { value: label, label: label };
-      });
-    };
     this.setData({
       stateOptions: stateOptions,
-      skinTagOptions: toChipOptions(SKIN_TAGS),
-      situationTagOptions: toChipOptions(SITUATION_TAGS),
+      skinTagOptions: buildTagOptions(SKIN_TAGS, []),
+      situationTagOptions: buildTagOptions(SITUATION_TAGS, []),
     });
   },
 
@@ -126,7 +214,7 @@ definePage({
     // "今天"快照：每次进入刷新；跨午夜后同步刷新依赖日历日的视图与统计
     if (this._sheetOpen) this.hideTabBar();
     else this.showTabBar();
-    var todayStr = util.clientDateStr(new Date());
+    var todayStr = businessDate.todayStr();
     var dateChanged = !!this._todayStr && this._todayStr !== todayStr;
     this._todayStr = todayStr;
     this.setData({
@@ -134,10 +222,12 @@ definePage({
       minDate: addDays(todayStr, -BACKFILL_DAYS),
     });
     if (!auth.isLoggedIn()) {
+      this._loaded = false;
       this.setData({ notLoggedIn: true, loading: false });
       return;
     }
     this.setData({ notLoggedIn: false });
+    this.loadFeedbackPending();
     if (!this._loaded) {
       this._loaded = true;
       this.loadEntries();
@@ -145,6 +235,7 @@ definePage({
       this.loadTests();
     } else if (dateChanged || this._needsRefresh) {
       this._needsRefresh = false;
+      this.setData({ timelineExpanded: false });
       this.loadEntries({ silent: true });
       this.loadTrends({ silent: true });
       this.loadTests({ silent: true });
@@ -153,6 +244,32 @@ definePage({
 
   onHide: function () {
     if (this._loaded) this._needsRefresh = true;
+    this.showTabBar();
+  },
+
+  loadFeedbackPending: function () {
+    var self = this;
+    this.setData({ pendingFeedbackLoading: true });
+    request({
+      base: 'advisory',
+      url: '/api/user/product-feedback/pending',
+      method: 'GET',
+      showError: false,
+    }).then(function (res) {
+      if (self._unloaded) return;
+      var items = (res && res.items) || [];
+      self.setData({
+        pendingFeedbackCount: Array.isArray(items) ? items.length : 0,
+        pendingFeedbackLoading: false,
+      });
+    }).catch(function () {
+      if (self._unloaded) return;
+      self.setData({ pendingFeedbackLoading: false });
+    });
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
     this.showTabBar();
   },
 
@@ -168,10 +285,6 @@ definePage({
         setTimeout(function () { self._loginOpening = false; }, 300);
       },
     });
-  },
-
-  onUnload: function () {
-    this.showTabBar();
   },
 
   hideTabBar: function () {
@@ -279,6 +392,7 @@ definePage({
         entriesHasMore: total !== null
           ? merged.length < total
           : !!pagination.hasMore,
+        timelineExpanded: false,
       });
       self.buildViews();
     }).catch(function () {
@@ -327,6 +441,7 @@ definePage({
           byDay[day] = { dateStr: day, iso: iso, score: data.scores[i], metricValues: {} };
         }
         byDay[day].score = data.scores[i];
+        byDay[day].iso = iso;
         metrics.forEach(function (metric) {
           byDay[day].metricValues[metric.key] = Array.isArray(metric.values) ? metric.values[i] : null;
         });
@@ -404,6 +519,7 @@ definePage({
     }).catch(function () {
       if (seq !== self._seq.tests) return;
       self.setData({ testsLoaded: true, testsError: !silent });
+      self.buildViews();
     });
   },
 
@@ -502,7 +618,10 @@ definePage({
   // --------------------------------------------------------------------------
 
   isAutoEntry: function (entry) {
-    return !!(entry && entry.note && entry.note.indexOf(AUTO_NOTE_PREFIX) === 0);
+    if (!entry) return false;
+    if (entry.source === 'auto') return true;
+    if (entry.source === 'manual') return false;
+    return !!(entry.note && entry.note.indexOf(AUTO_NOTE_PREFIX) === 0);
   },
 
   findManualEntry: function (dateStr) {
@@ -516,28 +635,10 @@ definePage({
   buildViews: function () {
     var self = this;
     var todayStr = this.data.todayStr;
+    var assetBase = this.data.assetBase;
 
-    // ---- 时间线：两类事件按日合并 ----
+    // ---- 测肤记录时间线（手机端仅展示测肤记录，与 H5 DiaryTimeline testsOnly 一致）----
     var byDay = {};
-    (this.data.entries || []).forEach(function (e) {
-      var day = e.date.slice(0, 10);
-      var auto = self.isAutoEntry(e);
-      var meta = STATE_META[e.skinState] || STATE_META.normal;
-      (byDay[day] = byDay[day] || []).push({
-        key: 'd' + e.id,
-        kind: 'diary',
-        id: e.id,
-        dateStr: day,
-        auto: auto,
-        skinState: e.skinState,
-        stateLabel: meta.label,
-        stateColor: meta.color,
-        tags: Array.isArray(e.tags) ? e.tags : [],
-        note: e.note || '',
-        // 主站写入窗口 [today-90, today]：窗口外的历史记录只可删除、不可编辑
-        canEdit: withinDays(day, todayStr, BACKFILL_DAYS),
-      });
-    });
     (this.data.tests || []).forEach(function (t) {
       var completedAt = t.completedAt || '';
       var date = new Date(completedAt);
@@ -553,62 +654,134 @@ definePage({
         || (ar.skinAnalysis && ar.skinAnalysis.typeLabel)
         || (ar.skinType && ar.skinType.typeLabel)
         || '');
+      var persona = v.persona || ar.persona || (ar.skinProfile && ar.skinProfile.persona) || '';
+      var accent = resolveAccent(persona, typeLabel);
+      var hasScore = score !== null && score > 0;
+      var toneClass = !hasScore
+        ? 'ar-tl-test-icon-none'
+        : score >= 80
+          ? 'ar-tl-test-icon-great'
+          : score >= 60
+            ? 'ar-tl-test-icon-mid'
+            : 'ar-tl-test-icon-low';
       (byDay[day] = byDay[day] || []).push({
         key: 't' + t.sessionId,
         kind: 'test',
         sessionId: t.sessionId,
         dateStr: day,
-        score: score,
+        completedAt: completedAt,
+        timeText: formatClock(completedAt),
+        score: hasScore ? score : null,
+        hasScore: hasScore,
         typeLabel: typeLabel,
-        topFinding: util.plainText(v.topFinding && v.topFinding.title ? v.topFinding.title : ''),
+        accent: accent || '',
+        iconBg: accent ? mixHex(accent, '#FBF8F1', 0.18) : '',
+        toneClass: toneClass,
       });
     });
 
+    var lastMonthKey = '';
     var groups = Object.keys(byDay).sort().reverse().map(function (day) {
-      var events = byDay[day];
-      var hasTest = events.some(function (ev) { return ev.kind === 'test'; });
-      // 同日已有测肤事件时隐藏自动日记（避免同一件事重复展示，与 H5 时间线口径一致）
-      if (hasTest) {
-        events = events.filter(function (ev) { return !(ev.kind === 'diary' && ev.auto); });
-      }
-      var hasManual = events.some(function (ev) { return ev.kind === 'diary' && !ev.auto; });
+      var events = byDay[day].slice().sort(function (a, b) {
+        return String(b.completedAt || '').localeCompare(String(a.completedAt || ''));
+      });
+      var monthKey = day.slice(0, 7);
+      var showMonth = monthKey !== lastMonthKey;
+      lastMonthKey = monthKey;
       return {
         dateStr: day,
-        label: day === todayStr ? '今天' : fmtDateLabel(day),
+        label: day === todayStr ? '今日' : parseInt(day.slice(8, 10), 10) + '日',
+        monthLabel: parseInt(day.slice(0, 4), 10) + ' 年 ' + parseInt(day.slice(5, 7), 10) + ' 月',
+        showMonth: showMonth,
         isToday: day === todayStr,
-        hasManual: hasManual,
-        canBackfill: !hasManual && withinDays(day, todayStr, BACKFILL_DAYS),
         events: events,
       };
-    }).filter(function (g) { return g.events.length > 0; });
+    });
 
-    // ---- 近 30 天打卡色带（含测肤自动记录的肌肤状态）----
-    var entryByDate = {};
+    // ---- 近 7 天手动打卡色格（测肤自动记录不计入打卡，与 H5 CheckInTrend 一致）----
+    var manualByDate = {};
     (this.data.entries || []).forEach(function (e) {
-      entryByDate[e.date.slice(0, 10)] = e;
+      if (self.isAutoEntry(e)) return;
+      if (!STATE_META[e.skinState]) return;
+      var day = e.date.slice(0, 10);
+      if (!manualByDate[day]) manualByDate[day] = e;
     });
     var band = [];
-    for (var i = 29; i >= 0; i--) {
+    var checkinCount = 0;
+    for (var i = 6; i >= 0; i--) {
       var date = addDays(todayStr, -i);
-      var entry = entryByDate[date];
-      var meta = entry ? (STATE_META[entry.skinState] || STATE_META.normal) : null;
+      var entry = manualByDate[date];
+      var meta = entry ? STATE_META[entry.skinState] : null;
+      if (meta) checkinCount += 1;
       band.push({
         date: date,
-        color: meta ? meta.color : '#efeae4',
+        dateLabel: fmtDateLabel(date),
+        shortLabel: parseInt(date.slice(5, 7), 10) + '/' + parseInt(date.slice(8, 10), 10),
+        color: meta ? meta.color : '',
         has: !!meta,
         isToday: i === 0,
+        stateKey: entry ? entry.skinState : '',
+        stateLabel: meta ? meta.label : '未打卡',
+        iconUrl: meta ? assetBase + '/mp-assets/icons/' + meta.icon + '.png' : '',
       });
     }
 
-    // ---- 今日手动打卡状态（自动记录不算打卡）----
+    // 近 30 天手动打卡数量：决定展示 7 天色格还是空态提示（H5 recentCheckInCount 口径）
+    var cutoff30 = addDays(todayStr, -29);
+    var recentCheckinCount = 0;
+    Object.keys(manualByDate).forEach(function (day) {
+      if (STATE_META[manualByDate[day].skinState] && day >= cutoff30 && day <= todayStr) {
+        recentCheckinCount += 1;
+      }
+    });
+
     var manualToday = this.findManualEntry(todayStr);
+    var summary = this.data.summary;
+    var summaryTestCount = summary && typeof summary.testCount === 'number'
+      ? summary.testCount
+      : (this.data.tests.length || this.data.testsTotal || 0);
+    var showCheckInSection = !!(summary && ((summary.totalCheckins || 0) > 0 || summaryTestCount > 0));
+    var nextCheckinPoints = summary
+      ? Math.min(Math.max((summary.currentStreak || 0) + 1, 0), 3)
+      : 1;
+
+    // 测肤记录分节图标底色取最近一次测肤派系主色
+    var latestAccent = '';
+    (this.data.tests || []).some(function (t) {
+      var ar = t.analysisResult || {};
+      var v = t.view || {};
+      var typeLabel = util.plainText(v.skinTypeLabel
+        || (ar.skinProfile && ar.skinProfile.typeLabel)
+        || (ar.skinAnalysis && ar.skinAnalysis.typeLabel)
+        || (ar.skinType && ar.skinType.typeLabel)
+        || '');
+      var persona = v.persona || ar.persona || (ar.skinProfile && ar.skinProfile.persona) || '';
+      var accent = resolveAccent(persona, typeLabel);
+      if (accent) {
+        latestAccent = accent;
+        return true;
+      }
+      return false;
+    });
+    var testAccentBg = mixHex(latestAccent || '#5B7CAE', '#FBF8F1', 0.18);
+
+    var isEmpty = !this.data.loading && !this.data.loadError && !!this.data.testsLoaded &&
+      !this.data.testsError && (this.data.entries || []).length === 0 && (this.data.tests || []).length === 0;
 
     this.setData({
       timeline: groups,
+      timelineHiddenCount: Math.max(0, groups.length - 3),
       band: band,
+      checkinCount: checkinCount,
+      recentCheckinCount: recentCheckinCount,
+      activeBand: null,
       manualToday: manualToday
         ? { dateStr: todayStr, stateLabel: (STATE_META[manualToday.skinState] || STATE_META.normal).label }
         : null,
+      showCheckInSection: showCheckInSection,
+      nextCheckinPoints: nextCheckinPoints,
+      testAccentBg: testAccentBg,
+      isEmpty: isEmpty,
     });
   },
 
@@ -634,55 +807,150 @@ definePage({
     var self = this;
     var days = this._trendDays || [];
     if (days.length < 2) return;
-    var todayStr = this.data.todayStr;
     var range = this.data.trendRange;
-    var cutoff = addDays(todayStr, -(range - 1));
-    var win = days.filter(function (d) { return d.dateStr >= cutoff; });
+    // 与 H5 DiaryPanel 一致：按滚动时间窗口（当前时间往前 N×24h）过滤
+    var cutoffMs = Date.now() - range * 86400000;
+    var win = days.filter(function (d) {
+      var time = new Date(d.iso).getTime();
+      return isFinite(time) && time >= cutoffMs;
+    });
     var key = self.data.trendMetric || 'overall';
-    var metric = (self._trendMetrics || []).filter(function (item) { return item.key === key; })[0];
+    var metrics = self._trendMetrics || [];
+    var metric = metrics.filter(function (item) { return item.key === key; })[0];
     var label = metric ? metric.label : '综合评分';
+    var labels = metrics.map(function (item) { return item.label; });
+    var metricIndex = 0;
+    for (var mi = 0; mi < metrics.length; mi++) {
+      if (metrics[mi].key === key) {
+        metricIndex = mi;
+        break;
+      }
+    }
     var points = win.map(function (day) {
       var value = key === 'overall' ? day.score : day.metricValues[key];
-      return typeof value === 'number' ? { iso: day.iso, value: value } : null;
+      return typeof value === 'number'
+        ? { iso: day.iso, dateStr: day.dateStr || util.clientDateStr(new Date(day.iso)), value: value }
+        : null;
     }).filter(Boolean);
     if (points.length < 2) {
-      self.setData({ rangeEmpty: true, trendSummary: null });
+      self._trendView = { points: [], dates: [], activeIndex: null, width: 0, height: 0 };
+      self.setData({
+        rangeEmpty: true,
+        trendSummary: null,
+        activeTrendPoint: null,
+        trendMetricLabel: label,
+        trendMetricLabels: labels,
+        trendMetricIndex: metricIndex,
+        hasTrendMetricSelect: labels.length > 1,
+      });
       return;
     }
     var latestPoint = points[points.length - 1];
     var previousPoint = points[points.length - 2];
     var latest = Math.round(latestPoint.value);
     var delta = Math.round((latestPoint.value - previousPoint.value) * 10) / 10;
-    // 与 H5 一致：最近一次对比上一次，而不是对比窗口首日
+    self._trendView = {
+      points: points.map(function (point, index) {
+        return {
+          index: index,
+          iso: point.iso,
+          dateStr: point.dateStr,
+          rawValue: point.value,
+          value: Math.round(point.value),
+        };
+      }),
+      dates: points.map(function (point) { return point.iso; }),
+      activeIndex: null,
+      width: 0,
+      height: 0,
+    };
     self.setData({
       rangeEmpty: false,
+      trendMetricLabel: label,
+      trendMetricLabels: labels,
+      trendMetricIndex: metricIndex,
+      hasTrendMetricSelect: labels.length > 1,
+      activeTrendPoint: null,
       trendSummary: {
         label: label,
         latest: latest,
-        deltaText: delta > 0 ? '较上次 +' + delta : delta < 0 ? '较上次 ' + delta : '较上次基本持平',
-        deltaUp: delta > 0,
-        deltaDown: delta < 0,
+        deltaValue: delta,
+        deltaText: delta > 0 ? '较上次 +' + delta : delta < 0 ? '较上次 ' + delta : '',
+        deltaShow: delta !== 0,
+        deltaUp: delta > 2,
+        deltaDown: delta < -2,
+        deltaPositive: delta > 0,
+        deltaNegative: delta < 0,
       },
     }, function () {
-      self.drawTrendCanvas(points);
+      self.drawTrendCanvas(self._trendView.points.map(function (point) {
+        return { iso: point.iso, value: point.rawValue };
+      }));
     });
   },
 
+  onTrendMetricPick: function (e) {
+    var index = Number(e && e.detail ? e.detail.value : 0) || 0;
+    var metrics = this.data.trendMetrics || [];
+    var picked = metrics[index];
+    if (!picked || picked.key === this.data.trendMetric) return;
+    this.setData({ trendMetric: picked.key });
+    this.applyTrendRange();
+  },
+
+  onTrendTouch: function (e) {
+    var touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (!touch || !this._trendView || !this._trendView.dates || this._trendView.dates.length < 2) return;
+    var clientX = typeof touch.clientX === 'number'
+      ? touch.clientX
+      : (typeof touch.pageX === 'number' ? touch.pageX : null);
+    if (clientX === null) return;
+    var self = this;
+    this.createSelectorQuery().in(this).select('#trendCanvas').boundingClientRect(function (rect) {
+      if (!rect || !self._trendView) return;
+      var index = trend.pickNearestIndex(clientX - rect.left, rect.width, self._trendView.dates);
+      if (index < 0) return;
+      var next = self._trendView.activeIndex === index ? null : index;
+      self._trendView.activeIndex = next;
+      var activePoint = null;
+      if (next !== null && self._trendView.points[next]) {
+        var point = self._trendView.points[next];
+        activePoint = {
+          index: next,
+          dateLabel: trend.fmtMonthDay(point.iso),
+          score: Math.round(point.rawValue),
+        };
+      }
+      self.setData({ activeTrendPoint: activePoint });
+      self.drawTrendCanvas(self._trendView.points.map(function (point) {
+        return { iso: point.iso, value: point.rawValue };
+      }));
+    }).exec();
+  },
+
   drawTrendCanvas: function (points) {
+    var self = this;
     wx.createSelectorQuery().in(this)
       .select('#trendCanvas')
       .fields({ node: true, size: true })
       .exec(function (res) {
         var node = res && res[0] && res[0].node;
         if (!node) return;
+        var width = res[0].width || 0;
+        var height = res[0].height || 0;
+        if (self._trendView) {
+          self._trendView.width = width;
+          self._trendView.height = height;
+        }
         var info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
         trend.drawTrend(
           node,
-          res[0].width,
-          res[0].height,
+          width,
+          height,
           info.pixelRatio || 2,
           points.map(function (point) { return point.iso; }),
-          points.map(function (point) { return point.value; })
+          points.map(function (point) { return point.value; }),
+          { activeIndex: self._trendView ? self._trendView.activeIndex : null }
         );
       });
   },
@@ -701,8 +969,16 @@ definePage({
     account.toast('最多选择 ' + max + ' 个标签');
   },
 
+  onClearFormTags: function () {
+    this.setData({
+      formTags: [],
+      skinTagOptions: buildTagOptions(SKIN_TAGS, []),
+      situationTagOptions: buildTagOptions(SITUATION_TAGS, []),
+    });
+  },
+
   refreshToday: function () {
-    var todayStr = util.clientDateStr(new Date());
+    var todayStr = businessDate.todayStr();
     if (todayStr !== this.data.todayStr) {
       this._todayStr = todayStr;
       this.setData({ todayStr: todayStr, minDate: addDays(todayStr, -BACKFILL_DAYS) });
@@ -752,13 +1028,31 @@ definePage({
 
   applyFormForDate: function (dateStr, existing) {
     var tags = existing && Array.isArray(existing.tags) ? existing.tags.slice(0, MAX_TAGS) : [];
+    var today = this.data.todayStr || businessDate.todayStr();
+    var currentStreak = this.data.summary && typeof this.data.summary.currentStreak === 'number'
+      ? this.data.summary.currentStreak
+      : 0;
+    var reward = 0;
+    if (!existing && dateStr === today) {
+      reward = Math.min(Math.max(currentStreak + 1, 0), 3);
+    }
+    var isTodayTarget = dateStr === today;
+    var targetLabel = fmtDateLabel(dateStr);
+    var formTitle = existing
+      ? (isTodayTarget ? '编辑今日记录' : '编辑记录 · ' + targetLabel)
+      : (isTodayTarget ? '今日打卡' : '补打卡 · ' + targetLabel);
     this.setData({
+      formTitle: formTitle,
       formDate: dateStr,
-      formDateLabel: dateStr === this.data.todayStr ? '今天' : fmtDateLabel(dateStr),
+      formDateLabel: isTodayTarget ? '今天' : targetLabel,
       formState: existing && STATE_META[existing.skinState] ? existing.skinState : 'good',
       formTags: tags,
+      skinTagOptions: buildTagOptions(SKIN_TAGS, tags),
+      situationTagOptions: buildTagOptions(SITUATION_TAGS, tags),
       formNote: existing ? (existing.note || '') : '',
       formIsEdit: !!existing,
+      formReward: reward,
+      formIsBackfill: dateStr < today,
     });
   },
 
@@ -793,8 +1087,31 @@ definePage({
   },
 
   onFormStateChange: function (event) {
-    var value = event && event.detail ? event.detail.value : '';
+    var value = (event && event.detail && event.detail.value) ||
+      (event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.value) ||
+      '';
     if (STATE_META[value]) this.setData({ formState: value });
+  },
+
+  onFormTagTap: function (e) {
+    var tag = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.tag : '';
+    if (!tag) return;
+    var tags = (this.data.formTags || []).slice();
+    var index = tags.indexOf(tag);
+    if (index >= 0) {
+      tags.splice(index, 1);
+    } else {
+      if (tags.length >= MAX_TAGS) {
+        account.toast('最多选择 ' + MAX_TAGS + ' 个标签');
+        return;
+      }
+      tags.push(tag);
+    }
+    this.setData({
+      formTags: tags,
+      skinTagOptions: buildTagOptions(SKIN_TAGS, tags),
+      situationTagOptions: buildTagOptions(SITUATION_TAGS, tags),
+    });
   },
 
   onFormNote: function (e) {
@@ -852,10 +1169,13 @@ definePage({
         self.setData({ entries: list });
       }
       var granted = res && res.points && res.points.granted;
-      wx.showToast({
-        title: granted ? '打卡成功 +' + granted + ' 积分' : (self.data.formIsEdit ? '已保存' : '打卡成功'),
-        icon: 'none',
-      });
+      var savedDate = self.data.formDate;
+      var todayNow = self.data.todayStr || businessDate.todayStr();
+      var toastTitle = '打卡成功';
+      if (granted) toastTitle = '打卡成功 +' + granted + ' 积分';
+      else if (self.data.formIsEdit) toastTitle = '已保存';
+      else if (savedDate < todayNow) toastTitle = '已补打卡 ' + fmtDateLabel(savedDate);
+      wx.showToast({ title: toastTitle, icon: 'none' });
       self.reloadEntries();
     }).catch(function (err) {
       self._submitting = false;
@@ -871,7 +1191,7 @@ definePage({
       title: '删除打卡记录',
       content: '删除这天的打卡记录？',
       confirmText: '删除',
-      confirmColor: '#c25450',
+      confirmColor: '#A33A36',
       success: function (res) {
         if (!res.confirm || self._submitting) return;
         self._submitting = true;
@@ -936,7 +1256,41 @@ definePage({
   onOpenTest: function (e) {
     var sessionId = e.currentTarget.dataset.session;
     if (!sessionId) return;
-    wx.navigateTo({ url: '/pages/result/result?sessionId=' + sessionId });
+    wx.navigateTo({ url: '/pages/result/result?sessionId=' + sessionId + '&view=report' });
+  },
+
+  onBandTap: function (e) {
+    var dateStr = e.currentTarget.dataset.date;
+    /** @type {any} */
+    var day = null;
+    (this.data.band || []).forEach(function (item) {
+      if (item.date === dateStr) day = item;
+    });
+    if (!day) return;
+    if (!day.has && day.isToday) {
+      this.openCheckIn({ currentTarget: { dataset: { date: this.data.todayStr } } });
+      return;
+    }
+    var active = /** @type {any} */ (this.data.activeBand);
+    this.setData({
+      activeBand: active && active.date === day.date ? null : day,
+    });
+  },
+
+  onExpandTimeline: function () {
+    if (this.data.loadingMore) return;
+    this.setData({ timelineExpanded: true });
+    this.onLoadMore();
+  },
+
+  onGoQuestionnaire: function () {
+    if (!getApp().hasPrivacyConsentForCurrentUser || !getApp().hasPrivacyConsentForCurrentUser()) {
+      wx.reLaunch({ url: '/pages/index/index' });
+      return;
+    }
+    subscribe.requestSubscription(function () {
+      wx.navigateTo({ url: '/pages/questionnaire/questionnaire' });
+    });
   },
 
   onGoHistory: function () {

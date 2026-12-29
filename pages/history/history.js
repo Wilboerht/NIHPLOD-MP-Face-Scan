@@ -1,17 +1,100 @@
+var config = require('../../config.js');
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var subscribe = require('../../utils/subscribe.js');
+var personaUtil = require('../../utils/persona.js');
+var navMetrics = require('../../utils/nav-metrics.js');
 var definePage = require('../../utils/page.js').definePage;
 
-var PAGE_SIZE = 20;
+var PAGE_SIZE = 50;
+var FACTION_KEYS = ['sensitive', 'minimalist', 'luxury', 'ageless', 'desert', 'oily', 'combination', 'guardian'];
+
+function hexToRgb(hex) {
+  var value = String(hex || '').replace('#', '');
+  if (value.length === 3) {
+    value = value[0] + value[0] + value[1] + value[1] + value[2] + value[2];
+  }
+  if (value.length !== 6) return null;
+  var num = parseInt(value, 16);
+  if (isNaN(num)) return null;
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+function mixHex(baseHex, mixHexValue, weight) {
+  var a = hexToRgb(baseHex);
+  var b = hexToRgb(mixHexValue);
+  if (!a || !b) return '';
+  var w = Math.max(0, Math.min(1, weight));
+  var parts = [0, 1, 2].map(function (i) {
+    return Math.round(a[i] * w + b[i] * (1 - w));
+  });
+  return 'rgb(' + parts[0] + ',' + parts[1] + ',' + parts[2] + ')';
+}
+
+function resolveAccent(persona, rawType) {
+  if (persona && FACTION_KEYS.indexOf(persona) >= 0) {
+    return personaUtil.getFaction(persona).accent;
+  }
+  var raw = String(rawType || '').toLowerCase();
+  if (!raw) return '';
+  if (/sensitive|敏感/.test(raw)) return personaUtil.getFaction('sensitive').accent;
+  if (/combination|mixed|combo|混合/.test(raw)) return personaUtil.getFaction('combination').accent;
+  if (/dry|干/.test(raw)) return personaUtil.getFaction('desert').accent;
+  if (/oily|油/.test(raw)) return personaUtil.getFaction('oily').accent;
+  if (/normal|中性|正常/.test(raw)) return personaUtil.getFaction('guardian').accent;
+  return '';
+}
+
+function formatClock(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function buildGroups(items) {
+  var groups = [];
+  var lastKey = '';
+  var lastMonthKey = '';
+  (items || []).forEach(function (item) {
+    var d = new Date(item.completedAt);
+    var valid = !isNaN(d.getTime());
+    var year = valid ? d.getFullYear() : 0;
+    var month = valid ? d.getMonth() + 1 : 0;
+    var day = valid ? d.getDate() : 0;
+    var key = year + '-' + month + '-' + day;
+    var monthKey = year + '-' + month;
+    if (key !== lastKey) {
+      groups.push({
+        key: key,
+        dayLabel: valid ? day + '日' : '—',
+        monthKey: monthKey,
+        monthLabel: valid ? year + ' 年 ' + month + ' 月' : '',
+        showMonth: monthKey !== lastMonthKey,
+        sessions: [],
+      });
+      lastKey = key;
+      lastMonthKey = monthKey;
+    }
+    groups[groups.length - 1].sessions.push(item);
+  });
+  return groups;
+}
 
 definePage({
   data: {
+    assetBase: config.ADVISORY_BASE_URL,
+    statusBarHeight: 20,
+    navBarHeight: 44,
+    contentTop: 64,
     loading: true,
     loadError: '',
+    authExpired: false,
     notLoggedIn: false,
     list: [],
+    groups: [],
+    total: 0,
     page: 1,
     totalPages: 1,
     hasMore: true,
@@ -22,12 +105,18 @@ definePage({
     this._loaded = false;
     this._fetchSeq = 0;
     this._refreshing = false;
+    var metrics = navMetrics.getNavMetrics();
+    this.setData({
+      statusBarHeight: metrics.statusBarHeight,
+      navBarHeight: metrics.navBarHeight,
+      contentTop: metrics.headerHeight,
+    });
   },
 
   onShow: function () {
     if (!auth.isLoggedIn()) {
       this._loaded = false;
-      this.setData({ loading: false, notLoggedIn: true, list: [] });
+      this.setData({ loading: false, notLoggedIn: true, authExpired: false, list: [], groups: [] });
       return;
     }
     this.setData({ notLoggedIn: false });
@@ -46,15 +135,13 @@ definePage({
     if (this._loaded) this._needsRefresh = true;
   },
 
-  // GET /api/advisor/history?limit=&lite=1&view=1[&before=]
-  // 追加加载用 completedAt 游标，避免 offset 分页在新增/归档时重复或漏记录
   fetchHistory: function (page, options) {
     var self = this;
     var isFirst = page === 1;
     var silent = !!(options && options.silent);
     var seq = ++self._fetchSeq;
     if (isFirst) self._refreshing = silent;
-    if (isFirst && !silent) self.setData({ loading: true, loadError: '' });
+    if (isFirst && !silent) self.setData({ loading: true, loadError: '', authExpired: false });
     else if (!isFirst) self.setData({ loadingMore: true });
 
     var url = '/api/advisor/history?page=' + page + '&limit=' + PAGE_SIZE + '&lite=1&view=1';
@@ -78,13 +165,41 @@ definePage({
           || (ar.skinAnalysis && ar.skinAnalysis.typeLabel)
           || (ar.skinType && ar.skinType.typeLabel)
           || '';
+        var persona = v.persona || ar.persona || (ar.skinProfile && ar.skinProfile.persona) || '';
+        var score = typeof v.overallScore === 'number' ? Math.round(v.overallScore) : legacyScore;
+        var hasScore = typeof score === 'number' && score > 0;
+        var typeLabel = util.plainText(v.skinTypeLabel || legacyType);
+        var accent = resolveAccent(persona, typeLabel);
+        var circleBg;
+        var circleColor;
+        if (accent) {
+          circleBg = mixHex(accent, '#FBF8F1', 0.2);
+          circleColor = mixHex(accent, '#173E55', 0.34);
+        } else if (!hasScore) {
+          circleBg = 'rgba(255,255,255,0.75)';
+          circleColor = 'rgba(23,62,85,0.7)';
+        } else if (score >= 80) {
+          circleBg = 'rgba(61,122,77,0.15)';
+          circleColor = '#3D7A4D';
+        } else if (score >= 60) {
+          circleBg = 'rgba(176,106,59,0.2)';
+          circleColor = '#6F5A41';
+        } else {
+          circleBg = 'rgba(212,76,71,0.1)';
+          circleColor = '#D44C47';
+        }
         return {
           sessionId: s.sessionId,
           completedAt: s.completedAt,
-          timeText: util.formatTime(s.completedAt),
-          score: typeof v.overallScore === 'number' ? Math.round(v.overallScore) : legacyScore,
-          typeLabel: util.plainText(v.skinTypeLabel || legacyType),
+          timeText: formatClock(s.completedAt),
+          score: score,
+          hasScore: hasScore,
+          typeLabel: typeLabel,
           topFinding: util.plainText(v.topFinding && v.topFinding.title ? v.topFinding.title : ''),
+          accentBar: accent || '#DCD8CE',
+          circleBg: circleBg,
+          circleColor: circleColor,
+          badgeIcon: accent ? 'scan-face-charcoal' : 'scan-face-ink',
         };
       });
 
@@ -93,7 +208,6 @@ definePage({
       var merged;
       if (isFirst) {
         if (silent && !(items.length === 0 && total === 0)) {
-          // 静默刷新保留已加载的更早分页，避免从详情页返回后列表被重置
           var freshIds = {};
           items.forEach(function (item) { freshIds[item.sessionId] = true; });
           var older = self.data.list.filter(function (item) {
@@ -125,7 +239,10 @@ definePage({
         loading: false,
         loadingMore: false,
         loadError: '',
+        authExpired: false,
         list: merged,
+        groups: buildGroups(merged),
+        total: total !== null ? total : merged.length,
         page: isFirst ? (silent ? Math.max(1, self.data.page) : 1) : self.data.page + 1,
         totalPages: pagination.totalPages || self.data.totalPages,
         hasMore: total !== null ? merged.length < total : items.length >= PAGE_SIZE,
@@ -133,6 +250,10 @@ definePage({
     }).catch(function (err) {
       if (seq !== self._fetchSeq) return;
       self._refreshing = false;
+      if (err && err.statusCode === 401) {
+        self.setData({ loading: false, loadingMore: false, authExpired: true });
+        return;
+      }
       self.setData({
         loading: false,
         loadingMore: false,
@@ -165,7 +286,15 @@ definePage({
 
   onItemTap: function (e) {
     var sessionId = e.currentTarget.dataset.sessionId;
-    wx.navigateTo({ url: '/pages/result/result?sessionId=' + sessionId });
+    wx.navigateTo({ url: '/pages/result/result?sessionId=' + sessionId + '&view=report' });
+  },
+
+  onBack: function () {
+    wx.navigateBack({
+      fail: function () {
+        wx.switchTab({ url: '/pages/archive/archive' });
+      },
+    });
   },
 
   onGoLogin: function () {

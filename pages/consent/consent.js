@@ -5,7 +5,11 @@ var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var definePage = require('../../utils/page.js').definePage;
 
-var ADVISOR_LEVELS = { SILVER: true, GOLD: true, DIAMOND: true, ADVANCED: true };
+var ADVISOR_LEVELS = { SILVER: true, GOLD: true, DIAMOND: true };
+
+function normalizeMembershipLevel(level) {
+  return level === 'ADVANCED' ? 'GOLD' : level;
+}
 
 definePage({
   data: {
@@ -52,7 +56,7 @@ definePage({
           ? (labels.length ? '待同意：' + labels.join('、') : '待同意')
           : '已同意',
         aiVisible: !!(ai && (ai.granted || ai.required || ai.notice || ai.version)) ||
-          !!ADVISOR_LEVELS[user.membershipLevel],
+          !!ADVISOR_LEVELS[normalizeMembershipLevel(user.membershipLevel || '')],
         aiGranted: !!(ai && ai.granted),
         aiVersion: (ai && ai.version) || '',
         aiGrantedAtText: ai && ai.grantedAt ? util.formatTime(ai.grantedAt) : '',
@@ -92,14 +96,6 @@ definePage({
   },
 
   onOpenPrivacy: function () {
-    if (wx.openPrivacyContract) {
-      wx.openPrivacyContract({
-        fail: function () {
-          wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
-        },
-      });
-      return;
-    }
     wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
   },
 

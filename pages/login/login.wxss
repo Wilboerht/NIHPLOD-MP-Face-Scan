@@ -1,86 +1,388 @@
-.login-page {
-  padding-top: 56rpx;
+page {
+  background-color: #FBF8F1;
 }
 
-.logo-area {
-  text-align: center;
-  margin-bottom: 40rpx;
+.lg-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #FBF8F1;
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
+  box-sizing: border-box;
 }
 
-.login-logo {
-  width: 320rpx;
-  height: 90rpx;
-  margin: 0 auto;
+/* 顶部导航：与小程序原生导航栏同高，Logo 居中、返回键与胶囊对齐 */
+.lg-topbar {
+  flex-shrink: 0;
+  background: #FBF8F1;
 }
 
-.value-card {
-  padding: 8rpx 28rpx;
-  margin-bottom: 32rpx;
-}
-
-.value-row {
+.lg-topbar-inner {
   position: relative;
-  padding: 14rpx 0 14rpx 24rpx;
-  font-size: 26rpx;
-  color: var(--color-text-secondary);
-}
-
-.value-row::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 27rpx;
-  width: 8rpx;
-  height: 8rpx;
-  border-radius: 50%;
-  background: var(--color-primary);
-}
-
-.tip {
-  font-size: 26rpx;
-  color: var(--color-muted-strong);
-  margin-top: 20rpx;
-}
-
-.protocol {
-  text-align: center;
-  margin-top: 40rpx;
-}
-
-.protocol-link {
-  color: var(--color-primary-strong);
-}
-
-.bind-tip {
-  text-align: center;
-  margin-bottom: 48rpx;
-}
-
-.bind-title {
-  font-size: 36rpx;
-  font-weight: 600;
-  margin-bottom: 16rpx;
-}
-
-.bind-desc {
-  font-size: 26rpx;
-  color: var(--color-muted-strong);
-  line-height: 1.6;
-}
-
-.skip {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 88rpx;
-  margin-top: 16rpx;
-  font-size: 26rpx;
+  height: 44px;
+  padding: 0 16px;
+  box-sizing: border-box;
 }
 
-.bind-sms { margin-top: 36rpx; padding-top: 28rpx; border-top: 1rpx solid var(--color-border); }
-.bind-sms-title { font-size: 24rpx; color: var(--color-muted-strong); margin-bottom: 18rpx; text-align: center; }
-.sms-input { width: 100%; height: 80rpx; padding: 0 24rpx; border-radius: 16rpx; background: var(--color-primary-soft); font-size: 28rpx; box-sizing: border-box; }
-.sms-row { display: flex; gap: 16rpx; margin-top: 16rpx; align-items: center; }
-.sms-code { flex: 1; }
-.sms-send { min-width: 190rpx; height: 80rpx; line-height: 80rpx; font-size: 24rpx; }
-.sms-bind { margin-top: 20rpx; }
+.lg-back {
+  position: absolute;
+  left: 4px;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 100%;
+}
+
+.lg-back-hover {
+  opacity: 0.6;
+}
+
+.lg-back-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.lg-logo {
+  width: 120px;
+  height: 30px;
+}
+
+.lg-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 20px 24px 8px;
+  box-sizing: border-box;
+}
+
+.lg-main-center {
+  justify-content: center;
+}
+
+.lg-header {
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.lg-title {
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--brand-charcoal);
+}
+
+.lg-desc {
+  margin-top: 8px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--brand-ink-soft);
+}
+
+.lg-notice {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  border-radius: 14px;
+  background: rgba(245, 240, 231, 0.65);
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--brand-ink-soft);
+}
+
+/* 账户登录表单（对齐官网移动端登录表单） */
+.lg-form {
+  width: 100%;
+}
+
+
+
+.lg-field + .lg-field {
+  margin-top: 16px;
+}
+
+.lg-label {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--brand-ink-soft);
+}
+
+.lg-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 14px;
+  background: rgba(245, 240, 231, 0.45);
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.lg-ph {
+  color: rgba(79, 107, 122, 0.55);
+  font-family: var(--font-light);
+  font-weight: 400;
+}
+
+.lg-code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lg-code-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lg-form .lg-code-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: 44px;
+  margin: 0;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--brand-charcoal);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.lg-form .lg-code-btn::after {
+  border: none;
+}
+
+.lg-form .lg-code-btn[disabled] {
+  opacity: 0.5;
+}
+
+/* 协议勾选 */
+.lg-agreement {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.lg-agreement-first {
+  margin-top: 0;
+}
+
+/* 登录方式切换：主站同款「切换图标 + 文字」轻量文字按钮 */
+.lg-method-row {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0;
+}
+
+.lg-agreement + .lg-agree-error {
+  margin-bottom: 0;
+}
+
+.lg-method-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  margin-left: 0;
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1;
+  color: var(--brand-ink-soft);
+  box-sizing: border-box;
+}
+
+.lg-method-toggle-active {
+  color: var(--brand-charcoal);
+}
+
+.lg-method-icon {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  opacity: 0.85;
+}
+
+.lg-method-toggle-active .lg-method-icon {
+  opacity: 1;
+}
+
+.lg-agree-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: -5px;
+  margin-top: -3px;
+  box-sizing: border-box;
+}
+
+.lg-agree-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid rgba(139, 115, 85, 0.45);
+  border-radius: 50%;
+  background: transparent;
+  box-sizing: border-box;
+}
+
+.lg-agree-box-on {
+  border-color: var(--brand-bronze-dark);
+  background: var(--brand-bronze-dark);
+}
+
+.lg-agree-check {
+  width: 10px;
+  height: 10px;
+}
+
+.lg-agree-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+  color: rgba(23, 62, 85, 0.7);
+}
+
+.lg-protocol-link {
+  font-family: var(--font-regular);
+  color: var(--brand-charcoal);
+  text-decoration: underline;
+  text-decoration-color: rgba(23, 62, 85, 0.2);
+  text-underline-offset: 2px;
+}
+
+.lg-agreement-error .lg-agree-box {
+  border-color: var(--brand-danger);
+}
+
+.lg-agree-error {
+  margin-top: 6px;
+  padding-left: 26px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--brand-danger-strong);
+}
+
+.lg-form-error {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(212, 76, 71, 0.08);
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--brand-danger-strong);
+}
+
+/* 主按钮（官网移动端浅底胶囊） */
+.lg-main .lg-login-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 44px;
+  margin: 20px 0 0;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0 20px;
+  border: none;
+  border-radius: 999px;
+  background: var(--brand-selected);
+  box-shadow: none;
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 13.5px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.lg-main .lg-login-btn::after {
+  border: none;
+}
+
+.lg-main .lg-login-btn[disabled] {
+  opacity: 0.5;
+}
+
+.lg-btn-hover {
+  opacity: 0.85;
+}
+
+.lg-hover {
+  opacity: 0.7;
+}
+
+.lg-footnote {
+  margin-top: 0;
+  text-align: center;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: rgba(79, 107, 122, 0.8);
+}
+
+
+
+.lg-copyright {
+  flex-shrink: 0;
+  padding: 4px 24px calc(12px + env(safe-area-inset-bottom));
+  text-align: center;
+  font-family: var(--font-regular);
+  font-weight: 400;
+  font-size: 10px;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  color: var(--brand-charcoal-light);
+}

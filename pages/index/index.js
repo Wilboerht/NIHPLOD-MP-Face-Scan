@@ -1,32 +1,46 @@
 var config = require('../../config.js');
 var auth = require('../../utils/auth.js');
+var request = require('../../utils/request.js').request;
 var subscribe = require('../../utils/subscribe.js');
 var analytics = require('../../utils/analytics.js');
-var reportView = require('../../utils/report-view.js');
-var util = require('../../utils/util.js');
+var navMetrics = require('../../utils/nav-metrics.js');
 var definePage = require('../../utils/page.js').definePage;
+
+var DESIGN_WIDTH = 430;
+var DESIGN_HEIGHT = 716;
+var PHONE_CONTENT_HEIGHT_RATIO = 0.81;
+var CONTENT_SAFE_RATIO = 0.92;
+var CONTENT_CENTER_OFFSET_RATIO = 0.01;
 
 definePage({
   data: {
-    isLoggedIn: false,
-    user: null,
+    assetBase: config.ADVISORY_BASE_URL,
     statusBarHeight: 20,
+    headerHeight: 64,
     privacyReady: false,
     privacyChecking: true,
-    prepOpen: false,
+    starting: false,
     showConsentSheet: false,
     consentTerms: false,
     consentSensitive: false,
-    latestReport: null,
+    showGiftSheet: false,
+    heroReady: false,
+    heroLeft: 0,
+    heroTop: 0,
+    heroScale: 1,
+    centerLeft: 44,
+    centerWidth: 386,
   },
 
   onLoad: function () {
     this._starting = false;
     this._startAfterLogin = false;
     this._privacyOwnerId = undefined;
-    // index.json 的 navigationStyle: custom：取状态栏高度做导航栏占位
-    var info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-    this.setData({ statusBarHeight: (info && info.statusBarHeight) || 20 });
+    var metrics = navMetrics.getNavMetrics();
+    this.setData({
+      statusBarHeight: metrics.statusBarHeight,
+      headerHeight: metrics.headerHeight,
+    });
     if (!this._analyticsStarted) {
       this._analyticsStarted = true;
       analytics.startNewFlow();
@@ -34,19 +48,48 @@ definePage({
     }
   },
 
+  onReady: function () {
+    this.measureHero();
+  },
+
+  onResize: function () {
+    var self = this;
+    if (this._resizeTimer) clearTimeout(this._resizeTimer);
+    this._resizeTimer = setTimeout(function () {
+      self.measureHero();
+    }, 80);
+  },
+
   onShow: function () {
-    if (this.data.showConsentSheet) this.hideTabBar();
+    this._starting = false;
+    if (this.data.starting) this.setData({ starting: false });
+    if (this.data.showConsentSheet || this.data.showGiftSheet) this.hideTabBar();
     else this.showTabBar();
     var app = getApp();
     if (app && app.hasPrivacyConsentForCurrentUser && app.hasPrivacyConsentForCurrentUser()) {
       this.setData({ privacyReady: true, privacyChecking: false });
     }
-    this.setData({
-      isLoggedIn: auth.isLoggedIn(),
-      user: auth.getUser(),
-    });
+    try {
+      if (wx.getStorageSync('mp_force_consent_prompt') === '1') {
+        wx.removeStorageSync('mp_force_consent_prompt');
+        if (!(app && app.hasPrivacyConsentForCurrentUser && app.hasPrivacyConsentForCurrentUser())) {
+          this.openConsentSheet();
+        }
+      }
+    } catch (e) {}
+    try {
+      if (wx.getStorageSync('mp_home_autostart') === '1') {
+        wx.removeStorageSync('mp_home_autostart');
+        this._autoStart = true;
+      }
+    } catch (e) {}
     this.refreshPrivacy();
-    this.loadLatestReport();
+    if (!this.data.heroReady) {
+      var self = this;
+      wx.nextTick(function () {
+        self.measureHero();
+      });
+    }
   },
 
   onHide: function () {
@@ -54,7 +97,42 @@ definePage({
   },
 
   onUnload: function () {
+    this._unloaded = true;
+    if (this._resizeTimer) clearTimeout(this._resizeTimer);
     this.showTabBar();
+  },
+
+  measureHero: function () {
+    var self = this;
+    if (this._unloaded) return;
+    var query = this.createSelectorQuery();
+    query.select('#homeMain').boundingClientRect(function (rect) {
+      if (self._unloaded) return;
+      var info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      var width = rect && rect.width ? rect.width : (info && info.windowWidth) || 375;
+      var height = rect && rect.height ? rect.height : Math.max(360, ((info && info.windowHeight) || 667) - self.data.statusBarHeight - 64 - 70);
+      var scale = Math.min(
+        width / DESIGN_WIDTH,
+        (height * CONTENT_SAFE_RATIO) / (DESIGN_HEIGHT * PHONE_CONTENT_HEIGHT_RATIO),
+        1.5
+      );
+      if (!isFinite(scale) || scale <= 0) scale = width / DESIGN_WIDTH;
+      var offset = CONTENT_CENTER_OFFSET_RATIO * DESIGN_HEIGHT * scale;
+      var left = (width - DESIGN_WIDTH * scale) / 2;
+      var top = height / 2 - offset - (DESIGN_HEIGHT * scale) / 2;
+      var extra = Math.max(0, width / scale - DESIGN_WIDTH);
+      var centerLeft = 40 / scale;
+      var centerWidth = DESIGN_WIDTH + extra - centerLeft;
+      self.setData({
+        heroReady: true,
+        heroLeft: Math.round(left * 100) / 100,
+        heroTop: Math.round(top * 100) / 100,
+        heroScale: Math.round(scale * 10000) / 10000,
+        centerLeft: Math.round(centerLeft * 100) / 100,
+        centerWidth: Math.round(centerWidth * 100) / 100,
+      });
+    });
+    query.exec();
   },
 
   hideTabBar: function () {
@@ -67,7 +145,6 @@ definePage({
     wx.showTabBar({ animation: false, fail: function () {} });
   },
 
-  // 查询微信侧隐私授权 + 服务端同意状态；官方隐私弹窗只在实际开始测肤时触发
   refreshPrivacy: function () {
     var self = this;
     var app = getApp();
@@ -81,6 +158,10 @@ definePage({
       if (self._unloaded) return;
       self.setData({ privacyReady: ready, privacyChecking: false });
       self.maybeResumeStart();
+      if (self._autoStart) {
+        self._autoStart = false;
+        self.onStart();
+      }
     };
 
     if (app && app.refreshPrivacyAuthorization) {
@@ -104,41 +185,6 @@ definePage({
     finish(true);
   },
 
-  // 最近一次测肤摘要：优先读 ReportView 缓存，没有缓存只展示入口，避免首页额外请求
-  loadLatestReport: function () {
-    if (!auth.isLoggedIn()) {
-      this.setData({ latestReport: null });
-      return;
-    }
-    var sessionId = '';
-    try { sessionId = wx.getStorageSync(config.STORAGE_KEYS.LATEST_SESSION) || ''; } catch (e) {}
-    if (!sessionId) {
-      this.setData({ latestReport: null });
-      return;
-    }
-    var currentUser = auth.getUser() || {};
-    var owner = currentUser.id ? String(currentUser.id) : '';
-    var storedOwner = '';
-    try {
-      storedOwner = String(wx.getStorageSync(config.STORAGE_KEYS.LATEST_SESSION_OWNER) || '');
-    } catch (e) {}
-    if (owner && storedOwner && owner !== storedOwner) {
-      this.setData({ latestReport: null });
-      return;
-    }
-    var view = reportView.getCachedView(sessionId);
-    var meta = view && view.meta ? view.meta : null;
-    this.setData({
-      latestReport: {
-        sessionId: sessionId,
-        score: meta && typeof meta.overallScore === 'number' ? Math.round(meta.overallScore) : null,
-        skinTypeLabel: (meta && meta.skinTypeLabel) || '',
-        analyzedAt: meta && meta.analyzedAt ? util.formatTime(meta.analyzedAt) : '',
-      },
-    });
-  },
-
-  // 登录返回后继续用户刚才的「开始测肤」意图；跳过登录则丢弃
   maybeResumeStart: function () {
     if (!this._startAfterLogin) return;
     if (!auth.isLoggedIn()) {
@@ -152,10 +198,12 @@ definePage({
   onStart: function () {
     var self = this;
     if (this._starting) return;
+    this._starting = true;
+    this.setData({ starting: true });
     if (!this.data.privacyReady) {
-      this._starting = true;
       this.requestOfficialPrivacy(function (ok) {
         self._starting = false;
+        if (!self._unloaded) self.setData({ starting: false });
         if (!ok) return;
         var app = getApp();
         if (app.hasPrivacyConsentForCurrentUser && app.hasPrivacyConsentForCurrentUser()) {
@@ -166,6 +214,8 @@ definePage({
       });
       return;
     }
+    this._starting = false;
+    this.setData({ starting: false });
     this.startAfterPrivacy();
   },
 
@@ -189,7 +239,6 @@ definePage({
     });
   },
 
-  // 官方隐私确认后：未登录先去登录（回来后再收敏感信息同意），已登录则开底部同意 Sheet
   startAfterPrivacy: function () {
     if (!auth.isLoggedIn()) {
       this._startAfterLogin = true;
@@ -243,46 +292,106 @@ definePage({
     this.proceedStart();
   },
 
-  // 必须在用户点击调用栈内触发订阅消息授权
   proceedStart: function () {
+    var self = this;
     if (!auth.isLoggedIn()) {
-      this._startAfterLogin = true;
+      self._startAfterLogin = true;
       wx.navigateTo({ url: '/pages/login/login' });
       return;
     }
     subscribe.requestSubscription(function () {
-      wx.navigateTo({ url: '/pages/questionnaire/questionnaire' });
+      self.checkLimitAndGo();
     });
   },
 
-  onTogglePrep: function () {
-    this.setData({ prepOpen: !this.data.prepOpen });
+  startFreshQuestionnaire: function () {
+    try { auth.clearTestDraft(); } catch (e) {}
+    wx.navigateTo({ url: '/pages/questionnaire/questionnaire' });
   },
 
-  onOpenLatestReport: function () {
-    var report = this.data.latestReport;
-    if (!report || !report.sessionId) return;
-    wx.navigateTo({ url: '/pages/result/result?sessionId=' + encodeURIComponent(report.sessionId) });
+  checkLimitAndGo: function () {
+    var self = this;
+    request({
+      base: 'advisory',
+      url: '/api/advisor/test-limit',
+      method: 'GET',
+      showError: false,
+    }).then(function (data) {
+      if (!data || data.canTest) {
+        self.startFreshQuestionnaire();
+        return;
+      }
+      if (data.accountDisabled) {
+        wx.showModal({
+          title: '测肤功能已被限制',
+          content: data.error || data.message || '账号已被限制使用测肤功能，请联系客服',
+          showCancel: false,
+          confirmText: '知道了',
+        });
+        return;
+      }
+      if (data.requireLogin) {
+        self._startAfterLogin = true;
+        wx.navigateTo({ url: '/pages/login/login' });
+        return;
+      }
+      var lifetime = data.quotaPeriod === 'lifetime';
+      var title = lifetime ? '测肤次数已用完' : '今日次数已用完';
+      var content = data.error || data.message || '今日测试次数已用完，请明天再试。';
+      wx.showModal({
+        title: title,
+        content: content,
+        confirmText: '去会员中心',
+        cancelText: '知道了',
+        success: function (res) {
+          if (res.confirm) wx.switchTab({ url: '/pages/profile/profile' });
+        },
+      });
+    }).catch(function () {
+      self.startFreshQuestionnaire();
+    });
+  },
+
+  onOpenAdvisor: function () {
+    wx.switchTab({ url: '/pages/advisor/advisor' });
+  },
+
+  onOpenArchive: function () {
+    wx.switchTab({ url: '/pages/archive/archive' });
+  },
+
+  onOpenAccount: function () {
+    wx.switchTab({ url: '/pages/profile/profile' });
+  },
+
+  onHeaderTabNav: function (e) {
+    var tab = e && e.detail ? e.detail.tab : 'profile';
+    if (tab === 'diary') wx.switchTab({ url: '/pages/archive/archive' });
+    else wx.switchTab({ url: '/pages/profile/profile' });
+  },
+
+  onOpenGift: function () {
+    this.hideTabBar();
+    this.setData({ showGiftSheet: true });
+  },
+
+  onGiftClose: function () {
+    this.showTabBar();
+    this.setData({ showGiftSheet: false });
+  },
+
+  onGiftStart: function () {
+    this.showTabBar();
+    this.setData({ showGiftSheet: false });
+    this.onStart();
   },
 
   onOpenPrivacy: function () {
-    if (wx.openPrivacyContract) {
-      wx.openPrivacyContract({
-        fail: function () {
-          wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
-        },
-      });
-      return;
-    }
     wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
   },
 
   onOpenTerms: function () {
     wx.navigateTo({ url: '/pages/legal/legal?type=terms' });
-  },
-
-  onEditProfile: function () {
-    wx.switchTab({ url: '/pages/profile/profile' });
   },
 
   onShareAppMessage: function () {

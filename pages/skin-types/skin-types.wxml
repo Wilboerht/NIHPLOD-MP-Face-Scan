@@ -1,0 +1,134 @@
+<view class="ft-page">
+    <view class="ft-subtitle">肌因觉醒 智成一派</view>
+    <view class="ft-list">
+      <view
+        wx:for="{{types}}"
+        wx:key="ipKey"
+        class="ft-row"
+        data-index="{{index}}"
+        bindtap="onOpenDetail"
+        hover-class="ft-row-hover"
+        aria-role="button"
+        aria-label="{{item.typeName}}（查看详情）"
+      >
+        <view class="ft-portrait-wrap">
+          <view class="ft-portrait-halo" style="background: {{item.accentSoft}};"></view>
+          <image class="ft-portrait" src="{{item.portrait}}" mode="aspectFit" lazy-load />
+        </view>
+        <view class="ft-row-main">
+          <view class="ft-row-title">
+            <image class="ft-row-icon" src="{{item.iconUrl}}" mode="aspectFit" />
+            <text class="ft-row-name">{{item.typeName}}</text>
+          </view>
+          <view class="ft-row-desc">{{item.persona}}</view>
+        </view>
+        <view class="ft-row-arrow">
+          <image class="ft-row-arrow-img" src="{{assetBase}}/mp-assets/icons/arrow-right.png" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+
+    <view class="ft-footer">
+      <view class="ft-cta" bindtap="onStartTest" hover-class="ft-cta-hover" aria-role="button">
+        <text>看看我的肌智派系</text>
+        <image class="ft-cta-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+<view wx:if="{{detailOpen && detail}}" class="ft-modal-mask" bindtap="onCloseDetail" catchtouchmove="noop">
+  <view class="ft-modal" catchtap="noop">
+    <view class="ft-modal-head">
+      <view class="ft-modal-title-wrap">
+        <image class="ft-modal-title-icon" src="{{detail.iconUrl}}" mode="aspectFit" />
+        <text class="ft-modal-title">{{detail.typeName}}</text>
+      </view>
+      <view class="ft-modal-close" bindtap="onCloseDetail" hover-class="ft-modal-close-hover" aria-role="button" aria-label="关闭">
+        <image class="ft-modal-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+      </view>
+    </view>
+
+    <scroll-view scroll-y class="ft-modal-body" enhanced show-scrollbar="{{false}}">
+      <view class="ft-detail">
+        <view class="ft-detail-hero">
+          <view class="ft-detail-halo" style="background: {{detail.accentSoft}};"></view>
+          <image class="ft-detail-portrait" src="{{detail.portrait}}" mode="aspectFit" />
+        </view>
+        <view class="ft-detail-intro">{{detail.intro}}</view>
+
+        <view wx:if="{{detail.advantages.length > 0}}" class="ft-detail-section">
+          <view class="ft-sec-title">
+            <view class="ft-sec-bar" style="background: {{detail.accent}};"></view>
+            <text>{{detail.advantagesTitle}}</text>
+          </view>
+          <view class="ft-detail-items">
+            <view wx:for="{{detail.advantages}}" wx:key="title" class="ft-detail-item">
+              <view class="ft-step-badge" style="border-color: {{detail.stepBorder}}; background: {{detail.stepBg}}; color: {{detail.stepColor}};">{{item.num}}</view>
+              <view class="ft-detail-item-main">
+                <view class="ft-item-title">{{item.title}}</view>
+                <view class="ft-item-body">{{item.content}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{detail.morning || detail.night}}" class="ft-detail-section">
+          <view class="ft-sec-title">
+            <view class="ft-sec-bar" style="background: {{detail.accent}};"></view>
+            <text>{{detail.dailyTitle}}</text>
+          </view>
+          <view class="ft-daily-list">
+            <view wx:if="{{detail.morning}}" class="ft-daily-row">
+              <view class="ft-daily-icon">
+                <image class="ft-daily-icon-img" src="{{assetBase}}/mp-assets/icons/sun-bronze.png" mode="aspectFit" />
+              </view>
+              <view class="ft-daily-text">{{detail.morning}}</view>
+            </view>
+            <view wx:if="{{detail.night}}" class="ft-daily-row">
+              <view class="ft-daily-icon">
+                <image class="ft-daily-icon-img" src="{{assetBase}}/mp-assets/icons/moon-bronze.png" mode="aspectFit" />
+              </view>
+              <view class="ft-daily-text">{{detail.night}}</view>
+            </view>
+          </view>
+          <view wx:if="{{detail.dailyNote}}" class="ft-daily-note">{{detail.dailyNote}}</view>
+        </view>
+
+        <view class="ft-detail-section">
+          <view class="ft-sec-title">
+            <view class="ft-sec-bar" style="background: {{detail.accent}};"></view>
+            <text>{{detail.formulaTitle}}</text>
+          </view>
+          <view wx:if="{{detail.formulaChips.length > 0}}" class="ft-chips">
+            <view wx:for="{{detail.formulaChips}}" wx:key="*this" class="ft-chip">{{item}}</view>
+          </view>
+          <view wx:if="{{detail.suggestions.length > 0}}" class="ft-detail-items">
+            <view wx:for="{{detail.suggestions}}" wx:key="title" class="ft-detail-item">
+              <view class="ft-step-badge" style="border-color: {{detail.stepBorder}}; background: {{detail.stepBg}}; color: {{detail.stepColor}};">{{item.num}}</view>
+              <view class="ft-detail-item-main">
+                <view class="ft-item-title">{{item.title}}</view>
+                <view class="ft-item-body">{{item.content}}</view>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{detail.onlyOneSet}}" class="ft-formula-card">
+            <view class="ft-formula-label">参考护理组合</view>
+            <view class="ft-formula-text">{{detail.onlyOneSet}}</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="ft-modal-foot">
+      <view
+        class="ft-modal-cta"
+        style="background: {{detail.ctaBackground}}; border-color: {{detail.ctaBorder}}; color: {{detail.ctaColor}};"
+        bindtap="onStartTest"
+        hover-class="ft-cta-hover"
+        aria-role="button"
+      >
+        <text>看看我的肌智派系</text>
+        <view class="ft-modal-cta-arrow" style="border-color: {{detail.ctaColor}};"></view>
+      </view>
+    </view>
+  </view>
+</view>

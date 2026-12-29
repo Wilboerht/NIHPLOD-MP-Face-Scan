@@ -1,29 +1,7 @@
-.cur-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16rpx;
-}
+@import "../../styles/account-form.wxss";
 
-.cur-label {
-  font-size: 28rpx;
-}
-
-.cur-value {
-  font-size: 30rpx;
-  font-weight: 600;
-}
-
-.tip {
-  line-height: 1.7;
-}
-
-.field-label {
-  font-size: 26rpx;
-  color: var(--color-muted-strong);
-  margin: 28rpx 0 12rpx;
-}
-
-.submit-btn {
-  margin-top: 48rpx;
+.ac-state-btn {
+  margin-top: 6px;
+  min-width: 140px;
+  padding: 0 20px;
 }

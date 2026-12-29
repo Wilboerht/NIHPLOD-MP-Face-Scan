@@ -105,13 +105,96 @@ function uploadFile(options) {
   });
 }
 
+var MAX_AVATAR_SOURCE_BYTES = 30 * 1024 * 1024;
+var MAX_AVATAR_UPLOAD_BYTES = 5 * 1024 * 1024;
+var AVATAR_COMPRESS_THRESHOLD_BYTES = 200 * 1024;
+var AVATAR_ALLOWED_EXT = ['jpg', 'jpeg', 'png', 'webp'];
+
+function getFileSize(filePath) {
+  return new Promise(function (resolve) {
+    var done = function (size) { resolve(Number(size) || 0); };
+    try {
+      var wxAny = /** @type {any} */ (wx);
+      if (wxAny.getFileInfo) {
+        wxAny.getFileInfo({
+          filePath: filePath,
+          success: function (res) { done(res && res.size); },
+          fail: function () { done(0); },
+        });
+        return;
+      }
+      var fs = /** @type {any} */ (wx.getFileSystemManager && wx.getFileSystemManager());
+      if (fs && fs.getFileInfo) {
+        fs.getFileInfo({
+          filePath: filePath,
+          success: function (res) { done(res && res.size); },
+          fail: function () { done(0); },
+        });
+        return;
+      }
+    } catch (e) {}
+    done(0);
+  });
+}
+
+function compressAvatar(filePath) {
+  return new Promise(function (resolve) {
+    wx.compressImage({
+      src: filePath,
+      quality: 85,
+      compressedWidth: 512,
+      success: function (res) { resolve(res.tempFilePath || filePath); },
+      fail: function () { resolve(filePath); },
+    });
+  });
+}
+
+function validateAvatarFile(filePath) {
+  var ext = '';
+  var match = /\.([a-zA-Z0-9]+)(?:\?|$)/.exec(String(filePath || ''));
+  if (match) ext = String(match[1]).toLowerCase();
+  if (ext && AVATAR_ALLOWED_EXT.indexOf(ext) === -1) {
+    return Promise.reject(new Error('仅支持 JPG / PNG / WebP 图片'));
+  }
+  return getFileSize(filePath).then(function (sourceSize) {
+    if (sourceSize > MAX_AVATAR_SOURCE_BYTES) {
+      throw new Error('图片过大，请选择 30MB 以内的图片');
+    }
+    if (sourceSize > AVATAR_COMPRESS_THRESHOLD_BYTES) {
+      return compressAvatar(filePath).then(function (compressedPath) {
+        return getFileSize(compressedPath).then(function (compressedSize) {
+          if (compressedSize > MAX_AVATAR_UPLOAD_BYTES) {
+            try { wx.getFileSystemManager().unlink({ filePath: compressedPath, fail: function () {} }); } catch (e) {}
+            throw new Error('头像图片压缩后仍超过 5MB，请更换较小的图片');
+          }
+          return { path: compressedPath, temp: compressedPath !== filePath };
+        });
+      });
+    }
+    if (sourceSize > MAX_AVATAR_UPLOAD_BYTES) {
+      throw new Error('头像图片不能超过 5MB，请更换较小的图片');
+    }
+    return { path: filePath, temp: false };
+  });
+}
+
 function uploadAvatar(filePath) {
-  return uploadFile({
-    path: '/api/oauth/userinfo/avatar',
-    filePath: filePath,
-  }).then(function (data) {
-    if (!data || !data.url) throw new Error('头像上传失败');
-    return data.url;
+  return validateAvatarFile(filePath).then(function (prepared) {
+    return uploadFile({
+      path: '/api/oauth/userinfo/avatar',
+      filePath: prepared.path,
+    }).then(function (data) {
+      if (prepared.temp) {
+        try { wx.getFileSystemManager().unlink({ filePath: prepared.path, fail: function () {} }); } catch (e) {}
+      }
+      if (!data || !data.url) throw new Error('头像上传失败');
+      return data.url;
+    }).catch(function (err) {
+      if (prepared.temp) {
+        try { wx.getFileSystemManager().unlink({ filePath: prepared.path, fail: function () {} }); } catch (e) {}
+      }
+      throw err;
+    });
   });
 }
 
@@ -125,8 +208,18 @@ function uploadAdvisorChatImage(filePath, onProgress) {
   });
 }
 
+function uploadSpentProof(filePath) {
+  return uploadFile({
+    path: '/api/oauth/spent-adjustments/upload',
+    filePath: filePath,
+    name: 'file',
+    timeout: 60000,
+  });
+}
+
 module.exports = {
   uploadFile: uploadFile,
   uploadAvatar: uploadAvatar,
   uploadAdvisorChatImage: uploadAdvisorChatImage,
+  uploadSpentProof: uploadSpentProof,
 };

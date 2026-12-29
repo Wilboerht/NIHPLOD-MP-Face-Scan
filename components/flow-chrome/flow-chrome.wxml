@@ -1,0 +1,38 @@
+<view class="fc-root">
+  <site-header
+    show-exit="{{showExit}}"
+    exit-disabled="{{exitDisabled}}"
+    intercept-tab-nav="{{interceptTabNav}}"
+    bind:exit="onHeaderExit"
+    bind:tabnav="onHeaderTabNav"
+  />
+  <view class="fc-body" style="padding-top: {{headerHeight}}px;">
+    <view
+      wx:if="{{hasTopRow}}"
+      class="fc-top {{hasProgress ? '' : 'fc-top-overlay'}}"
+      style="top: {{headerHeight}}px;"
+    >
+      <view
+        wx:if="{{backLabel}}"
+        class="fc-back"
+        bindtap="onBack"
+        hover-class="fc-hover"
+        aria-role="button"
+        aria-label="{{backLabel}}"
+      >
+        <image class="fc-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" />
+        <text>{{backLabel}}</text>
+      </view>
+      <view wx:else class="fc-back-spacer"></view>
+      <view wx:if="{{hasProgress}}" class="fc-progress-wrap">
+        <view class="fc-progress-track">
+          <view class="fc-progress-fill" style="width: {{progressWidth}}%;"></view>
+        </view>
+        <text class="fc-progress-text">{{progressCurrent}} / {{progressTotal}}</text>
+      </view>
+    </view>
+    <view class="fc-content">
+      <slot></slot>
+    </view>
+  </view>
+</view>

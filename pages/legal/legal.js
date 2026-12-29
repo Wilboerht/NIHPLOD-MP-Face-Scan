@@ -3,6 +3,7 @@ var definePage = require('../../utils/page.js').definePage;
 
 definePage({
   data: {
+    assetBase: require('../../config.js').ADVISORY_BASE_URL,
     doc: LEGAL_DOCS.privacy,
     fullUrl: 'https://nihplod.cn/privacy',
   },

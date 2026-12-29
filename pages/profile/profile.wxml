@@ -1,149 +1,288 @@
-<view class="container safe-bottom">
-  <ui-empty
-    wx:if="{{notLoggedIn}}"
-    title="登录后管理个人资料"
-    desc="登录后可同步测肤档案、会员权益与收货地址"
-    action-text="微信一键登录"
-    bind:action="onGoLogin"
-  />
-
-  <block wx:else>
-  <!-- 头像区 -->
-  <view class="card user-head">
-    <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{saving}}" hover-class="chip-hover" aria-label="更换头像">
-      <image wx:if="{{displayAvatar}}" class="avatar" src="{{displayAvatar}}" mode="aspectFill" />
-      <view wx:else class="avatar avatar-placeholder">{{avatarChar}}</view>
-    </button>
-    <view class="head-info">
-      <view class="head-name">{{nickname || '朋友'}}</view>
-      <view class="head-tip text-muted">{{saving ? '处理中…' : '点击更换头像'}}</view>
+<view class="pf-page">
+  <view wx:if="{{notLoggedIn}}" class="pf-state-page">
+    <view class="pf-state">
+      <image class="pf-state-icon" src="{{assetBase}}/mp-assets/icons/circle-user-round.png" mode="aspectFit" />
+      <view class="pf-state-title">登录后管理个人资料</view>
+      <view class="pf-state-text">登录后可同步测肤档案、会员权益与收货地址</view>
+      <view class="pf-state-btn" bindtap="onGoLogin" hover-class="pf-state-btn-hover">微信一键登录</view>
     </view>
   </view>
 
-  <!-- 基础资料 -->
-  <view class="card">
-    <!-- 昵称 -->
-    <view class="row">
-      <view class="row-label">昵称</view>
-      <block wx:if="{{editingNickname}}">
-        <input
-          class="row-input"
-          type="nickname"
-          value="{{nicknameDraft}}"
-          placeholder="请输入昵称"
-          maxlength="20"
-          cursor-spacing="24"
-          placeholder-class="input-placeholder"
-          bindinput="onNicknameInput"
-        />
-        <view class="row-actions">
-          <text class="link-plain" bindtap="onNicknameCancel" hover-class="chip-hover" aria-role="button">取消</text>
-          <text class="link-strong" bindtap="onNicknameSave" hover-class="chip-hover" aria-role="button">保存</text>
+  <block wx:else>
+    <view class="pf-head">
+      <view class="pf-avatar-wrap">
+        <button
+          class="pf-avatar-btn"
+          open-type="chooseAvatar"
+          bindchooseavatar="onChooseAvatar"
+          disabled="{{saving}}"
+          hover-class="pf-avatar-hover"
+          aria-label="更换头像"
+        >
+          <image
+            wx:if="{{displayAvatar && !avatarFailed}}"
+            class="pf-avatar-img"
+            src="{{displayAvatar}}"
+            mode="aspectFill"
+            binderror="onAvatarError"
+          />
+          <view wx:else class="pf-avatar-fallback">{{avatarChar}}</view>
+        </button>
+        <view class="pf-camera">
+          <image class="pf-camera-icon" src="{{assetBase}}/mp-assets/icons/camera-white.png" mode="aspectFit" />
         </view>
-      </block>
-      <block wx:else>
-        <view class="row-value">{{nickname || '未设置'}}</view>
-        <view class="row-modify" bindtap="onNicknameEdit" hover-class="chip-hover" aria-role="button">修改</view>
-      </block>
-    </view>
-
-    <view class="divider"></view>
-
-    <!-- 性别：男/女/保密三态 -->
-    <view class="row">
-      <view class="row-label">性别</view>
-      <view class="row-value">{{genderLabel}}</view>
-      <view class="row-modify" bindtap="onGenderToggle" hover-class="chip-hover" aria-role="button">{{editingGender ? '收起' : '修改'}}</view>
-    </view>
-    <view class="inline-panel" wx:if="{{editingGender}}">
-      <view class="inline-tip text-muted">用于会员服务与个性化推荐；可随时修改或设为保密。</view>
-      <view class="opt-row">
-        <view class="opt {{gender === 'male' ? 'opt-active' : ''}}" data-value="male" bindtap="onGenderPick" hover-class="chip-hover" aria-role="radio" aria-checked="{{gender === 'male'}}">男</view>
-        <view class="opt {{gender === 'female' ? 'opt-active' : ''}}" data-value="female" bindtap="onGenderPick" hover-class="chip-hover" aria-role="radio" aria-checked="{{gender === 'female'}}">女</view>
-        <view class="opt {{!gender ? 'opt-active' : ''}}" data-value="none" bindtap="onGenderPick" hover-class="chip-hover" aria-role="radio" aria-checked="{{!gender}}">保密</view>
-        <text class="link-plain" bindtap="onGenderCancel" hover-class="chip-hover" aria-role="button">取消</text>
+      </view>
+      <view class="pf-head-info">
+        <view class="pf-head-row">
+          <text class="pf-name">{{nickname || '朋友'}}</text>
+          <view class="pf-level {{levelClass}}" bindtap="onLevelTap" hover-class="pf-hover" aria-role="button">
+            <text>{{levelLabel}}</text>
+            <image class="pf-level-chevron" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view wx:if="{{accountDuration}}" class="pf-duration">注册时长<text class="pf-duration-val">{{accountDuration}}</text></view>
+        <view wx:else class="pf-duration">{{saving ? '处理中...' : '点击头像更换'}}</view>
       </view>
     </view>
 
-    <view class="divider"></view>
-
-    <!-- 生日：仅未设置可设，设置后锁定 -->
-    <view class="row">
-      <view class="row-label">生日</view>
-      <view class="row-value">{{birthday || '未设置'}}</view>
-      <block wx:if="{{birthday}}">
-        <view class="row-lock">已锁定</view>
-      </block>
-      <block wx:elif="{{editingBirthday}}">
-        <view class="row-actions">
-          <text class="link-plain" bindtap="onBirthdayCancel" hover-class="chip-hover" aria-role="button">取消</text>
-          <text class="link-strong" bindtap="onBirthdaySave" hover-class="chip-hover" aria-role="button">保存</text>
+    <!-- 基本资料 -->
+    <view class="pf-group">
+      <view class="pf-group-label">基本资料</view>
+      <view class="pf-group-card">
+        <view
+          class="pf-row"
+          bindtap="onNicknameEdit"
+          hover-class="pf-row-hover"
+          aria-role="button"
+        >
+          <view class="pf-row-left">
+            <text class="pf-row-key">昵称</text>
+            <text class="pf-row-val">{{nickname || '未设置'}}</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
         </view>
-      </block>
-      <block wx:else>
-        <view class="row-modify" bindtap="onBirthdayEdit" hover-class="chip-hover" aria-role="button">设置</view>
-      </block>
-    </view>
-    <view class="inline-panel" wx:if="{{editingBirthday && !birthday}}">
-      <picker mode="date" value="{{birthdayDraft}}" start="1926-01-01" end="{{today}}" bindchange="onBirthdayChange">
-        <view class="picker-field {{birthdayDraft ? '' : 'picker-placeholder'}}">
-          {{birthdayDraft || '请选择生日日期'}}
+
+        <view class="pf-row" bindtap="onGenderToggle" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">性别</text>
+            <text class="pf-row-val">{{genderLabel}}</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
         </view>
-      </picker>
-      <view class="inline-tip text-muted">生日设置后不可自助修改（用于生日礼遇），请确认后保存。</view>
+
+        <view wx:if="{{birthday}}" class="pf-row pf-row-static">
+          <view class="pf-row-left">
+            <text class="pf-row-key">生日</text>
+            <view class="pf-birthday-locked">
+              <image class="pf-lock-icon" src="{{assetBase}}/mp-assets/icons/lock-muted.png" mode="aspectFit" />
+              <text class="pf-row-val">{{birthday}}</text>
+            </view>
+          </view>
+          <text class="pf-locked-tag">已锁定</text>
+        </view>
+        <view wx:else class="pf-row" bindtap="onBirthdayEdit" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">生日</text>
+            <text class="pf-row-val">未设置</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
     </view>
-  </view>
 
-  <!-- 账号与安全 -->
-  <view class="section-title">账号与安全</view>
-  <view class="card">
-    <ui-list-row label="绑定手机号" value="{{phoneLabel}}" bind:rowtap="onGoPhone" />
-    <view class="divider"></view>
-    <ui-list-row label="密码" value="{{passwordLabel}}" bind:rowtap="onGoPassword" />
-    <view class="divider"></view>
-    <ui-list-row label="收货地址" value="{{addressLabel}}" bind:rowtap="onGoAddresses" />
-  </view>
-
-  <!-- 积分 -->
-  <view class="section-title">积分</view>
-  <view class="card">
-    <ui-list-row label="积分商城" value="积分兑礼" bind:rowtap="onGoPointsMall" />
-  </view>
-
-  <!-- 会员与测肤用量 -->
-  <view class="section-title" wx:if="{{vip}}">会员权益与用量</view>
-  <view class="card" wx:if="{{vip}}">
-    <view class="vip-level">{{vip.levelLabel}}</view>
-    <view class="vip-usage">AI 测肤 {{vip.usageText}}</view>
-    <view class="hint text-muted" wx:if="{{vip.todayText}}">{{vip.todayText}}</view>
-    <view class="hint text-muted" wx:if="{{vip.exhaustedText}}">{{vip.exhaustedText}}</view>
-    <view class="hint text-muted">银卡及以上会员可使用专属护肤顾问</view>
-  </view>
-
-  <!-- 关于与支持 -->
-  <view class="section-title">关于与支持</view>
-  <view class="card">
-    <ui-list-row label="隐私与授权管理" value="查看 / 撤回" bind:rowtap="onGoConsent" />
-    <view class="divider"></view>
-    <ui-list-row label="隐私政策" value="查看" bind:rowtap="onGoPrivacy" />
-    <view class="divider"></view>
-    <ui-list-row label="用户协议" value="查看" bind:rowtap="onGoTerms" />
-    <view class="divider"></view>
-    <view class="row nav menu-contact">
-      <view class="row-label">联系客服</view>
-      <view class="row-value"></view>
-      <view class="arrow" aria-hidden="true">›</view>
-      <button class="contact-hit" open-type="contact" aria-label="联系客服"></button>
+    <!-- 账号安全 -->
+    <view class="pf-group">
+      <view class="pf-group-label">账号安全</view>
+      <view class="pf-group-card">
+        <view class="pf-row" bindtap="onGoPhone" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">绑定手机号</text>
+            <text class="pf-row-val">{{phoneLabel}}</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row" bindtap="onGoPassword" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">密码</text>
+            <text class="pf-row-val">{{passwordLabel}}</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row" bindtap="onGoAddresses" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">收货地址</text>
+            <text class="pf-row-val">{{addressLabel}}</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row" bindtap="onGoNotifications" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">通知设置</text>
+            <text class="pf-row-val">2 项服务通知</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
     </view>
-    <view class="divider"></view>
-    <ui-list-row label="版本" value="{{version}}" arrow="{{false}}" clickable="{{false}}" />
-  </view>
 
-  <!-- 危险操作 -->
-  <view class="card danger-card">
-    <ui-list-row label="账号注销" value="申请注销" danger="{{true}}" bind:rowtap="onGoAccountDeletion" />
-    <view class="divider"></view>
-    <ui-list-row label="退出登录" bind:rowtap="onLogout" />
-  </view>
+    <!-- 会员与积分 -->
+    <view class="pf-group">
+      <view class="pf-group-label">会员与积分</view>
+      <view class="pf-group-card">
+        <view class="pf-row" bindtap="onGoMembership" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">会员中心</text>
+            <text class="pf-row-val">{{levelLabel}}</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row" bindtap="onGoPointsMall" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">积分商城</text>
+            <text class="pf-row-val">积分兑礼</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row" bindtap="onGoSpentAdjustments" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">消费补录</text>
+            <text class="pf-row-val">查看 / 申请</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 关于与支持 -->
+    <view class="pf-group">
+      <view class="pf-group-label">关于与支持</view>
+      <view class="pf-group-card">
+        <view class="pf-row" bindtap="onGoConsent" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">隐私与授权</text>
+            <text class="pf-row-val">查看 / 撤回</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row" bindtap="onGoPrivacy" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">隐私政策</text>
+            <text class="pf-row-val">查看</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row" bindtap="onGoTerms" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+              <text class="pf-row-key">服务条款</text>
+            <text class="pf-row-val">查看</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="pf-row pf-row-contact" hover-class="pf-row-hover">
+          <view class="pf-row-left">
+            <text class="pf-row-key">联系客服</text>
+            <text class="pf-row-val">在线咨询</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+          <button class="pf-contact-hit" open-type="contact" aria-label="联系客服"></button>
+        </view>
+        <view class="pf-row pf-row-static">
+          <view class="pf-row-left">
+            <text class="pf-row-key">版本</text>
+            <text class="pf-row-val">{{version}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 账号注销 -->
+    <view class="pf-group">
+      <view class="pf-group-card">
+        <view class="pf-row" bindtap="onGoAccountDeletion" hover-class="pf-row-hover" aria-role="button">
+          <view class="pf-row-left">
+            <text class="pf-row-key">账号注销</text>
+            <text class="pf-row-val pf-danger-text">申请注销</text>
+          </view>
+          <view class="pf-chevron">
+            <image class="pf-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="pf-logout" bindtap="onLogoutTap" hover-class="pf-logout-hover" aria-role="button">
+      <image class="pf-logout-icon" src="{{assetBase}}/mp-assets/icons/log-out.png" mode="aspectFit" />
+      <text>退出登录</text>
+    </view>
+
+    <view class="pf-footer">
+      <view
+        class="pf-footer-item"
+        bindtap="onCopyBeian"
+        hover-class="pf-footer-hover"
+        aria-role="button"
+        aria-label="沪公网安备31010702010178号"
+      >
+        <image
+          class="pf-footer-beian"
+          src="{{assetBase}}/images/beian.webp"
+          mode="aspectFit"
+          aria-hidden="true"
+        />
+        <text>沪公网安备31010702010178号</text>
+      </view>
+      <view
+        class="pf-footer-item"
+        bindtap="onCopyIcp"
+        hover-class="pf-footer-hover"
+        aria-role="button"
+        aria-label="沪ICP备2026014764号-1"
+      >
+        <text>沪ICP备2026014764号-1</text>
+      </view>
+    </view>
   </block>
+
+  <ui-dialog
+    show="{{showLogoutConfirm}}"
+    variant="alert"
+    title="退出登录"
+    dismissible="{{true}}"
+    footer="{{true}}"
+    bind:close="onLogoutCancel"
+  >
+    <view class="alert-desc">退出后本地登录态将被清除，历史报告仍保留在账号中。</view>
+    <view slot="footer" class="alert-actions">
+      <view class="alert-btn alert-btn-outline" bindtap="onLogoutCancel" hover-class="alert-btn-hover">取消</view>
+      <view class="alert-btn alert-btn-default" bindtap="onLogoutConfirm" hover-class="alert-btn-hover">退出登录</view>
+    </view>
+  </ui-dialog>
 </view>

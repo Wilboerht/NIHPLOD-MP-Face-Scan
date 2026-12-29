@@ -1,0 +1,115 @@
+<view class="sa-page">
+    <ui-empty
+      wx:if="{{notLoggedIn}}"
+      title="登录后查看消费补录"
+      desc="登录后可提交消费补录申请并查看审核进度"
+      action-text="去登录"
+      bind:action="onGoLogin"
+    />
+
+    <block wx:else>
+      <view wx:if="{{error}}" class="sa-state-card">
+        <view class="sa-state-text">{{error}}</view>
+        <view class="sa-pill-btn" bindtap="load" hover-class="sa-hover" aria-role="button">重新加载</view>
+      </view>
+
+      <view wx:elif="{{loading}}" class="sa-state-card">
+        <view class="sa-spinner"></view>
+        <view class="sa-state-text">正在加载申请记录...</view>
+      </view>
+
+      <block wx:else>
+        <view hidden="{{rows.length === 0}}" class="sa-stats">
+          <view class="sa-stat">
+            <view class="sa-stat-num">¥{{approvedTotalText}}</view>
+            <view class="sa-stat-label">累计入账</view>
+          </view>
+          <view class="sa-stat">
+            <view class="sa-stat-num">{{historyPendingCount}}<text class="sa-stat-unit">条</text></view>
+            <view class="sa-stat-label">审核中</view>
+          </view>
+          <view class="sa-stat">
+            <view class="sa-stat-num">{{historyTotalCount}}<text class="sa-stat-unit">条</text></view>
+            <view class="sa-stat-label">累计提交</view>
+          </view>
+        </view>
+
+        <view wx:if="{{rows.length === 0}}" class="sa-empty-card">
+          <view class="sa-empty-icon">
+            <image class="sa-empty-icon-img" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" />
+          </view>
+          <view class="sa-empty-title">暂无录入记录</view>
+          <view class="sa-empty-desc">提交订单号与消费凭证后，可在这里查看审核进度与入账结果</view>
+          <view class="sa-empty-btn" bindtap="onCreateNew" hover-class="sa-hover" aria-role="button">录入消费</view>
+        </view>
+
+        <view wx:else class="sa-list">
+          <view wx:for="{{rows}}" wx:key="id" class="sa-item">
+            <view class="sa-item-top">
+              <view class="sa-status sa-status-{{item.status}}">
+                <text>{{item.statusLabel}}</text>
+              </view>
+              <text class="sa-item-date">{{item.dateText}}</text>
+            </view>
+
+            <view class="sa-item-order">{{item.orderNo}}</view>
+
+            <view class="sa-item-meta">
+              <text>{{item.channelLabel}}</text>
+              <text wx:if="{{item.amountText}}" class="sa-meta-dot">·</text>
+              <text wx:if="{{item.amountText}}" class="sa-meta-num">申报 {{item.amountText}}</text>
+              <text wx:if="{{item.purchasedAtText}}" class="sa-meta-dot">·</text>
+              <text wx:if="{{item.purchasedAtText}}" class="sa-meta-num">{{item.purchasedAtText}}</text>
+            </view>
+
+            <view wx:if="{{item.dealerName}}" class="sa-item-dealer">经销商：{{item.dealerName}}</view>
+
+            <view hidden="{{item.note === '' && item.images.length === 0}}" class="sa-item-extra">
+              <text class="sa-item-note">{{item.note ? '备注：' + item.note : ''}}</text>
+              <view
+                hidden="{{item.images.length === 0}}"
+                class="sa-proof-toggle {{expandedImages === item.id ? 'sa-proof-toggle-open' : ''}}"
+                data-id="{{item.id}}"
+                bindtap="onToggleImages"
+                hover-class="sa-hover"
+                aria-role="button"
+                aria-expanded="{{expandedImages === item.id}}"
+              >
+                <text>凭证 {{item.images.length}}</text>
+                <image class="sa-proof-toggle-icon" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" aria-hidden="true" />
+              </view>
+            </view>
+
+            <view hidden="{{expandedImages !== item.id || item.images.length === 0}}" class="sa-item-images">
+              <view
+                wx:for="{{item.images}}"
+                wx:for-item="img"
+                wx:key="key"
+                class="sa-item-img"
+                data-url="{{img.display}}"
+                bindtap="onPreviewImage"
+                hover-class="sa-hover"
+                aria-role="button"
+              >
+                <image wx:if="{{img.display}}" class="sa-item-img-el" src="{{img.display}}" mode="aspectFill" />
+                <text wx:else class="sa-item-img-placeholder">{{img.failed ? '暂不可预览' : '已上传'}}</text>
+              </view>
+            </view>
+
+            <view wx:if="{{item.reviewAmountText}}" class="sa-item-approved">{{item.reviewAmountText}}</view>
+            <view wx:if="{{item.rejectNote}}" class="sa-item-reject">{{item.rejectNote}}</view>
+            <view wx:if="{{item.undoText}}" class="sa-item-undo">{{item.undoText}}</view>
+          </view>
+        </view>
+
+        <view class="sa-actions">
+          <button
+            class="sa-submit"
+            disabled="{{!canSubmit}}"
+            bindtap="onCreateNew"
+            hover-class="sa-submit-hover"
+          >{{submitText}}</button>
+        </view>
+      </block>
+    </block>
+  </view>

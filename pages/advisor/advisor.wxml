@@ -1,27 +1,69 @@
 <view class="chat-page">
-  <view class="chat-head">
-    <view class="advisor-avatar">智</view>
-    <view class="advisor-title-wrap">
-      <view class="advisor-title-row">
-        <text class="advisor-title">专属护肤顾问</text>
-        <text
-          wx:if="{{!loading && !notLoggedIn && !membershipDenied && !legalConsentRequired && !error}}"
-          class="advisor-badge {{status === 'HUMAN_ACTIVE' ? 'human' : status === 'HUMAN_REQUESTED' ? 'waiting' : status === 'CLOSED' ? 'closed' : ''}}"
-        >{{statusLabel}}</text>
+  <!-- AI 处理说明同意：全屏页面（样式对齐服务条款页） -->
+  <view wx:if="{{consentFullscreen}}" class="advisor-consent-page">
+    <scroll-view scroll-y class="advisor-consent-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="advisor-consent-content">
+        <view class="advisor-consent-section">
+          <view class="advisor-consent-heading">AI 处理说明</view>
+          <view class="advisor-consent-paras">
+            <text
+              wx:for="{{consentParagraphs}}"
+              wx:key="*this"
+              class="advisor-consent-para"
+              user-select
+            >{{item}}</text>
+          </view>
+        </view>
+        <view class="advisor-consent-section">
+          <view class="advisor-consent-heading">{{humanAdvisor ? '人工服务说明' : '会员权益说明'}}</view>
+          <view class="advisor-consent-paras">
+            <view wx:if="{{humanAdvisor}}" class="advisor-consent-para">钻石卡专属：人工服务时间为{{humanServiceLabel}}；如需人工服务，可在同意后于对话页联系人工顾问。</view>
+            <view wx:else class="advisor-consent-para">当前等级仅提供 AI 顾问服务；人工专属护肤顾问为钻石卡权益（{{humanServiceLabel}}）。</view>
+          </view>
+        </view>
+        <view wx:if="{{consentVersion}}" class="advisor-consent-meta">说明版本：{{consentVersion}}</view>
       </view>
-      <view class="advisor-sub">
-        <text wx:if="{{membershipLabel}}">{{membershipLabel}}</text>
-        <text wx:if="{{hasReportContext}}"> · 已关联测肤报告</text>
+    </scroll-view>
+    <view class="advisor-consent-footer">
+      <view class="advisor-consent-actions">
+        <button
+          class="advisor-consent-submit"
+          bindtap="onAgreeConsent"
+          disabled="{{consentLoading}}"
+          loading="{{consentLoading}}"
+        >{{consentLoading ? '提交中...' : '同意并开始咨询'}}</button>
+        <view class="advisor-consent-decline" bindtap="onConsentDecline" hover-class="tap-hover" aria-role="button">暂不使用</view>
       </view>
     </view>
-    <button
-      wx:if="{{canHandoff && !membershipDenied && !notLoggedIn && !loading && !error && !legalConsentRequired}}"
-      class="handoff-btn"
-      bindtap="onHandoff"
-      disabled="{{handoffLoading}}"
-    >{{handoffLoading ? '处理中' : handoffButtonLabel}}</button>
   </view>
 
+  <!-- 服务条款/隐私政策确认：全屏页面（同服务条款页样式） -->
+  <view wx:elif="{{legalFullscreen}}" class="advisor-consent-page">
+    <scroll-view scroll-y class="advisor-consent-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="advisor-consent-content">
+        <view class="advisor-consent-section">
+          <view class="advisor-consent-heading">服务条款与隐私政策</view>
+          <view class="advisor-consent-paras">
+            <view class="advisor-consent-para">使用护肤顾问前，请阅读并同意<text class="legal-link" catchtap="onOpenPrivacy">《隐私政策》</text>和<text class="legal-link" catchtap="onOpenTerms">《服务条款》</text>。</view>
+            <view class="advisor-consent-para">我们会在您授权后同步最近一次测肤报告与基础护肤档案，用于生成连续性的护理建议；您可以随时在「我的-隐私与授权」中查看或撤回授权。</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="advisor-consent-footer">
+      <view class="advisor-consent-actions">
+        <button
+          class="advisor-consent-submit"
+          bindtap="onAgreeLegalConsent"
+          disabled="{{legalConsentLoading}}"
+          loading="{{legalConsentLoading}}"
+        >{{legalConsentLoading ? '提交中...' : '同意并继续'}}</button>
+        <view class="advisor-consent-decline" bindtap="onConsentDecline" hover-class="tap-hover" aria-role="button">暂不使用</view>
+      </view>
+    </view>
+  </view>
+
+  <block wx:else>
   <view wx:if="{{loading}}" class="state-card advisor-skeleton">
     <ui-skeleton rows="{{[1,2,3]}}" avatar="{{true}}" />
   </view>
@@ -35,6 +77,9 @@
   />
 
   <view wx:elif="{{membershipDenied}}" class="state-card">
+    <view class="state-icon">
+      <image class="state-icon-img" src="{{assetBase}}/mp-assets/icons/crown-gold.png" mode="aspectFit" />
+    </view>
     <view class="state-title">银卡及以上会员专享</view>
     <view class="state-desc">
       当前等级：{{membershipLabel || '普通会员'}}。升级后可使用专属护肤顾问，获得报告解读、护理方案和产品搭配建议。
@@ -42,67 +87,26 @@
     <button class="btn-primary state-btn" bindtap="onGoProfile">查看会员权益</button>
   </view>
 
-  <view wx:elif="{{legalConsentRequired}}" class="state-card">
-    <view class="state-title">使用前请确认</view>
-    <view class="state-desc">
-      使用护肤顾问前，请阅读并同意
-      <text class="legal-link" catchtap="onOpenPrivacy">《隐私政策》</text>
-      和
-      <text class="legal-link" catchtap="onOpenTerms">《服务条款》</text>
-      。
-    </view>
-    <button
-      class="btn-primary state-btn"
-      bindtap="onAgreeLegalConsent"
-      disabled="{{legalConsentLoading}}"
-    >{{legalConsentLoading ? '提交中' : '同意并继续'}}</button>
-  </view>
-
   <view wx:elif="{{error}}" class="state-card">
+    <view class="state-icon">
+      <image class="state-icon-img" src="{{assetBase}}/mp-assets/icons/circle-alert-bronze.png" mode="aspectFit" />
+    </view>
     <view class="state-title">加载失败</view>
     <view class="state-desc">{{error}}</view>
     <button class="btn-plain state-btn" bindtap="onRetryLoad">重新加载</button>
   </view>
 
   <block wx:else>
-    <view
-      wx:if="{{profileEntries.length}}"
-      class="profile-toggle"
-      bindtap="onToggleProfile"
-      hover-class="tap-hover"
-      aria-role="button"
-      aria-expanded="{{showProfile}}"
-      aria-label="我的护肤档案，{{profileEntries.length}} 项，{{showProfile ? '收起' : '展开'}}"
-    >
-      <text>我的护肤档案 · {{profileEntries.length}} 项</text>
-      <text class="profile-toggle-arrow">{{showProfile ? '收起' : '查看'}}</text>
-    </view>
-    <scroll-view
-      wx:if="{{showProfile}}"
-      class="profile-panel"
-      scroll-y
-      enhanced
-      show-scrollbar="{{false}}"
-      style="height: {{profileEntries.length > 4 ? '360rpx' : 'auto'}};"
-    >
-      <view wx:for="{{profileEntries}}" wx:key="key" class="profile-item">
-        <text class="profile-key">{{item.key}}</text>
-        <text class="profile-value">{{item.value}}</text>
-      </view>
-    </scroll-view>
-
-    <view wx:if="{{consentRequired}}" class="consent-card">
-      <view class="consent-title">开始前请确认</view>
-      <text class="consent-text" selectable>{{consentNotice}}</text>
-      <view wx:if="{{humanAdvisor}}" class="consent-tip">钻石卡专属：人工服务时间为{{humanServiceLabel}}；如需人工服务，可直接点击右上角「转人工」或「留言人工」，无需同意 AI 处理。</view>
-      <view wx:else class="consent-tip">当前等级仅提供 AI 顾问服务；人工专属护肤顾问为钻石卡权益（{{humanServiceLabel}}）。</view>
+    <view wx:if="{{canHandoff}}" class="advisor-toolbar advisor-toolbar-end">
       <button
-        class="btn-primary consent-btn"
-        bindtap="onAgreeConsent"
-        disabled="{{consentLoading}}"
-      >{{consentLoading ? '提交中' : '同意并开始咨询'}}</button>
+        class="advisor-handoff-btn"
+        bindtap="onHandoff"
+        disabled="{{handoffLoading}}"
+        hover-class="tap-hover"
+      >{{handoffLoading ? '处理中' : handoffButtonLabel}}</button>
     </view>
 
+    <view class="chat-body">
     <scroll-view
       class="chat-scroll"
       scroll-y
@@ -123,16 +127,43 @@
         <text wx:else class="load-earlier-text" bindtap="onLoadEarlier" hover-class="tap-hover" aria-role="button" aria-label="查看更早消息">查看更早消息</text>
       </view>
 
+      <view wx:if="{{showWelcome}}" class="chat-welcome">
+        <view class="chat-welcome-avatar">
+          <image class="chat-welcome-icon" src="{{assetBase}}/mp-assets/icons/message-circle-heart.png" mode="aspectFit" />
+        </view>
+        <view class="chat-welcome-title">有什么肌肤问题想聊聊？</view>
+        <view class="chat-welcome-desc">{{hasReportContext ? '已关联你的测肤报告，我可以帮你解读报告、梳理护理步骤或搭配产品。' : '可以问我肌肤状态、日常护理步骤或产品搭配建议。'}}</view>
+        <view class="chat-suggestions">
+          <view wx:if="{{hasReportContext}}" class="chat-suggestion" data-text="解读我的测肤报告" bindtap="onSuggestionTap" hover-class="chat-suggestion-hover" aria-role="button">解读我的测肤报告</view>
+          <view class="chat-suggestion" data-text="换季泛红怎么护理" bindtap="onSuggestionTap" hover-class="chat-suggestion-hover" aria-role="button">换季泛红怎么护理</view>
+          <view class="chat-suggestion" data-text="帮我搭配日常护肤流程" bindtap="onSuggestionTap" hover-class="chat-suggestion-hover" aria-role="button">帮我搭配日常护肤流程</view>
+          <view wx:if="{{!hasReportContext}}" class="chat-suggestion" data-text="T区出油怎么改善" bindtap="onSuggestionTap" hover-class="chat-suggestion-hover" aria-role="button">T区出油怎么改善</view>
+        </view>
+      </view>
+
       <block wx:for="{{messages}}" wx:key="id">
         <view wx:if="{{item.dateLabel}}" class="date-divider">{{item.dateLabel}}</view>
-        <view id="msg-{{item.id}}" class="msg-row {{item.isUser ? 'mine' : ''}} {{item.isSystem ? 'system' : ''}}">
+        <view id="msg-{{item.id}}" class="msg-row {{item.isUser ? 'mine' : ''}} {{item.isSystem ? 'system' : ''}} {{!item.isUser && !item.isSystem && !item.showAvatar ? 'grouped' : ''}}">
           <block wx:if="{{item.isSystem}}">
             <text class="system-text">{{item.content}}</text>
           </block>
           <block wx:else>
-            <view wx:if="{{!item.isUser}}" class="msg-avatar">{{item.senderType === 'ADMIN' ? '人工' : 'AI'}}</view>
+            <view wx:if="{{!item.isUser && item.showAvatar}}" class="msg-avatar {{item.senderType === 'ADMIN' ? 'msg-avatar-admin' : ''}}">
+              <image
+                wx:if="{{item.senderType !== 'ADMIN'}}"
+                class="msg-avatar-icon"
+                src="{{assetBase}}/mp-assets/icons/message-circle-heart.png"
+                mode="aspectFit"
+              />
+              <text wx:else>人工</text>
+            </view>
             <view class="bubble-wrap">
-              <view class="msg-meta {{item.isUser ? 'right' : ''}}">{{item.senderLabel}}<text wx:if="{{item.showTime}}"> · {{item.timeLabel}}</text></view>
+              <view wx:if="{{item.isUser && item.showTime}}" class="msg-meta right">
+                <text class="msg-meta-text">{{item.timeLabel}}</text>
+              </view>
+              <view wx:elif="{{!item.isUser && item.senderType === 'ADMIN' && item.showAvatar}}" class="msg-meta">
+                <text class="msg-meta-text">人工顾问<text wx:if="{{item.showTime}}"> · {{item.timeLabel}}</text></text>
+              </view>
               <block wx:if="{{item.isImage}}">
                 <view class="msg-image-wrap">
                   <image
@@ -149,14 +180,24 @@
                     binderror="onImageError"
                   ></image>
                 </view>
-                <view wx:if="{{item.showText}}" class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
-                  <text class="bubble-text" selectable>{{item.content}}</text>
+                <view
+                  wx:if="{{item.showText}}"
+                  class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}"
+                  data-id="{{item.id}}"
+                  bindlongpress="onCopyMessage"
+                >
+                  <text class="bubble-text">{{item.content}}</text>
                 </view>
               </block>
-              <view wx:else class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}">
-                <text class="bubble-text" selectable>{{item.content}}</text>
+              <view
+                wx:else
+                class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}"
+                data-id="{{item.id}}"
+                bindlongpress="onCopyMessage"
+              >
+                <text class="bubble-text">{{item.content}}</text>
               </view>
-              <block wx:if="{{((item.senderType === 'AI' && !consentRequired) || item.senderType === 'ADMIN') && item.productCards.length}}">
+              <block wx:if="{{item.hasProducts && (item.senderType === 'ADMIN' || !consentRequired)}}">
                 <view class="msg-product-list">
                   <view
                     class="msg-product-card"
@@ -170,19 +211,22 @@
                     aria-role="button"
                     aria-label="查看{{product.name}}详情"
                   >
-                    <image class="msg-product-thumb" src="{{product.image}}" mode="aspectFill" lazy-load />
+                    <image wx:if="{{product.image}}" class="msg-product-thumb" src="{{product.image}}" mode="aspectFill" lazy-load />
                     <view class="msg-product-body">
                       <view class="msg-product-name">{{product.name}}</view>
                       <view class="msg-product-meta">{{product.category}}<text wx:if="{{product.capacity}}"> · {{product.capacity}}</text></view>
-                      <view class="msg-product-price">{{product.priceText}}</view>
+                      <view wx:if="{{product.priceText}}" class="msg-product-price">{{product.priceText}}</view>
                       <view wx:if="{{product.benefits[0]}}" class="msg-product-benefit">{{product.benefits[0]}}</view>
                     </view>
-                    <text class="msg-product-arrow">›</text>
+                    <image class="msg-product-arrow" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
                   </view>
                   <view class="msg-product-disclaimer">推荐商品仅供参考，价格和活动以官方页面为准。</view>
                 </view>
               </block>
-              <view wx:if="{{item.failed || item.aiFailed}}" class="retry-line">
+              <view wx:if="{{item.imageInvalid}}" class="retry-line {{item.isUser ? 'retry-line-right' : ''}}">
+                <text class="retry-text">图片不合法，请重新拍照并上传</text>
+              </view>
+              <view wx:elif="{{item.failed || item.aiFailed}}" class="retry-line {{item.isUser ? 'retry-line-right' : ''}}">
                 <text class="retry-text">{{item.aiFailed ? 'AI 暂时无法回复' : '发送失败'}}</text>
                 <text class="retry-action" catchtap="onRetry" data-client-message-id="{{item.clientMessageId}}" aria-role="button" aria-label="重试发送该消息">重试</text>
               </view>
@@ -192,34 +236,90 @@
       </block>
 
       <view wx:if="{{sending}}" class="typing-row">
-        <view class="msg-avatar">{{status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE' ? '人' : 'AI'}}</view>
+        <view class="typing-avatar-stack">
+          <view class="typing-avatar {{status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE' ? 'typing-avatar-admin' : ''}}">
+            <image
+              wx:if="{{status !== 'HUMAN_REQUESTED' && status !== 'HUMAN_ACTIVE'}}"
+              class="typing-avatar-icon"
+              src="{{assetBase}}/mp-assets/icons/message-circle-heart.png"
+              mode="aspectFit"
+            />
+            <text wx:else>人工</text>
+          </view>
+          <view class="typing-avatar-online {{status === 'HUMAN_ACTIVE' ? 'typing-avatar-online-human' : status === 'HUMAN_REQUESTED' ? 'typing-avatar-online-waiting' : ''}}"></view>
+        </view>
         <view class="typing-bubble">
-          <text>{{sendingImage && (status === 'AI_ACTIVE' || status === 'CLOSED') ? '顾问正在看图' : (status === 'AI_ACTIVE' || status === 'CLOSED' ? '顾问正在思考' : '消息发送中')}}</text>
-          <view class="typing-dots"><text></text><text></text><text></text></view>
+          <text class="typing-label">{{sendingImage && (status === 'AI_ACTIVE' || status === 'CLOSED') ? '顾问正在看图' : (status === 'AI_ACTIVE' || status === 'CLOSED' ? '顾问正在思考' : '消息发送中')}}</text>
+          <view class="typing-dots"><view class="typing-dot"></view><view class="typing-dot"></view><view class="typing-dot"></view></view>
         </view>
       </view>
 
       <view id="chat-bottom" class="chat-bottom"></view>
     </scroll-view>
 
-    <view wx:if="{{showJumpLatest}}" class="jump-latest" bindtap="onJumpToLatest" hover-class="tap-hover" aria-role="button" aria-label="回到最新消息">
-      {{jumpLatestCount > 0 ? jumpLatestCount + ' 条新消息' : '回到最新'}}
+    <view
+      wx:if="{{showJumpLatest}}"
+      class="jump-latest {{jumpLatestCount > 0 ? 'has-new' : ''}}"
+      bindtap="onJumpToLatest"
+      hover-class="jump-latest-hover"
+      aria-role="button"
+      aria-label="{{jumpLatestCount > 0 ? '有 ' + jumpLatestCount + ' 条新消息，回到最新' : '回到最新消息'}}"
+    >
+      <view class="jump-latest-arrow"></view>
+      <text>{{jumpLatestCount > 0 ? jumpLatestCount + ' 条新消息' : '回到最新'}}</text>
+    </view>
     </view>
 
     <view wx:if="{{offline}}" class="offline-banner">网络不可用，消息可能发送失败</view>
 
     <view class="composer">
-      <view wx:if="{{pendingImage}}" class="pending-image">
-        <view class="pending-thumb" bindtap="onPreviewPendingImage" aria-role="button" aria-label="预览待发送图片">
-          <image class="pending-thumb-img" src="{{pendingImage.localPath}}" mode="aspectFill"></image>
-          <view wx:if="{{pendingImage.uploading}}" class="pending-mask">{{pendingImage.progress}}%</view>
+      <view wx:if="{{pendingImage}}" class="upload-tile-row {{pendingImage.uploading ? 'is-uploading' : ''}} {{pendingImage.error ? 'is-error' : ''}}">
+        <view class="upload-tile">
+          <view class="upload-tile-inner" bindtap="onPreviewPendingImage" aria-role="button" aria-label="预览待发送图片">
+            <image class="upload-tile-img" src="{{pendingImage.localPath}}" mode="aspectFill" />
+            <view wx:if="{{pendingImage.uploading}}" class="upload-tile-mask">
+              <view
+                class="upload-ring"
+                style="background: conic-gradient(#FFFFFF {{pendingImage.progress * 3.6}}deg, rgba(255, 255, 255, 0.28) 0deg);"
+              >
+                <view class="upload-ring-inner">
+                  <text>{{pendingImage.progress}}</text>
+                </view>
+              </view>
+            </view>
+            <view
+              wx:if="{{pendingImage.error}}"
+              class="upload-tile-mask upload-tile-mask-error"
+              catchtap="onRetryPendingImage"
+              aria-role="button"
+              aria-label="重试上传图片"
+            >
+              <image class="upload-retry-icon" src="{{assetBase}}/mp-assets/icons/refresh-cw-charcoal.png" mode="aspectFit" />
+              <text>重试</text>
+            </view>
+          </view>
+          <view
+            class="upload-tile-remove"
+            catchtap="onRemovePendingImage"
+            hover-class="tap-hover"
+            aria-role="button"
+            aria-label="移除待发送图片"
+          >×</view>
         </view>
-        <view class="pending-info">
-          <text wx:if="{{pendingImage.uploading}}">图片上传中 {{pendingImage.progress}}%</text>
-          <text wx:elif="{{pendingImage.error}}" class="pending-error" bindtap="onRetryPendingImage" aria-role="button" aria-label="重试上传图片">上传失败，点击重试</text>
-          <text wx:else>图片已就绪，可附加文字后发送</text>
+        <view class="upload-tile-info">
+          <block wx:if="{{pendingImage.uploading}}">
+            <view class="upload-tile-title">正在上传图片</view>
+            <view class="upload-tile-desc">{{pendingImage.progress}}% · 完成后可附加文字发送</view>
+          </block>
+          <block wx:elif="{{pendingImage.error}}">
+            <view class="upload-tile-title upload-tile-title-error" bindtap="onRetryPendingImage">上传失败</view>
+            <view class="upload-tile-desc" bindtap="onRetryPendingImage">点击重试上传</view>
+          </block>
+          <block wx:else>
+            <view class="upload-tile-title">图片已就绪</view>
+            <view class="upload-tile-desc">可附加文字后发送</view>
+          </block>
         </view>
-        <text class="pending-remove" bindtap="onRemovePendingImage" hover-class="tap-hover" aria-role="button" aria-label="移除待发送图片">移除</text>
       </view>
       <view class="composer-inner">
         <view
@@ -228,16 +328,18 @@
           hover-class="tap-hover"
           aria-role="button"
           aria-label="发送图片"
-        >＋</view>
+        >
+          <image class="image-btn-icon" src="{{assetBase}}/mp-assets/icons/plus-ink.png" mode="aspectFit" />
+        </view>
         <textarea
           class="composer-input"
           value="{{input}}"
-          placeholder="{{consentRequired ? (humanAdvisor ? '可输入「转人工」直接找人工顾问，或先同意 AI 处理说明' : '请先同意 AI 处理说明后开始咨询') : '说说您的肤质、诉求或想了解的问题'}}"
-          maxlength="2000"
+          placeholder="{{consentRequired ? (humanAdvisor ? '可输入「转人工」或同意说明' : '请先同意 AI 处理说明') : '说说您的肤质、诉求或问题'}}"
+          maxlength="4000"
           auto-height
           adjust-position
+          placeholder-style="color: rgba(79, 107, 122, 0.5);"
           cursor-spacing="20"
-          disabled="{{sending}}"
           bindinput="onInput"
           bindlinechange="onInputLineChange"
           confirm-type="send"
@@ -251,49 +353,27 @@
           {{sending ? '回复中' : '发送'}}
         </button>
       </view>
-      <view class="composer-tip">
+      <view wx:if="{{status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE' || status === 'CLOSED' || input.length >= 3600 || (imageQuota && 0 >= imageQuota.remaining)}}" class="composer-tip">
         <text wx:if="{{status === 'HUMAN_REQUESTED'}}">{{humanServiceOpen ? '已转接人工顾问，请稍候' : '已记录人工请求，人工服务时间为' + humanServiceLabel + '，将在下个服务时段处理'}}<text wx:if="{{queuePosition}}"> · 当前第 {{queuePosition}} 位</text></text>
         <text wx:elif="{{status === 'HUMAN_ACTIVE'}}">人工顾问接待中，AI 顾问已暂停</text>
         <text wx:elif="{{status === 'CLOSED'}}">会话已结束，发送消息可重新开始</text>
-        <text wx:else>{{humanAdvisor ? 'AI 顾问 7×24 小时在线 · 人工服务 ' + humanServiceLabel : 'AI 顾问 7×24 小时在线 · 人工专属顾问为钻石卡权益'}}</text>
-        <block wx:if="{{imageQuota && (status === 'AI_ACTIVE' || status === 'CLOSED')}}">
-          <text wx:if="{{imageQuota.remaining <= 0}}">{{humanAdvisor ? ' · 今日 AI 看图额度已用完，发图将转人工' : ' · 今日 AI 看图额度已用完'}}</text>
-          <text wx:else> · 今日 AI 看图剩余 {{imageQuota.remaining}} 张</text>
-        </block>
-        <text wx:if="{{input.length >= 1800}}"> · 已输入 {{input.length}}/2000</text>
-      </view>
-      <view wx:if="{{!humanAdvisor}}" class="ai-notice-link" bindtap="onGoProfile" hover-class="tap-hover" aria-role="button" aria-label="查看钻石卡会员权益">
-        人工专属为钻石卡权益 · 查看升级
-      </view>
-      <view wx:if="{{consentNotice && !consentRequired}}" class="ai-notice-link" bindtap="onShowAiNotice" hover-class="tap-hover" aria-role="button" aria-label="查看 AI 处理说明">
-        查看 AI 处理说明
+        <text wx:elif="{{imageQuota && 0 >= imageQuota.remaining}}">{{humanAdvisor ? '今日 AI 看图额度已用完，发图将转人工' : '今日 AI 看图额度已用完'}}</text>
+        <text wx:if="{{input.length >= 3600}}"> · 已输入 {{input.length}}/4000</text>
       </view>
     </view>
   </block>
-
-  <ui-sheet
-    show="{{showAiNoticeSheet}}"
-    title="护肤顾问 AI 处理说明"
-    subtitle="版本：{{consentVersion || '—'}}"
-    footer="{{true}}"
-    bind:close="onCloseAiNoticeSheet"
-  >
-    <text class="notice-sheet-text" selectable>{{consentNotice}}</text>
-    <view slot="footer">
-      <button class="btn-primary btn-block" bindtap="onCloseAiNoticeSheet">我知道了</button>
-    </view>
-  </ui-sheet>
+  </block>
 
   <ui-sheet
     show="{{showProductSheet && !notLoggedIn && !membershipDenied && !legalConsentRequired && !loading && !error}}"
     title="{{detailProduct.name || '产品详情'}}"
-    subtitle="{{detailProduct.category}}"
+    subtitle="{{detailProduct && detailProduct.category ? detailProduct.category : ''}}"
     footer="{{detailProduct && detailProduct.purchaseLinks.length > 0}}"
     bind:close="onCloseProductSheet"
   >
     <block wx:if="{{detailProduct}}">
       <image wx:if="{{detailProduct.image}}" class="product-sheet-image" src="{{detailProduct.image}}" mode="aspectFill" lazy-load />
-      <view class="product-sheet-price">{{detailProduct.priceText}}<text wx:if="{{detailProduct.capacity}}" class="product-sheet-capacity"> · {{detailProduct.capacity}}</text></view>
+      <view wx:if="{{detailProduct.priceText || detailProduct.capacity}}" class="product-sheet-price">{{detailProduct.priceText}}<text wx:if="{{detailProduct.capacity}}" class="product-sheet-capacity"> · {{detailProduct.capacity}}</text></view>
       <view wx:if="{{detailProduct.reason}}" class="product-sheet-reason">{{detailProduct.reason}}</view>
       <view wx:if="{{detailProduct.benefits.length}}" class="product-sheet-section">
         <view class="product-sheet-title">主要功效</view>
@@ -303,7 +383,7 @@
       </view>
       <view wx:if="{{detailProduct.description}}" class="product-sheet-section">
         <view class="product-sheet-title">产品简介</view>
-        <text class="product-sheet-text" selectable>{{detailProduct.description}}</text>
+        <text class="product-sheet-text" user-select>{{detailProduct.description}}</text>
       </view>
       <view wx:if="{{detailProduct.keyIngredients.length}}" class="product-sheet-section">
         <view class="product-sheet-title">核心成分</view>
@@ -313,7 +393,7 @@
       </view>
       <view wx:if="{{detailProduct.howToUse}}" class="product-sheet-section">
         <view class="product-sheet-title">使用方法</view>
-        <text class="product-sheet-text" selectable>{{detailProduct.howToUse}}</text>
+        <text class="product-sheet-text" user-select>{{detailProduct.howToUse}}</text>
       </view>
       <view class="product-sheet-disclaimer">产品信息仅供参考，价格、库存和活动以官方购买页面为准。</view>
     </block>

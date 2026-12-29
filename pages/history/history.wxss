@@ -1,98 +1,390 @@
-.history-skeleton {
-  padding: 32rpx 28rpx;
+.hist-page {
+  min-height: 100vh;
+  background: var(--brand-dialog);
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
+  box-sizing: border-box;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 
-.item {
+.hist-topbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 400;
+  background: var(--brand-dialog);
+  box-sizing: content-box;
+}
+
+.hist-topbar-inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 100rpx;
+  gap: 8px;
+  height: 56px;
+  padding: 0 16px 0 8px;
+  box-sizing: border-box;
 }
 
-.item-main {
+.hist-back {
   display: flex;
   align-items: center;
-  gap: 28rpx;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--brand-ink-soft);
 }
 
-.item-score {
-  font-size: 48rpx;
-  font-weight: 700;
-  width: 120rpx;
-  color: var(--color-logo-navy);
+.hist-icon-hover {
+  background: rgba(23, 62, 85, 0.05);
 }
 
-.item-empty {
-  color: var(--color-muted);
+.hist-back-icon {
+  width: 20px;
+  height: 20px;
 }
 
-.item-unit {
-  font-size: 24rpx;
-  font-weight: 400;
-  color: var(--color-muted-strong);
-  margin-left: 4rpx;
+.hist-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-family: var(--font-medium);
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: 0.02em;
+  color: var(--brand-charcoal);
 }
 
-.item-info {
-  font-size: 28rpx;
+.hist-count {
+  flex-shrink: 0;
+  font-family: var(--font-light);
+  font-size: 12px;
+  color: var(--brand-ink-soft);
 }
 
-.arrow {
-  color: var(--color-arrow);
-  font-size: 36rpx;
+.hist-body {
+  padding: 20px 24px 12px;
+  box-sizing: border-box;
 }
 
-.load-more {
+.hist-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: calc(100vh - 200px);
+}
+
+.hist-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(111, 90, 65, 0.25);
+  border-top-color: rgba(111, 90, 65, 0.7);
+  border-radius: 50%;
+  animation: hist-spin 0.9s linear infinite;
+}
+
+@keyframes hist-spin {
+  to { transform: rotate(360deg); }
+}
+
+.hist-loading-text {
+  font-family: var(--font-light);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--brand-ink-soft);
+}
+
+.hist-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 200px;
+  padding: 32px 16px;
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.65);
   text-align: center;
-  padding: 32rpx 0 0;
+  box-sizing: border-box;
 }
 
-.empty-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  margin-bottom: 12rpx;
+.hist-state-empty {
+  min-height: 220px;
 }
 
-.empty-desc {
-  margin-bottom: 32rpx;
+.hist-state-icon {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 4px;
 }
 
-.skeleton-card {
+.hist-empty-badge {
   display: flex;
   align-items: center;
-  gap: 28rpx;
-  min-height: 100rpx;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(251, 248, 241, 0.75);
 }
 
-.skeleton-block {
-  background: var(--color-placeholder);
-  border-radius: 8rpx;
-  animation: skeleton-pulse 1.2s ease-in-out infinite;
+.hist-empty-badge-icon {
+  width: 18px;
+  height: 18px;
 }
 
-.skeleton-score {
-  width: 120rpx;
-  height: 48rpx;
+.hist-state-title {
+  font-family: var(--font-medium);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--brand-charcoal);
+}
+
+.hist-state-text {
+  font-family: var(--font-light);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--brand-ink-soft);
+}
+
+.hist-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 14px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.6);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.hist-button-primary {
+  height: 36px;
+  padding: 0 18px;
+  border: none;
+  background: var(--brand-selected);
+  font-family: var(--font-medium);
+}
+
+.hist-button-scan {
+  margin-top: 6px;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.hist-button-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.hist-button-hover {
+  background: var(--brand-surface-warm);
+  opacity: 0.88;
+}
+
+.hist-month {
+  margin-bottom: 12px;
+  padding: 0 4px;
+  font-family: var(--font-light);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  color: var(--brand-ink-soft);
+}
+
+.hist-month-gap {
+  margin-top: 16px;
+}
+
+.hist-dayrow {
+  display: flex;
+  gap: 12px;
+}
+
+.hist-daycol {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  padding-top: 12px;
+  text-align: center;
+}
+
+.hist-dayline {
+  position: absolute;
+  left: 50%;
+  top: 38px;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: rgba(23, 62, 85, 0.14);
+}
+
+.hist-daylabel {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-regular);
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--brand-ink-soft);
+}
+
+.hist-dayitems {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 20px;
+}
+
+.hist-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: rgba(245, 240, 231, 0.65);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.hist-card-hover {
+  background: var(--brand-surface-warm);
+}
+
+.hist-card-bar {
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+}
+
+.hist-card-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hist-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.hist-badge-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.hist-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.hist-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--brand-charcoal);
+}
+
+.hist-time {
+  margin-top: 2px;
+  font-family: var(--font-light);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--brand-ink-soft);
+}
+
+.hist-score {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
   flex-shrink: 0;
 }
 
-.skeleton-info {
-  flex: 1;
+.hist-score-num {
+  font-family: var(--font-medium);
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--brand-charcoal);
 }
 
-.skeleton-line {
-  width: 62%;
-  height: 28rpx;
-  margin-bottom: 12rpx;
+.hist-score-unit {
+  font-family: var(--font-light);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--brand-ink-soft);
 }
 
-.skeleton-line.short {
-  width: 42%;
-  height: 22rpx;
-  margin-bottom: 0;
+.hist-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--brand-control);
+  border-radius: 50%;
+  box-sizing: border-box;
 }
 
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
+.hist-chevron-img {
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}
+
+.hist-more {
+  padding: 16px 0 8px;
+  text-align: center;
+  font-family: var(--font-light);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--brand-ink-soft);
+}
+
+.hist-more-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: 112px;
+  height: 36px;
+  margin: 16px auto 8px;
+  padding: 0 16px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.6);
+  font-family: var(--font-regular);
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.hist-timeline {
+  display: block;
 }

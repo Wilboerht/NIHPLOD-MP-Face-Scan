@@ -1,0 +1,172 @@
+<view class="sn-page">
+    <view wx:if="{{sessionError}}" class="sn-state-card">
+      <view class="sn-state-icon">
+        <image class="sn-state-icon-img" src="{{assetBase}}/mp-assets/icons/circle-user-round.png" mode="aspectFit" />
+      </view>
+      <view class="sn-state-title">登录状态已失效</view>
+      <view class="sn-state-text">{{sessionError}}</view>
+      <view class="sn-state-btn" bindtap="onGoLogin" hover-class="sn-hover" aria-role="button">去登录</view>
+    </view>
+
+    <view wx:elif="{{pendingBlocked}}" class="sn-state-card">
+      <view class="sn-state-icon">
+        <image class="sn-state-icon-img" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" />
+      </view>
+      <view class="sn-state-title">已有待审核申请</view>
+      <view class="sn-state-text">您已有待审核申请，请等待审核完成后再提交新申请。</view>
+      <view class="sn-state-btn" bindtap="onGoHistory" hover-class="sn-hover" aria-role="button">查看补录记录</view>
+    </view>
+
+    <block wx:else>
+      <view class="sn-intro">提交订单号与小票凭证，审核通过后计入历史消费并自动更新会员等级。</view>
+
+      <view class="sn-form">
+        <view class="sn-field">
+          <view class="sn-label">购买渠道 <text class="sn-req">*</text></view>
+          <picker mode="selector" range="{{channelOptions}}" value="{{channelIndex}}" bindchange="onChannelChange">
+            <view class="sn-picker-wrap">
+              <view class="sn-picker">{{channelOptions[channelIndex]}}</view>
+              <image class="sn-picker-icon" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" aria-hidden="true" />
+            </view>
+          </picker>
+        </view>
+
+        <view wx:if="{{isDealer}}" class="sn-field">
+          <view class="sn-label-row">
+            <view class="sn-label">经销商名称 <text class="sn-req">*</text></view>
+            <text class="sn-count">{{dealerName.length}}/50</text>
+          </view>
+          <input
+            class="sn-input {{errorField === 'dealerName' ? 'sn-input-error' : ''}}"
+            maxlength="50"
+            value="{{dealerName}}"
+            placeholder="如：XX 美妆集合店 / XX 贸易有限公司"
+            placeholder-class="sn-placeholder"
+            bindinput="onDealerInput"
+          />
+        </view>
+
+        <view wx:if="{{isOther}}" class="sn-field">
+          <view class="sn-label-row">
+            <view class="sn-label">说明 <text class="sn-optional">（选填）</text></view>
+            <text class="sn-count">{{note.length}}/500</text>
+          </view>
+          <textarea
+            class="sn-textarea"
+            maxlength="500"
+            value="{{note}}"
+            placeholder="请说明购买渠道与订单信息（如平台名称、购买方式等）"
+            placeholder-class="sn-placeholder"
+            bindinput="onNoteInput"
+          />
+        </view>
+
+        <view class="sn-field">
+          <view class="sn-label-row">
+            <view class="sn-label">订单号 / 小票号 <text class="sn-req">*</text></view>
+            <text class="sn-count">{{orderNo.length}}/64</text>
+          </view>
+          <input
+            class="sn-input {{errorField === 'orderNo' ? 'sn-input-error' : ''}}"
+            maxlength="64"
+            value="{{orderNo}}"
+            placeholder="如：天猫订单号 / 线下小票号"
+            placeholder-class="sn-placeholder"
+            bindinput="onOrderInput"
+          />
+        </view>
+
+        <view class="sn-field">
+          <view class="sn-label">消费金额 <text class="sn-optional">（选填，以人工核实为准）</text></view>
+          <view class="sn-money-wrap">
+            <text class="sn-money-prefix">¥</text>
+            <input
+              class="sn-input sn-money-input {{errorField === 'amount' ? 'sn-input-error' : ''}}"
+              type="number"
+              maxlength="7"
+              value="{{amount}}"
+              placeholder="1280"
+              placeholder-class="sn-placeholder"
+              bindinput="onAmountInput"
+            />
+          </view>
+        </view>
+
+        <view class="sn-field">
+          <view class="sn-label">消费日期 <text class="sn-optional">（选填）</text></view>
+          <view class="sn-date-row">
+            <picker class="sn-date-picker" mode="date" end="{{today}}" value="{{purchasedAt}}" bindchange="onDateChange">
+              <view class="sn-picker-wrap">
+                <view class="sn-picker {{purchasedAt ? '' : 'sn-placeholder'}}">{{purchasedAt || '请选择消费日期'}}</view>
+                <image class="sn-picker-icon" src="{{assetBase}}/mp-assets/icons/calendar-days.png" mode="aspectFit" aria-hidden="true" />
+              </view>
+            </picker>
+            <view wx:if="{{purchasedAt}}" class="sn-clear" bindtap="onClearDate" hover-class="sn-hover" aria-role="button">清除</view>
+          </view>
+        </view>
+
+        <view class="sn-field">
+          <view class="sn-label-row">
+            <view class="sn-label">凭证截图 <text class="sn-optional">（选填）</text></view>
+            <text class="sn-count">{{images.length}}/{{maxImages}}</text>
+          </view>
+          <view class="sn-proof-grid">
+            <view wx:for="{{images}}" wx:key="raw" class="sn-proof-item">
+              <view
+                wx:if="{{item.display}}"
+                class="sn-proof-media"
+                data-url="{{item.display}}"
+                bindtap="onPreviewImage"
+                hover-class="sn-hover"
+                aria-role="button"
+              >
+                <image class="sn-proof-img" src="{{item.display}}" mode="aspectFill" />
+              </view>
+              <view wx:else class="sn-proof-media sn-proof-private">{{item.failed ? '暂不可预览' : '已上传'}}</view>
+              <view class="sn-proof-delete" data-index="{{index}}" catchtap="onRemoveImage" hover-class="sn-hover" aria-role="button" aria-label="删除凭证">
+                <image class="sn-proof-delete-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+              </view>
+            </view>
+            <view
+              wx:if="{{maxImages > images.length}}"
+              class="sn-proof-add"
+              bindtap="onChooseImages"
+              hover-class="sn-hover"
+              aria-role="button"
+            >
+              <image wx:if="{{!uploading}}" class="sn-proof-add-icon" src="{{assetBase}}/mp-assets/icons/plus-charcoal.png" mode="aspectFit" />
+              <view wx:else class="sn-spinner"></view>
+              <text class="sn-proof-add-text">{{uploading ? '上传中...' : '上传凭证截图'}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{!isOther}}" class="sn-field">
+          <view class="sn-label-row">
+            <view class="sn-label">备注 <text class="sn-optional">（选填）</text></view>
+            <text class="sn-count">{{note.length}}/500</text>
+          </view>
+          <textarea
+            class="sn-textarea"
+            maxlength="500"
+            value="{{note}}"
+            placeholder="补充说明（如订单含多个商品、退款情况等）"
+            placeholder-class="sn-placeholder"
+            bindinput="onNoteInput"
+          />
+        </view>
+
+        <view wx:if="{{error}}" class="sn-error">{{error}}</view>
+
+        <view class="sn-submit-wrap">
+          <button
+            class="sn-submit"
+            loading="{{saving}}"
+            disabled="{{saving || uploading || pendingBlocked}}"
+            bindtap="onSubmit"
+            hover-class="sn-submit-hover"
+          >{{saving ? '提交中...' : '提交申请'}}</button>
+        </view>
+      </view>
+    </block>
+  </view>

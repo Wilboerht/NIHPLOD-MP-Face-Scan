@@ -1,36 +1,80 @@
-/* 全局样式：与 nihplod-points-mp 保持同一套暖米色/棕色 token。
-   logo 深蓝 #00263e 保留，不用于按钮主色。 */
+/* 全局样式：与测肤 H5（skin-advisor-standalone globals.css）同一套 MyskinToday 品牌色板。
+   暖米纸 + 藏青墨 + 青铜；字体 Futura LT + 思源黑体 CN（CDN 动态加载，失败回退系统字体）。 */
 page {
-  --color-bg: #f7f5f2;
-  --color-card: #ffffff;
-  --color-text: #2b2b2b;
-  --color-text-secondary: #5f5a54;
-  --color-muted: #767676;
-  --color-muted-strong: #6f6f6f;
-  --color-arrow: #b8a992;
-  --color-primary: #8a6d4b;
-  --color-primary-strong: #7d5f3e;
-  --color-primary-soft: rgba(138, 109, 75, 0.06);
-  --color-primary-soft-2: rgba(138, 109, 75, 0.1);
-  --color-danger: #c25450;
-  --color-danger-strong: #b84b47;
-  --color-danger-soft: rgba(194, 84, 80, 0.08);
-  --color-success: #3f8f5f;
-  --color-success-strong: #357d51;
-  --color-success-soft: rgba(63, 143, 95, 0.1);
-  --color-warning: #a56d18;
-  --color-warning-strong: #8a5a10;
-  --color-warning-soft: rgba(201, 145, 60, 0.12);
-  --color-info: #4e78b4;
-  --color-info-strong: #3f6194;
-  --color-info-soft: rgba(78, 120, 180, 0.12);
-  --color-hover: rgba(43, 43, 43, 0.03);
-  --color-overlay: rgba(24, 21, 18, 0.45);
-  --color-border: rgba(43, 43, 43, 0.08);
-  --color-warm: #f3ece4;
-  --color-warm-soft: #f7f1e7;
-  --color-placeholder: #efeae4;
-  --color-logo-navy: #00263e;
+  /* 品牌原始色板（与 H5 @theme 对齐） */
+  --brand-canvas: #F4F1E7;
+  --brand-canvas-warm: #F4F1E7;
+  --brand-canvas-soft: #FBF8F1;
+  --brand-header: #FBF8F1;
+  --brand-surface: #FBF8F1;
+  --brand-surface-warm: #F5F0E7;
+  --brand-selected: #EAE0D4;
+  --brand-border: #DCD8CE;
+  --brand-control: #8F887C;
+  --brand-tan: #BDAB97;
+  --brand-dialog: #FBF8F1;
+  --brand-primary: #00263E;
+  --brand-primary-dark: #001525;
+  --brand-charcoal: #173E55;
+  --brand-charcoal-light: #335569;
+  --brand-ink-soft: #4F6B7A;
+  --brand-bronze: #8B7355;
+  --brand-bronze-dark: #6F5A41;
+  --brand-bronze-light: #94795A;
+  --brand-gold: #C9A86C;
+  --brand-progress: #587587;
+  --brand-danger: #D44C47;
+  --brand-danger-strong: #A33A36;
+  --brand-warning: #B06A3B;
+  --brand-success: #3D7A4D;
+  --brand-azure: #5B7CAE;
+  --brand-royal: #2E4D9E;
+  --brand-royal-soft: #36588E;
+  --brand-ember: #B06A3B;
+  --brand-dialog-foreground: #173E55;
+  --state-great: #3D7A4D;
+  --state-good: #5A7A43;
+  --state-normal: #6F5A41;
+  --state-bad: #8A532F;
+  --state-terrible: #A33A36;
+  /* 语义变量（旧页面自动同步到新色板） */
+  --color-bg: var(--brand-canvas);
+  --color-card: var(--brand-surface);
+  --color-text: var(--brand-charcoal);
+  --color-text-secondary: var(--brand-charcoal-light);
+  --color-muted: #6B8492;
+  --color-muted-strong: var(--brand-ink-soft);
+  --color-arrow: var(--brand-tan);
+  --color-primary: var(--brand-primary);
+  --color-primary-strong: var(--brand-primary-dark);
+  --color-primary-soft: rgba(0, 38, 62, 0.05);
+  --color-primary-soft-2: rgba(23, 62, 85, 0.07);
+  --color-danger: var(--brand-danger);
+  --color-danger-strong: var(--brand-danger-strong);
+  --color-danger-soft: rgba(163, 58, 54, 0.08);
+  --color-success: var(--brand-success);
+  --color-success-strong: var(--brand-success);
+  --color-success-soft: rgba(61, 122, 77, 0.1);
+  --color-warning: var(--brand-warning);
+  --color-warning-strong: var(--brand-bronze-dark);
+  --color-warning-soft: rgba(176, 106, 59, 0.12);
+  --color-info: var(--brand-azure);
+  --color-info-strong: #36588E;
+  --color-info-soft: rgba(91, 124, 174, 0.12);
+  --color-hover: rgba(23, 62, 85, 0.04);
+  --color-overlay: rgba(15, 32, 44, 0.45);
+  --color-border: var(--brand-border);
+  --color-warm: var(--brand-surface-warm);
+  --color-warm-soft: var(--brand-surface-warm);
+  --color-placeholder: #EAE4DA;
+  --color-logo-navy: var(--brand-primary);
+  /* 品牌字体栈（按字重拆分 family，wx.loadFontFace 同名族仅支持 normal/bold） */
+  --font-light: "NIHPLOD Futura Light", "NIHPLOD Han Sans Light", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-regular: "NIHPLOD Futura", "NIHPLOD Han Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-medium: "NIHPLOD Futura", "NIHPLOD Han Sans Medium", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-bold: "NIHPLOD Futura Heavy", "NIHPLOD Han Sans Bold", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-sans: var(--font-regular);
+  --font-system-sans: "NIHPLOD Futura", "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
   /* 字号 */
   --font-xs: 22rpx;
   --font-sm: 24rpx;
@@ -50,23 +94,48 @@ page {
   --radius-md: 16rpx;
   --radius-lg: 24rpx;
   --radius-xl: 32rpx;
+  --radius-2xl: 56rpx;
   --radius-pill: 999rpx;
-  --radius-card: 20rpx;
+  --radius-3xl: 64rpx;
+  --radius-4xl: 80rpx;
+  --radius-card: 48rpx;
   --radius-btn: 44rpx;
   --tap-min: 88rpx;
-  --shadow-card: 0 2rpx 12rpx rgba(43, 43, 43, 0.03);
-  --shadow-float: 0 12rpx 32rpx rgba(43, 43, 43, 0.12);
+  --shadow-card: 0 1px 2px rgba(23, 62, 85, 0.03), 0 8px 20px -18px rgba(23, 62, 85, 0.12);
+  --shadow-float: 0 18px 44px -24px rgba(23, 62, 85, 0.2), 0 1px 4px rgba(23, 62, 85, 0.04);
+  --shadow-dialog: 0 18px 44px -24px rgba(23, 62, 85, 0.2), 0 1px 4px rgba(23, 62, 85, 0.04);
+  --shadow-button: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 38, 62, 0.14);
   /* 层级 */
   --z-nav: 100;
   --z-tabbar: 200;
   --z-sheet: 900;
   --z-toast: 1000;
-  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   background-color: var(--color-bg);
   color: var(--color-text);
   font-size: 28rpx;
   line-height: 1.5;
-  font-family: -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-regular);
+}
+
+.font-light {
+  font-family: var(--font-light);
+  font-weight: 400;
+}
+
+.font-regular {
+  font-family: var(--font-regular);
+  font-weight: 400;
+}
+
+.font-medium {
+  font-family: var(--font-medium);
+  font-weight: 400;
+}
+
+.font-bold {
+  font-family: var(--font-bold);
+  font-weight: 400;
 }
 
 .container {
@@ -75,17 +144,19 @@ page {
 }
 
 .card {
-  background: var(--color-card);
-  border-radius: var(--radius-card);
-  padding: 28rpx;
+  background: var(--brand-surface);
+  border: 1px solid rgba(23, 62, 85, 0.08);
+  border-radius: 48rpx;
+  padding: 32rpx;
   margin-bottom: 24rpx;
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 2px 12px rgba(23, 62, 85, 0.05);
 }
 
 .card-title {
+  font-family: var(--font-medium);
   font-size: 30rpx;
-  font-weight: 600;
-  color: var(--color-text);
+  font-weight: 400;
+  color: var(--brand-charcoal);
 }
 
 .card-subtitle {
@@ -165,13 +236,16 @@ page {
 }
 
 .btn-primary {
-  background: var(--color-primary);
+  background: linear-gradient(to bottom, var(--brand-primary), var(--brand-primary-dark));
   color: #ffffff;
+  font-family: var(--font-medium);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(23, 62, 85, 0.16);
 }
 
 .btn-plain {
-  background: var(--color-primary-soft-2);
-  color: var(--color-primary-strong);
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  background: rgba(251, 248, 241, 0.5);
+  color: var(--brand-charcoal);
 }
 
 .btn-danger {
@@ -184,7 +258,7 @@ page {
 }
 
 .btn-plain.button-hover {
-  background: rgba(138, 109, 75, 0.16);
+  background: rgba(23, 62, 85, 0.12);
 }
 
 .btn-danger.button-hover {
@@ -234,10 +308,11 @@ button::after {
 }
 
 .section-title {
+  font-family: var(--font-medium);
   font-size: 32rpx;
-  font-weight: 600;
-  color: var(--color-text);
-  margin: 32rpx 0 16rpx;
+  font-weight: 400;
+  color: var(--brand-charcoal);
+  margin: 32rpx 8rpx 16rpx;
 }
 
 /* 通用点击反馈与文字链热区 */
@@ -287,8 +362,9 @@ button::after {
 /* 通用表单输入与验证码行 */
 .field-label {
   margin: 24rpx 0 8rpx;
-  font-size: 26rpx;
-  color: var(--color-text-secondary);
+  font-size: 25rpx;
+  font-family: var(--font-regular);
+  color: var(--brand-ink-soft);
 }
 
 .req {
@@ -300,16 +376,20 @@ button::after {
   align-items: center;
   width: 100%;
   height: 88rpx;
-  font-size: 30rpx;
-  padding: 0;
-  border-bottom: 2rpx solid var(--color-border);
+  font-size: 28rpx;
+  font-family: var(--font-medium);
+  color: var(--brand-charcoal);
+  padding: 0 28rpx;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 28rpx;
+  background: rgba(245, 240, 231, 0.45);
   box-sizing: border-box;
 }
 
 .code-row {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 16rpx;
 }
 
 .code-input {
@@ -320,13 +400,15 @@ button::after {
   flex-shrink: 0;
   width: auto;
   margin: 0;
-  padding: 0 24rpx;
-  font-size: 26rpx;
-  line-height: var(--tap-min);
-  height: var(--tap-min);
+  padding: 0 28rpx;
+  font-family: var(--font-regular);
+  font-size: 25rpx;
+  line-height: 88rpx;
+  height: 88rpx;
+  border: 1px solid rgba(220, 216, 206, 0.7);
   border-radius: 999rpx;
-  background: var(--color-primary-soft-2);
-  color: var(--color-primary-strong);
+  background: rgba(251, 248, 241, 0.6);
+  color: var(--brand-charcoal);
 }
 
 .code-btn[disabled] {
@@ -368,10 +450,125 @@ button::after {
   justify-content: center;
   height: 44px;
   box-sizing: content-box;
-  background: var(--color-bg);
+  background: var(--brand-header);
 }
 
 .nav-logo {
   width: 200rpx;
   height: 56rpx;
+}
+
+/* 弹窗底部按钮（与 H5 DialogActionButton 对齐） */
+.dialog-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  box-sizing: border-box;
+  line-height: 1;
+}
+
+.dialog-btn-primary {
+  background: var(--brand-selected);
+  color: var(--brand-charcoal);
+  font-family: var(--font-medium);
+}
+
+.dialog-btn-secondary {
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  background: rgba(251, 248, 241, 0.5);
+  color: var(--brand-charcoal-light);
+  font-family: var(--font-regular);
+}
+
+.dialog-btn {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.dialog-btn.button-hover {
+  opacity: 0.85;
+  transform: scale(0.98);
+}
+
+.dialog-text {
+  font-family: var(--font-regular);
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--brand-charcoal-light);
+}
+
+.dialog-text-soft {
+  font-family: var(--font-light);
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--brand-ink-soft);
+}
+
+/* 居中 AlertDialog（与 H5 ConfirmModal / Button 对齐） */
+.alert-desc {
+  display: block;
+  text-align: center;
+  font-family: var(--font-regular);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--brand-ink-soft);
+}
+
+.alert-actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  width: 100%;
+}
+
+.alert-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  font-family: var(--font-medium);
+  font-size: 14px;
+  line-height: 1;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.alert-btn-default {
+  background: linear-gradient(to bottom, var(--brand-primary), var(--brand-primary-dark));
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 38, 62, 0.14);
+}
+
+.alert-btn-outline {
+  border: 1px solid rgba(220, 216, 206, 0.8);
+  background: rgba(251, 248, 241, 0.5);
+  color: var(--brand-charcoal);
+  box-shadow: 0 1px 2px rgba(23, 62, 85, 0.03);
+}
+
+.alert-btn-hover {
+  opacity: 0.85;
+}
+
+/* 弹窗底部动作区（与 ui-dialog footer slot 搭配） */
+.dialog-actions {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.dialog-actions-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.dialog-actions-1 {
+  grid-template-columns: 1fr;
 }

@@ -13,11 +13,18 @@ function clientDateStr(d) {
 // base 默认子站（图片上传/报告资产）；官网头像等资料类资产传 official
 function absUrl(url, base) {
   if (!url) return '';
-  if (url.charAt(0) === '/') {
+  var value = String(url);
+  // 兼容缺少前导斜杠的相对路径（如 uploads/...），补全为绝对地址
+  if (value.indexOf('uploads/') === 0) value = '/' + value;
+  if (value.charAt(0) === '/') {
     var origin = base === 'official' ? config.OFFICIAL_BASE_URL : config.ADVISORY_BASE_URL;
-    return origin + url;
+    return origin + value;
   }
-  return url;
+  // 非本地域名统一 https（小程序/主站生产均启用 HTTPS）
+  if (/^http:\/\//i.test(value) && !/^http:\/\/(localhost|127\.0\.0\.1)(?::\d+)?(?=\/|$)/i.test(value)) {
+    return value.replace(/^http:/i, 'https:');
+  }
+  return value;
 }
 
 // 展示用纯文本：剥离 HTML 标签并解码常见实体，避免服务端 DOMPurify 清理后
@@ -60,6 +67,19 @@ var DIMENSION_LABELS = {
   radiance: '光泽度',
 };
 
+var DIMENSION_DESCRIPTIONS = {
+  waterOil: '皮肤水分与油脂分泌的平衡状态，分数越高越平衡',
+  skinTone: '肤色整体均匀度，分数越高越均匀',
+  spots: '表面可见色斑、晒斑及色素沉着的控制程度，分数越高越少',
+  wrinkles: '干纹、细纹及深层皱纹的改善程度，分数越高越平滑',
+  uvDamage: '紫外线造成的光老化防护程度，分数越高防护越好',
+  sensitivity: '皮肤屏障功能及耐受度，分数越高越稳定',
+  darkCircles: '眼周色素沉着及循环状态，分数越高状态越好',
+  firmness: '胶原蛋白支撑力及皮肤紧致度，分数越高越紧致',
+  acne: '粉刺、闭口及痤疮的控制程度，分数越高问题越少',
+  radiance: '皮肤表面光泽感与通透度，分数越高越透亮',
+};
+
 var GRADE_LABELS = {
   excellent: '优秀',
   good: '良好',
@@ -99,6 +119,7 @@ module.exports = {
   plainText: plainText,
   absUrl: absUrl,
   DIMENSION_LABELS: DIMENSION_LABELS,
+  DIMENSION_DESCRIPTIONS: DIMENSION_DESCRIPTIONS,
   GRADE_LABELS: GRADE_LABELS,
   SEVERITY_LABELS: SEVERITY_LABELS,
   ZONE_LABELS: ZONE_LABELS,

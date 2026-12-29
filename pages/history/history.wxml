@@ -1,58 +1,98 @@
-<view class="container safe-bottom">
-  <ui-empty
-    wx:if="{{notLoggedIn}}"
-    title="登录后查看历史报告"
-    desc="完成一次测肤后，报告会保存在这里"
-    action-text="微信一键登录"
-    bind:action="onGoLogin"
-  />
-
-  <view wx:elif="{{loading}}" class="card history-skeleton">
-    <ui-skeleton rows="{{[1,2,3]}}" score="{{true}}" />
+<view class="hist-page" style="padding-top: {{contentTop}}px;">
+  <view class="hist-topbar" style="padding-top: {{statusBarHeight}}px;">
+    <view class="hist-topbar-inner" style="height: {{navBarHeight}}px;">
+      <view class="hist-back" bindtap="onBack" hover-class="hist-icon-hover" aria-role="button" aria-label="返回">
+        <image class="hist-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
+      </view>
+      <view class="hist-title">测肤记录</view>
+      <view class="hist-count">
+        <text wx:if="{{!loading && !notLoggedIn && !authExpired && !loadError && total > 0}}">共 {{total}} 条</text>
+      </view>
+    </view>
   </view>
 
-  <ui-empty
-    wx:elif="{{loadError}}"
-    title="历史报告加载失败"
-    desc="{{loadError}}"
-    action-text="重试"
-    action-type="plain"
-    bind:action="onRetry"
-  />
-
-  <ui-empty
-    wx:elif="{{list.length === 0}}"
-    title="还没有测肤记录"
-    desc="完成一次测肤，就能在这里回看肌肤变化"
-    action-text="去测肤"
-    bind:action="onGoQuestionnaire"
-  />
-
-  <block wx:else>
-    <view
-      class="card item"
-      wx:for="{{list}}"
-      wx:key="sessionId"
-      data-session-id="{{item.sessionId}}"
-      bindtap="onItemTap"
-      hover-class="row-hover"
-      aria-role="button"
-      aria-label="{{item.timeText}} 测肤报告"
-    >
-      <view class="item-main">
-        <view class="item-score" wx:if="{{item.score !== null}}">{{item.score}}<text class="item-unit">分</text></view>
-        <view class="item-score item-empty" wx:else>—</view>
-        <view class="item-info">
-          <view wx:if="{{item.typeLabel}}">{{item.typeLabel}}</view>
-          <view class="text-muted" wx:if="{{item.topFinding}}">{{item.topFinding}}</view>
-          <view class="text-muted">{{item.timeText}}</view>
-        </view>
-      </view>
-      <view class="arrow" aria-hidden="true">›</view>
+  <view class="hist-body">
+    <view wx:if="{{loading}}" class="hist-loading">
+      <view class="hist-spinner"></view>
+      <view class="hist-loading-text">测肤记录加载中...</view>
     </view>
 
-    <view wx:if="{{loadingMore}}" class="load-more text-muted">加载中…</view>
-    <view wx:elif="{{hasMore}}" class="load-more text-muted" bindtap="onLoadMore" hover-class="row-hover" aria-role="button">上滑加载更多</view>
-    <view wx:else class="load-more text-muted">没有更多了</view>
-  </block>
+    <view wx:elif="{{notLoggedIn}}" class="hist-state">
+      <image class="hist-state-icon" src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png" mode="aspectFit" />
+      <view class="hist-state-title">登录后查看测肤记录</view>
+      <view class="hist-state-text">完成一次测肤后，报告会保存在这里</view>
+      <view class="hist-button hist-button-primary" bindtap="onGoLogin" hover-class="hist-button-hover">微信一键登录</view>
+    </view>
+
+    <view wx:elif="{{authExpired}}" class="hist-state">
+      <view class="hist-state-text">登录状态已过期，请重新登录后查看</view>
+      <view class="hist-button" bindtap="onGoLogin" hover-class="hist-button-hover">重新登录</view>
+    </view>
+
+    <view wx:elif="{{loadError}}" class="hist-state">
+      <view class="hist-state-text">测肤记录加载失败，请检查网络后重试</view>
+      <view class="hist-button" bindtap="onRetry" hover-class="hist-button-hover">重新加载</view>
+    </view>
+
+    <view wx:elif="{{list.length === 0}}" class="hist-state hist-state-empty">
+      <view class="hist-empty-badge">
+        <image class="hist-empty-badge-icon" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" />
+      </view>
+      <view class="hist-state-title">暂无测肤记录</view>
+      <view class="hist-state-text">开始第一次 AI 皮肤分析</view>
+      <view class="hist-button hist-button-scan" bindtap="onGoQuestionnaire" hover-class="hist-button-hover">
+        <image class="hist-button-icon" src="{{assetBase}}/mp-assets/icons/scan-face-muted.png" mode="aspectFit" />
+        <text>立即测肤</text>
+      </view>
+    </view>
+
+    <block wx:else>
+      <view class="hist-timeline">
+        <view wx:for="{{groups}}" wx:key="key" wx:for-item="group" wx:for-index="gi">
+          <view wx:if="{{group.showMonth}}" class="hist-month {{gi === 0 ? '' : 'hist-month-gap'}}">{{group.monthLabel}}</view>
+          <view class="hist-dayrow">
+            <view class="hist-daycol">
+              <view class="hist-dayline"></view>
+              <text class="hist-daylabel">{{group.dayLabel}}</text>
+            </view>
+            <view class="hist-dayitems">
+              <view
+                wx:for="{{group.sessions}}"
+                wx:key="sessionId"
+                wx:for-item="session"
+                class="hist-card"
+                data-session-id="{{session.sessionId}}"
+                bindtap="onItemTap"
+                hover-class="hist-card-hover"
+                aria-role="button"
+                aria-label="{{session.typeLabel || '肌肤分析'}} {{session.timeText}} 测肤报告"
+              >
+                <view class="hist-card-bar" style="background: {{session.accentBar}};"></view>
+                <view class="hist-card-inner">
+                  <view class="hist-badge" style="background: {{session.circleBg}};">
+                    <image class="hist-badge-icon" src="{{assetBase}}/mp-assets/icons/{{session.badgeIcon}}.png" mode="aspectFit" />
+                  </view>
+                  <view class="hist-info">
+                    <view class="hist-type">{{session.typeLabel || '肌肤分析'}}</view>
+                    <view class="hist-time">{{session.timeText}}</view>
+                  </view>
+                  <view wx:if="{{session.hasScore}}" class="hist-score">
+                    <text class="hist-score-num">{{session.score}}</text>
+                    <text class="hist-score-unit">分</text>
+                  </view>
+                  <view class="hist-chevron">
+                    <image class="hist-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+                  </view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{loadingMore}}" class="hist-more">加载中...</view>
+      <view wx:elif="{{hasMore}}" class="hist-more hist-more-btn" bindtap="onLoadMore" hover-class="hist-button-hover" aria-role="button">加载更多</view>
+      <view wx:else class="hist-more">没有更多了</view>
+    </block>
+  </view>
 </view>

@@ -3,39 +3,45 @@
 }
 
 .ui-field-label {
-  margin: 20rpx 0 6rpx;
-  font-size: 26rpx;
-  color: var(--color-text-secondary);
+  margin: 24rpx 0 8rpx;
+  font-family: var(--font-regular);
+  font-size: 25rpx;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
 }
 
 .ui-field-req {
-  margin-left: 4rpx;
-  color: var(--color-danger-strong);
+  margin-left: 6rpx;
+  color: var(--brand-danger-strong);
 }
 
 .ui-field-control {
   width: 100%;
   height: 88rpx;
-  padding: 0;
+  padding: 0 28rpx;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 28rpx;
+  background: rgba(245, 240, 231, 0.45);
+  font-family: var(--font-medium);
+  font-size: 28rpx;
+  color: var(--brand-charcoal);
   box-sizing: border-box;
-  border-bottom: 2rpx solid var(--color-border);
-  font-size: 30rpx;
-  color: var(--color-text);
 }
 
 .ui-field-textarea {
   height: auto;
-  min-height: 120rpx;
-  padding: 16rpx 0;
-  line-height: 1.6;
+  min-height: 160rpx;
+  padding: 20rpx 28rpx;
+  line-height: 1.7;
 }
 
 .ui-field-placeholder {
-  color: var(--color-muted);
+  color: rgba(79, 107, 122, 0.55);
+  font-family: var(--font-light);
 }
 
 .ui-field-error {
-  margin-top: 6rpx;
+  margin-top: 8rpx;
   font-size: 22rpx;
-  color: var(--color-danger-strong);
+  color: var(--brand-danger-strong);
 }
