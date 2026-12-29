@@ -3,6 +3,7 @@
 var config = require('../config.js');
 
 var MAX_TEMPLATES_PER_REQUEST = 3;
+var SUBSCRIBE_TIMEOUT_MS = 10000;
 var TOPIC_TEMPLATE_KEYS = {
   report_ready: 'REPORT_READY',
   retest: 'RETEST_REMINDER',
@@ -52,17 +53,27 @@ function requestSubscriptionForTopics(topics, cb) {
     return;
   }
   var settled = false;
+  var timer = null;
   function once(result) {
     if (settled) return;
     settled = true;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
     done(result);
   }
-  wx.requestSubscribeMessage({
-    tmplIds: ids,
-    success: function (res) { once(res); },
-    fail: function () { once(null); },
-    complete: function () {},
-  });
+  timer = setTimeout(function () { once(null); }, SUBSCRIBE_TIMEOUT_MS);
+  try {
+    wx.requestSubscribeMessage({
+      tmplIds: ids,
+      success: function (res) { once(res); },
+      fail: function () { once(null); },
+      complete: function () {},
+    });
+  } catch (e) {
+    once(null);
+  }
 }
 
 /**

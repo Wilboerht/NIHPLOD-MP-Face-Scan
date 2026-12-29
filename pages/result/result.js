@@ -825,6 +825,7 @@ definePage({
     reasonSelected: '',
     reasonNote: '',
     reasonSubmitting: false,
+    retestChecking: false,
     showRetestConfirm: false,
     showFactions: false,
     showGenderMismatch: false,
@@ -843,6 +844,7 @@ definePage({
     this._radarPoints = [];
     this._radarRect = null;
     this._retestChecking = false;
+    this._retesting = false;
     var info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     var width = (info && info.windowWidth) || 375;
     var metrics = navMetrics.getNavMetrics();
@@ -1760,44 +1762,61 @@ definePage({
 
   onRequestRetest: function () {
     var self = this;
-    if (self._retestChecking) return;
+    if (self._retestChecking || self._unloaded) return;
     self._retestChecking = true;
+    self.setData({ retestChecking: true });
+    wx.showLoading({ title: '正在检查', mask: true });
     request({
       base: 'advisory',
       url: '/api/advisor/test-limit',
       method: 'GET',
       showError: false,
+      timeout: 15000,
     }).then(function (data) {
       self._retestChecking = false;
-      if (data && data.canTest) {
+      wx.hideLoading();
+      if (self._unloaded) return;
+      self.setData({ retestChecking: false });
+      if (!data) {
+        wx.showToast({ title: '检查失败，请稍后重试', icon: 'none', duration: 2500 });
+        return;
+      }
+      if (data.canTest) {
         self.setData({ showRetestConfirm: true });
         return;
       }
-      if (data && data.requireLogin) {
+      if (data.requireLogin) {
         wx.showToast({ title: '登录后可重新测试', icon: 'none' });
         return;
       }
-      if (data && data.accountDisabled) {
+      if (data.accountDisabled) {
         wx.showToast({ title: data.error || data.message || '账号已被限制使用测肤功能', icon: 'none' });
         return;
       }
-      var lifetime = data && data.quotaPeriod === 'lifetime';
+      var lifetime = data.quotaPeriod === 'lifetime';
       wx.showToast({
         title: lifetime ? '测肤次数已用完' : '今日测试次数已用完',
         icon: 'none',
       });
     }).catch(function () {
       self._retestChecking = false;
-      self.setData({ showRetestConfirm: true });
+      wx.hideLoading();
+      if (self._unloaded) return;
+      self.setData({ retestChecking: false });
+      wx.showToast({ title: '检查失败，请检查网络后重试', icon: 'none', duration: 2500 });
     });
   },
 
   onRetestCancel: function () {
+    if (this._retesting) return;
     this.setData({ showRetestConfirm: false });
   },
 
   onRetestConfirm: function () {
-    this.setData({ showRetestConfirm: false });
+    var self = this;
+    if (self._retesting || self._unloaded) return;
+    self._retesting = true;
+    self.setData({ showRetestConfirm: false });
     try {
       wx.removeStorageSync(KEYS.ANSWERS);
       wx.removeStorageSync(KEYS.ANSWERS_SAVED_AT);
@@ -1814,8 +1833,18 @@ definePage({
     analytics.track('retest_click', {}, this.data.sessionId);
     wx.navigateTo({
       url: '/pages/questionnaire/questionnaire',
+      success: function () {
+        self._retesting = false;
+      },
       fail: function () {
-        wx.reLaunch({ url: '/pages/questionnaire/questionnaire' });
+        wx.reLaunch({
+          url: '/pages/questionnaire/questionnaire',
+          fail: function () {
+            self._retesting = false;
+            if (self._unloaded) return;
+            wx.showToast({ title: '暂时无法进入测试，请重试', icon: 'none', duration: 2500 });
+          },
+        });
       },
     });
   },

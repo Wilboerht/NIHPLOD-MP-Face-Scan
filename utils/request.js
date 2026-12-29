@@ -64,7 +64,9 @@ function rawRequest(options) {
           : '网络连接异常，请检查网络后重试';
         /** @type {any} */
         var error = new Error(msg);
+        error.statusCode = 0;
         error.isNetworkError = true;
+        error.errMsg = errMsg;
         error.aborted = errMsg.indexOf('abort') > -1;
         reject(error);
       },

@@ -2978,3 +2978,5 @@
   line-height: 1.6;
   color: var(--brand-ink-soft);
 }
+
+.rs-retest-busy { opacity: 0.6; }

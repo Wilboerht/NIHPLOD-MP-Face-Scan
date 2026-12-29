@@ -144,7 +144,7 @@
       </view>
       <view wx:if="{{report.expired}}" class="rs-expired-banner">
         <text class="rs-expired-text">该报告已超过 90 天有效期，皮肤状态可能已变化，建议重新测试更新档案。</text>
-        <view class="rs-expired-btn" bindtap="onRequestRetest" hover-class="rs-hover" aria-role="button">重新测试</view>
+        <view class="rs-expired-btn {{retestChecking ? 'rs-retest-busy' : ''}}" bindtap="onRequestRetest" hover-class="{{retestChecking ? 'none' : 'rs-hover'}}" aria-role="button" aria-disabled="{{retestChecking}}">{{retestChecking ? '检查中...' : '重新测试'}}</view>
       </view>
       <view wx:if="{{report.makeupWarning}}" class="rs-notice rs-notice-warn">{{report.makeupWarning}}</view>
       <view wx:if="{{report.validationMessage}}" class="rs-notice">{{report.validationMessage}}</view>
@@ -315,7 +315,7 @@
                 </view>
               </view>
               <view class="rs-legacy-text">这份报告由旧版分析生成。重新测肤即可获得新版顾问报告：逐问题推理、每日护理方案与产品落点。</view>
-              <view class="rs-legacy-btn" bindtap="onRequestRetest" hover-class="rs-hover">重新测肤</view>
+              <view class="rs-legacy-btn {{retestChecking ? 'rs-retest-busy' : ''}}" bindtap="onRequestRetest" hover-class="{{retestChecking ? 'none' : 'rs-hover'}}" aria-role="button" aria-disabled="{{retestChecking}}">{{retestChecking ? '检查中...' : '重新测肤'}}</view>
             </view>
           </block>
 

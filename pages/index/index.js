@@ -34,6 +34,8 @@ definePage({
 
   onLoad: function () {
     this._starting = false;
+    this._startRunId = 0;
+    this._pageVisible = true;
     this._startAfterLogin = false;
     this._privacyOwnerId = undefined;
     var metrics = navMetrics.getNavMetrics();
@@ -61,6 +63,7 @@ definePage({
   },
 
   onShow: function () {
+    this._pageVisible = true;
     this._starting = false;
     if (this.data.starting) this.setData({ starting: false });
     if (this.data.showConsentSheet || this.data.showGiftSheet) this.hideTabBar();
@@ -93,13 +96,21 @@ definePage({
   },
 
   onHide: function () {
+    this._pageVisible = false;
+    this._startRunId = (this._startRunId || 0) + 1;
     this.finishStartLoading();
     this.showTabBar();
   },
 
   beginStartLoading: function () {
+    this._startRunId = (this._startRunId || 0) + 1;
     this._starting = true;
     if (!this.data.starting) this.setData({ starting: true });
+    return this._startRunId;
+  },
+
+  isStartRunActive: function (runId) {
+    return !this._unloaded && this._pageVisible !== false && runId === this._startRunId;
   },
 
   finishStartLoading: function () {
@@ -110,6 +121,8 @@ definePage({
 
   onUnload: function () {
     this._unloaded = true;
+    this._pageVisible = false;
+    this._startRunId = (this._startRunId || 0) + 1;
     if (this._resizeTimer) clearTimeout(this._resizeTimer);
     this.showTabBar();
   },
@@ -205,16 +218,17 @@ definePage({
       return;
     }
     this._startAfterLogin = false;
-    this.beginStartLoading();
-    this.startAfterPrivacy();
+    var runId = this.beginStartLoading();
+    this.startAfterPrivacy(runId);
   },
 
   onStart: function () {
     var self = this;
     if (this._starting) return;
-    this.beginStartLoading();
+    var runId = this.beginStartLoading();
     if (!this.data.privacyReady) {
       this.requestOfficialPrivacy(function (ok) {
+        if (!self.isStartRunActive(runId)) return;
         if (!ok) {
           self.finishStartLoading();
           return;
@@ -225,12 +239,11 @@ definePage({
           wx.showToast({ title: '隐私政策已同意，请再次点击开始测肤', icon: 'none' });
           return;
         }
-        if (self._unloaded) return;
-        self.startAfterPrivacy();
+        self.startAfterPrivacy(runId);
       });
       return;
     }
-    this.startAfterPrivacy();
+    this.startAfterPrivacy(runId);
   },
 
   requestOfficialPrivacy: function (callback) {
@@ -253,7 +266,7 @@ definePage({
     });
   },
 
-  startAfterPrivacy: function () {
+  startAfterPrivacy: function (runId) {
     if (!auth.isLoggedIn()) {
       this._startAfterLogin = true;
       this.finishStartLoading();
@@ -262,7 +275,7 @@ definePage({
     }
     var app = getApp();
     if (app.hasPrivacyConsentForCurrentUser && app.hasPrivacyConsentForCurrentUser()) {
-      this.proceedStart();
+      this.proceedStart(runId);
       return;
     }
     this.finishStartLoading();
@@ -293,6 +306,7 @@ definePage({
   },
 
   onConsentConfirm: function () {
+    if (this._starting || !this.data.showConsentSheet) return;
     if (!this.data.consentTerms) {
       wx.showToast({ title: '请先阅读并同意隐私政策与服务条款', icon: 'none' });
       return;
@@ -304,13 +318,13 @@ definePage({
     var app = getApp();
     if (app.recordPrivacyConsent) app.recordPrivacyConsent({ pendingSync: true });
     if (app.syncPrivacyConsent) app.syncPrivacyConsent();
+    var runId = this.beginStartLoading();
     this.setData({ showConsentSheet: false });
     this.showTabBar();
-    this.beginStartLoading();
-    this.proceedStart();
+    this.proceedStart(runId);
   },
 
-  proceedStart: function () {
+  proceedStart: function (runId) {
     var self = this;
     if (!auth.isLoggedIn()) {
       self._startAfterLogin = true;
@@ -319,8 +333,8 @@ definePage({
       return;
     }
     subscribe.requestSubscription(function () {
-      if (self._unloaded) return;
-      self.checkLimitAndGo();
+      if (!self.isStartRunActive(runId)) return;
+      self.checkLimitAndGo(runId);
     });
   },
 
@@ -336,7 +350,7 @@ definePage({
     });
   },
 
-  checkLimitAndGo: function () {
+  checkLimitAndGo: function (runId) {
     var self = this;
     request({
       base: 'advisory',
@@ -344,7 +358,7 @@ definePage({
       method: 'GET',
       showError: false,
     }).then(function (data) {
-      if (self._unloaded) return;
+      if (!self.isStartRunActive(runId)) return;
       if (!data || data.canTest) {
         self.startFreshQuestionnaire();
         return;
@@ -379,8 +393,9 @@ definePage({
         },
       });
     }).catch(function () {
-      if (self._unloaded) return;
-      self.startFreshQuestionnaire();
+      if (!self.isStartRunActive(runId)) return;
+      self.finishStartLoading();
+      wx.showToast({ title: '资格检查失败，请检查网络后重试', icon: 'none', duration: 2500 });
     });
   },
 

@@ -424,6 +424,9 @@ definePage({
       success: function () {
         wx.showToast({ title: '已复制备案号', icon: 'none' });
       },
+      fail: function () {
+        wx.showToast({ title: '复制失败，请重试', icon: 'none' });
+      },
     });
   },
 
@@ -433,28 +436,53 @@ definePage({
       success: function () {
         wx.showToast({ title: '已复制备案号', icon: 'none' });
       },
+      fail: function () {
+        wx.showToast({ title: '复制失败，请重试', icon: 'none' });
+      },
     });
   },
 
   onLogoutTap: function () {
+    if (this._loggingOut) return;
     this.setData({ showLogoutConfirm: true });
   },
 
   onLogoutCancel: function () {
+    if (this._loggingOut) return;
     this.setData({ showLogoutConfirm: false });
   },
 
   onLogoutConfirm: function () {
     var self = this;
+    if (this._loggingOut) return;
+    this._loggingOut = true;
     self.setData({ showLogoutConfirm: false });
-    auth.logout().then(function (serverRevoked) {
-      wx.showToast({
-        title: serverRevoked ? '已退出登录' : '本地已退出，撤销将自动重试',
-        icon: 'none',
+    try {
+      var logoutTask = auth.logout();
+      if (logoutTask && typeof logoutTask.catch === 'function') {
+        logoutTask.catch(function () {});
+      }
+    } catch (e) {}
+    wx.showToast({ title: '已退出登录', icon: 'none', duration: 1200 });
+    if (this._logoutTimer) clearTimeout(this._logoutTimer);
+    this._logoutTimer = setTimeout(function () {
+      self._logoutTimer = null;
+      if (self._unloaded) return;
+      wx.reLaunch({
+        url: '/pages/index/index',
+        fail: function () {
+          self._loggingOut = false;
+          wx.showToast({ title: '返回首页失败，请重试', icon: 'none' });
+        },
       });
-      setTimeout(function () {
-        wx.reLaunch({ url: '/pages/index/index' });
-      }, 600);
-    });
+    }, 450);
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    if (this._logoutTimer) {
+      clearTimeout(this._logoutTimer);
+      this._logoutTimer = null;
+    }
   },
 });
