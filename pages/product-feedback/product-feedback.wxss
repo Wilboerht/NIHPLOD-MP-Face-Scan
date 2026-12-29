@@ -18,23 +18,27 @@
 }
 
 .pf-topbar-inner {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
   height: 56px;
-  padding: 0 16px 0 8px;
+  padding: 0 16px;
   box-sizing: border-box;
 }
 
 .pf-back {
+  position: absolute;
+  left: 4px;
+  top: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   color: var(--brand-ink-soft);
+  transform: translateY(-50%);
 }
 
 .pf-icon-hover {
@@ -47,16 +51,16 @@
 }
 
 .pf-title {
-  flex: 1;
-  min-width: 0;
+  max-width: calc(100% - 112px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: left;
-  font-family: var(--font-medium);
-  font-size: 18px;
-  line-height: 24px;
-  letter-spacing: 0.02em;
+  text-align: center;
+  font-family: var(--font-regular);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: 0.04em;
   color: var(--brand-charcoal);
 }
 
