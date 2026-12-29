@@ -1,0 +1,16 @@
+<view class="ph-fixed" style="padding-top: {{statusBarHeight}}px;">
+  <view class="ph-bar" style="height: {{navBarHeight}}px;">
+    <view
+      wx:if="{{showBack}}"
+      class="ph-back"
+      bindtap="onBack"
+      hover-class="ph-back-hover"
+      aria-role="button"
+      aria-label="返回"
+    >
+      <image class="ph-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
+    </view>
+    <view class="ph-title">{{title}}</view>
+  </view>
+</view>
+<view class="ph-spacer" style="height: {{headerHeight}}px;"></view>

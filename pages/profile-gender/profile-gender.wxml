@@ -1,4 +1,5 @@
 <view class="ac-page">
+  <page-header title="性别" />
   <view class="ac-hint">用于会员服务与个性化推荐；可随时修改或设为保密。</view>
 
   <view wx:if="{{loading}}" class="ac-state-card">

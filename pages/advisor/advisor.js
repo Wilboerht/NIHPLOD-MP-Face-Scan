@@ -6,6 +6,7 @@ var upload = require('../../utils/upload.js');
 var handoff = require('../../utils/handoff.js');
 var util = require('../../utils/util.js');
 var config = require('../../config.js');
+var navMetrics = require('../../utils/nav-metrics.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var MESSAGE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -271,6 +272,8 @@ function decorateTimes(messages) {
 definePage({
   data: {
     assetBase: config.ADVISORY_BASE_URL,
+    headerHeight: 64,
+    headerTitle: '护肤顾问',
     loading: true,
     error: '',
     notLoggedIn: false,
@@ -317,6 +320,7 @@ definePage({
 
   onLoad: function (options) {
     var self = this;
+    this.setData({ headerHeight: navMetrics.getNavMetrics().headerHeight });
     this._reportSessionId = (options && options.reportSessionId) || '';
     this._pollTimer = null;
     this._polling = false;
@@ -634,9 +638,9 @@ definePage({
     if (this.data.legalFullscreen !== legalActive) updates.legalFullscreen = legalActive;
     if (Object.keys(updates).length) this.setData(updates);
     var title = aiActive ? '开始前请确认' : legalActive ? '使用前请确认' : '护肤顾问';
-    if (title !== this._advisorNavTitle) {
+    if (title !== this._advisorNavTitle || this.data.headerTitle !== title) {
       this._advisorNavTitle = title;
-      if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: title });
+      this.setData({ headerTitle: title });
     }
     var hide = aiActive || legalActive || !!this.data.showProductSheet;
     if (hide) this.hideTabBar();
@@ -1232,7 +1236,7 @@ definePage({
   onConsentDecline: function () {
     this.showTabBar();
     this._advisorNavTitle = '护肤顾问';
-    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: '护肤顾问' });
+    this.setData({ headerTitle: '护肤顾问' });
     wx.switchTab({ url: '/pages/index/index' });
   },
 

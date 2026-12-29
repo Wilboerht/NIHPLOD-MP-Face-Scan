@@ -1,4 +1,5 @@
 <view class="prc-page">
+  <page-header title="我的兑换记录" />
     <ui-empty
       wx:if="{{notLoggedIn}}"
       title="登录后查看兑换记录"

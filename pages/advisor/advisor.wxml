@@ -1,4 +1,11 @@
-<view class="chat-page">
+<view class="chat-page" style="padding-top: {{headerHeight}}px;">
+  <site-header
+    mode="flow"
+    title="{{headerTitle}}"
+    show-menu="{{!consentFullscreen && !legalFullscreen}}"
+    show-exit="{{false}}"
+    intercept-tab-nav="{{false}}"
+  />
   <!-- AI 处理说明同意：全屏页面（样式对齐服务条款页） -->
   <view wx:if="{{consentFullscreen}}" class="advisor-consent-page">
     <scroll-view scroll-y class="advisor-consent-scroll" enhanced show-scrollbar="{{false}}">

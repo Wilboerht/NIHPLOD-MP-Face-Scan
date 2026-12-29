@@ -9,6 +9,7 @@ Component({
   properties: {
     mode: { type: String, value: 'flow' },
     title: { type: String, value: '' },
+    showMenu: { type: Boolean, value: true },
     showExit: { type: Boolean, value: false },
     exitDisabled: { type: Boolean, value: false },
     interceptTabNav: { type: Boolean, value: false },
@@ -27,6 +28,9 @@ Component({
   observers: {
     mode: function () {
       this.syncMenuItems();
+    },
+    showMenu: function (visible) {
+      if (!visible) this.closeMenu();
     },
   },
 
@@ -130,6 +134,7 @@ Component({
     },
 
     onToggleMenu: function () {
+      if (!this.properties.showMenu) return;
       var next = !this.data.menuOpen;
       this.setData({ menuOpen: next });
       this.setTabBarVisible(!next);

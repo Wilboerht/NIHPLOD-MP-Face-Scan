@@ -1,4 +1,5 @@
 <view class="pt-page">
+  <page-header title="积分商城" />
     <ui-empty
       wx:if="{{notLoggedIn}}"
       title="登录后查看积分商城"

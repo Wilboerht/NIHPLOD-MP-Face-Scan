@@ -1,6 +1,7 @@
 <view class="sh-header" style="padding-top: {{statusBarHeight}}px;">
   <view class="sh-bar" style="height: {{navBarHeight}}px;">
     <view
+      wx:if="{{showMenu}}"
       class="sh-menu-btn"
       style="height: {{navBarHeight}}px;"
       bindtap="onToggleMenu"
@@ -31,7 +32,7 @@
 </view>
 
 <view
-  wx:if="{{menuOpen}}"
+  wx:if="{{menuOpen && showMenu}}"
   class="sh-menu"
   style="top: {{headerHeight}}px;"
   catchtouchmove="noop"

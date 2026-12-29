@@ -1,4 +1,12 @@
 <view class="pf-page">
+  <site-header
+    mode="flow"
+    title="个人中心"
+    show-exit="{{false}}"
+    intercept-tab-nav="{{false}}"
+  />
+  <view class="pf-header-spacer" style="height: {{headerHeight}}px;"></view>
+
   <view wx:if="{{notLoggedIn}}" class="pf-state-page">
     <view class="pf-state">
       <image class="pf-state-icon" src="{{assetBase}}/mp-assets/icons/circle-user-round.png" mode="aspectFit" />

@@ -1,4 +1,5 @@
 <view class="del-page">
+  <page-header title="账号注销" />
   <view wx:if="{{loading}}" class="del-skeleton">
     <ui-skeleton rows="{{[1, 2, 3]}}" />
   </view>

@@ -1,4 +1,5 @@
 <view class="nt-page">
+  <page-header title="通知设置" />
     <view class="nt-intro">
       <image class="nt-intro-icon" src="{{assetBase}}/mp-assets/icons/sparkles-bronze.png" mode="aspectFit" aria-hidden="true" />
       <view class="nt-intro-text">

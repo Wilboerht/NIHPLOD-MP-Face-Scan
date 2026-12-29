@@ -245,7 +245,6 @@ definePage({
 
   onLoad: function () {
     this._loaded = false;
-    wx.setNavigationBarTitle({ title: VIEW_TITLES.main });
   },
 
   onShow: function () {
@@ -333,7 +332,6 @@ definePage({
 
   changeView: function (view) {
     this.setData({ view: view, viewTitle: VIEW_TITLES[view] || VIEW_TITLES.main });
-    wx.setNavigationBarTitle({ title: VIEW_TITLES[view] || VIEW_TITLES.main });
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 

@@ -1,4 +1,5 @@
 <view class="addr-page">
+  <page-header title="收货地址" />
     <ui-empty
       wx:if="{{notLoggedIn}}"
       title="登录后管理收货地址"

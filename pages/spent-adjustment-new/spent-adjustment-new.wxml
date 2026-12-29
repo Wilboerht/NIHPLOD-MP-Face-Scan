@@ -1,4 +1,5 @@
 <view class="sn-page">
+  <page-header title="录入消费" />
     <view wx:if="{{sessionError}}" class="sn-state-card">
       <view class="sn-state-icon">
         <image class="sn-state-icon-img" src="{{assetBase}}/mp-assets/icons/circle-user-round.png" mode="aspectFit" />

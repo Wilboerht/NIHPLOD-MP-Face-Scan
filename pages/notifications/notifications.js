@@ -110,7 +110,6 @@ definePage({
   },
 
   onLoad: function () {
-    wx.setNavigationBarTitle({ title: '通知设置' });
     this.load();
   },
 

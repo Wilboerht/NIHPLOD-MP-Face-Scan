@@ -1,4 +1,5 @@
 <view class="sa-page">
+  <page-header title="录入历史" />
     <ui-empty
       wx:if="{{notLoggedIn}}"
       title="登录后查看消费补录"

@@ -1,6 +1,7 @@
 {
-  "navigationBarTitleText": "个人中心",
+  "navigationStyle": "custom",
   "usingComponents": {
+    "site-header": "/components/site-header/site-header",
     "ui-dialog": "/components/ui-dialog/ui-dialog"
   }
 }

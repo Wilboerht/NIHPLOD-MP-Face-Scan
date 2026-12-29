@@ -1,4 +1,5 @@
 <view class="ac-page">
+  <page-header title="昵称" />
   <view class="ac-hint">昵称支持 1–20 个字符，保存后全站同步展示。</view>
 
   <view class="ac-form">

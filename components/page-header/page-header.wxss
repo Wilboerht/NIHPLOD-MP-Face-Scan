@@ -1,0 +1,61 @@
+.ph-fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 400;
+  background: var(--brand-header);
+  box-sizing: content-box;
+}
+
+.ph-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+}
+
+.ph-back {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  color: var(--brand-charcoal);
+}
+
+.ph-back-hover {
+  background: rgba(23, 62, 85, 0.04);
+}
+
+.ph-back-icon {
+  width: 20px;
+  height: 20px;
+  opacity: 0.8;
+}
+
+.ph-title {
+  position: relative;
+  z-index: 1;
+  max-width: calc(100% - 150px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-regular);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: 0.04em;
+  color: var(--brand-charcoal);
+}
+
+.ph-spacer {
+  width: 100%;
+  flex-shrink: 0;
+  pointer-events: none;
+}

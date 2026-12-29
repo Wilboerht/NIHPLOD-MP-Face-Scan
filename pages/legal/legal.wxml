@@ -1,4 +1,5 @@
 <view class="legal-page">
+  <page-header title="{{doc.title}}" />
     <view wx:for="{{doc.sections}}" wx:key="heading" class="legal-section {{index === 0 ? 'legal-section-first' : ''}}">
       <view class="legal-heading">{{item.heading}}</view>
       <view class="legal-paras">

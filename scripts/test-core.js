@@ -5,6 +5,7 @@ const queue = [];
 let app = null;
 let capturedPage = null;
 let failures = 0;
+let loginAttempts = 0;
 
 function assert(cond, message) {
   if (cond) console.log('ok:', message);
@@ -34,6 +35,10 @@ global.wx = {
   getSystemInfoSync: () => ({ SDKVersion: '3.16.2', pixelRatio: 2 }),
   getAppBaseInfo: () => ({ SDKVersion: '3.16.2' }),
   getRandomValues: (opts) => opts.success && opts.success({ randomValues: new Uint8Array(256).buffer }),
+  login: (opts) => {
+    loginAttempts += 1;
+    if (opts && opts.success) opts.success({ code: 'wx-code-' + loginAttempts });
+  },
 };
 global.getApp = () => app;
 global.getCurrentPages = () => [{ route: 'pages/index/index', options: {} }];
@@ -304,6 +309,84 @@ function baseSession() {
   queue.push({ statusCode: 200, data: {} });
   const revokeRetried = await auth.flushPendingRevocations();
   assert(revokeRetried === true && !storage[K.PENDING_REVOCATION], 'retry success clears pending revocation');
+
+  // 登录：5xx 自动重试一次，成功保存会话
+  resetStorage();
+  const beforeLoginCalls = loginAttempts;
+  queue.push({ statusCode: 500, data: { success: false, error: { code: 'INTERNAL_ERROR', message: '服务器内部错误' } } });
+  queue.push({ statusCode: 200, data: { success: true, data: { accessToken: 'a-retry', refreshToken: 'r-retry', expiresIn: 900, user: { id: 'u1', nickname: 'Retry' } } } });
+  const retried = await auth.login();
+  assert(retried.accessToken === 'a-retry' && storage[K.ACCESS_TOKEN] === 'a-retry', 'login retries once on 5xx and saves session');
+  assert(loginAttempts - beforeLoginCalls === 2, 'login retry requests a fresh wx.login code');
+
+  // 登录：连续 5xx 重试后仍失败，展示友好文案并保留状态码
+  resetStorage();
+  const beforeFailCalls = loginAttempts;
+  queue.push({ statusCode: 500, data: { success: false, error: { code: 'INTERNAL_ERROR', message: '服务器内部错误' } } });
+  queue.push({ statusCode: 503, data: { success: false, error: { code: 'INTERNAL_ERROR', message: '服务器错误' } } });
+  let loginErr = null;
+  try { await auth.login(); } catch (e) { loginErr = e; }
+  assert(loginErr && loginErr.message === '登录服务暂时不可用，请稍后重试', 'login maps 5xx to friendly message');
+  assert(loginErr.statusCode === 503 && loginAttempts - beforeFailCalls === 2, 'login keeps statusCode and stops after one retry');
+
+  // 登录：4xx 业务错误不重试，保留服务端文案
+  resetStorage();
+  const before4xxCalls = loginAttempts;
+  queue.push({ statusCode: 401, data: { success: false, error: { code: 'WECHAT_AUTH_FAILED', message: '微信登录失败，请重试' } } });
+  let login4xxErr = null;
+  try { await auth.login(); } catch (e) { login4xxErr = e; }
+  assert(login4xxErr && login4xxErr.message === '微信登录失败，请重试', 'login keeps 4xx business message');
+  assert(loginAttempts - before4xxCalls === 1, 'login does not retry 4xx');
+
+  // 发送验证码：5xx 不重试，转友好文案
+  resetStorage();
+  queue.push({ statusCode: 500, data: { success: false, error: { code: 'INTERNAL_ERROR', message: '服务器错误' } } });
+  let smsErr = null;
+  try { await auth.sendBindSmsCode('13800138000', 'bind-token'); } catch (e) { smsErr = e; }
+  assert(smsErr && smsErr.message === '验证码发送失败，请稍后重试' && smsErr.statusCode === 500, 'send sms maps 5xx to friendly message');
+  assert(queue.length === 0, 'send sms does not auto retry');
+
+  // 绑定成功直接复用响应双 Token，不再额外调用登录
+  resetStorage();
+  const beforeBindLoginCalls = loginAttempts;
+  queue.push({ statusCode: 200, data: { success: true, data: { accessToken: 'bind-a', refreshToken: 'bind-r', expiresIn: 600, user: { id: 'u2', nickname: 'Binder', avatar: '/uploads/avatar.webp' } } } });
+  await auth.bindWithSms('13800138000', '123456', 'bind-token');
+  assert(storage[K.ACCESS_TOKEN] === 'bind-a' && storage[K.REFRESH_TOKEN] === 'bind-r', 'bind saves returned oauth tokens');
+  assert(storage[K.USER_INFO].id === 'u2' && storage[K.USER_INFO].name === 'Binder', 'bind saves returned user');
+  assert(storage[K.USER_INFO].avatarUrl === config.OFFICIAL_BASE_URL + '/uploads/avatar.webp', 'bind absolutizes avatar');
+  assert(loginAttempts === beforeBindLoginCalls, 'bind skips redundant login request');
+
+  // 发送验证码：bindToken 失效时自动重新微信静默授权并重试发码
+  resetStorage();
+  storage['mp_bind_token'] = 'stale-bind-token';
+  storage['mp_bind_token_at'] = Date.now();
+  const beforeSmsRefreshLogin = loginAttempts;
+  queue.push({ statusCode: 401, data: { success: false, error: { code: 'BIND_AUTH_REQUIRED', message: '绑定授权已失效，请重新完成微信授权或登录本人账号后重试' } } });
+  queue.push({ statusCode: 200, data: { success: true, data: { needBinding: true, bindToken: 'fresh-bind-token' } } });
+  queue.push({ statusCode: 200, data: { success: true, data: { expiresIn: 300 } } });
+  const smsPrepared = await auth.sendAccountLoginCode('13800138000');
+  assert(smsPrepared.alreadyLoggedIn === false, 'send code does not report logged in');
+  assert(storage['mp_bind_token'] === 'fresh-bind-token', 'send code refreshes stale bind token');
+  assert(loginAttempts === beforeSmsRefreshLogin + 1, 'send code re-authenticates once for stale bind token');
+
+  // 登录：bindToken 已使用时刷新 bindToken 并用新 token 重试绑定
+  resetStorage();
+  storage['mp_bind_token'] = 'stale-bind-token';
+  storage['mp_bind_token_at'] = Date.now();
+  queue.push({ statusCode: 400, data: { success: false, error: { code: 'BIND_TOKEN_USED', message: '该微信授权已使用，请重新获取微信授权' } } });
+  queue.push({ statusCode: 200, data: { success: true, data: { needBinding: true, bindToken: 'fresh-bind-token' } } });
+  queue.push({ statusCode: 200, data: { success: true, data: { accessToken: 'bind-a2', refreshToken: 'bind-r2', expiresIn: 600, user: { id: 'u3', nickname: 'Bound' } } } });
+  const reloginResult = await auth.accountLogin('13800138000', '123456');
+  assert(reloginResult.alreadyLoggedIn === false && storage[K.ACCESS_TOKEN] === 'bind-a2', 'account login retries bind with fresh bind token');
+
+  // 登录：bind 实际已在服务端完成时，刷新授权直接恢复登录
+  resetStorage();
+  storage['mp_bind_token'] = 'stale-bind-token';
+  storage['mp_bind_token_at'] = Date.now();
+  queue.push({ statusCode: 400, data: { success: false, error: { code: 'BIND_TOKEN_USED', message: '该微信授权已使用，请重新获取微信授权' } } });
+  queue.push({ statusCode: 200, data: { success: true, data: { needBinding: false, accessToken: 'auto-a', refreshToken: 'auto-r', expiresIn: 900, user: { id: 'u4', nickname: 'Auto' } } } });
+  const recovered = await auth.accountLogin('13800138000', '123456');
+  assert(recovered.alreadyLoggedIn === true && storage[K.ACCESS_TOKEN] === 'auto-a', 'account login recovers when bind already completed');
 
   // 主站法律同意同步：登录后补写 /api/oauth/consent，并记录标记
   resetStorage(); baseSession();

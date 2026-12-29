@@ -1,4 +1,5 @@
 <view class="ac-page">
+  <page-header title="绑定手机号" />
     <ui-empty
       wx:if="{{notLoggedIn}}"
       title="登录后换绑手机号"

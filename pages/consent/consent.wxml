@@ -1,4 +1,5 @@
 <view class="page">
+  <page-header title="隐私与授权" />
   <view wx:if="{{loading}}" class="card consent-skeleton">
     <ui-skeleton rows="{{[1,2]}}" />
   </view>
@@ -21,11 +22,14 @@
   />
 
   <block wx:else>
-    <view class="section-title">隐私政策与服务条款</view>
+    <view class="section-title section-title-first">隐私政策与服务条款</view>
     <view class="card">
       <view class="row">
         <view class="row-label">当前状态</view>
-        <view class="row-value {{legalGranted ? 'granted' : 'warn'}}">{{legalStatusText}}</view>
+        <view class="row-value {{legalGranted ? 'granted' : 'warn'}}">
+          <view class="status-dot"></view>
+          <text>{{legalStatusText}}</text>
+        </view>
       </view>
       <view class="row">
         <view class="row-label">查看原文</view>
@@ -34,12 +38,17 @@
           <text class="link" bindtap="onOpenTerms">《服务条款》</text>
         </view>
       </view>
-      <view class="action-row" wx:if="{{legalGranted}}">
-        <button class="btn-plain danger" bindtap="onRevokeLegal" disabled="{{actionLoading}}">撤回隐私政策与服务条款同意</button>
+      <view class="consent-action" wx:if="{{legalGranted}}">
+        <button
+          class="consent-revoke"
+          bindtap="onRevokeLegal"
+          disabled="{{actionLoading}}"
+          hover-class="consent-revoke-hover"
+        >撤回隐私政策与服务条款同意</button>
       </view>
-      <view class="action-row" wx:else>
+      <view class="consent-action" wx:else>
         <view class="hint">撤回或版本更新后需重新同意；未同意时测肤与顾问功能不可用。</view>
-        <button class="btn-primary" bindtap="onGoReconsent">回首页重新同意</button>
+        <button class="btn-primary consent-primary" bindtap="onGoReconsent">回首页重新同意</button>
       </view>
     </view>
 
@@ -48,9 +57,12 @@
       <view class="card">
         <view class="row">
           <view class="row-label">当前状态</view>
-          <view class="row-value {{aiGranted ? 'granted' : 'warn'}}">{{aiGranted ? '已同意' : '未同意'}}</view>
+          <view class="row-value {{aiGranted ? 'granted' : 'warn'}}">
+            <view class="status-dot"></view>
+            <text>{{aiGranted ? '已同意' : '未同意'}}</text>
+          </view>
         </view>
-        <view class="row" wx:if="{{aiGranted}}">
+        <view class="row" wx:if="{{aiGranted && aiGrantedAtText}}">
           <view class="row-label">同意时间</view>
           <view class="row-value">{{aiGrantedAtText}}</view>
         </view>
@@ -58,13 +70,32 @@
           <view class="row-label">说明版本</view>
           <view class="row-value">{{aiVersion}}</view>
         </view>
-        <view class="notice-toggle" bindtap="onToggleAiNotice" hover-class="row-hover" aria-role="button">
-          <text class="link">{{showAiNotice ? '收起 AI 处理说明' : '查看 AI 处理说明'}}</text>
+        <view
+          wx:if="{{aiNotice}}"
+          class="row notice-row"
+          bindtap="onToggleAiNotice"
+          hover-class="row-hover"
+          aria-role="button"
+          aria-expanded="{{showAiNotice}}"
+        >
+          <view class="row-label">处理说明</view>
+          <view class="row-value notice-toggle-value">
+            <text class="notice-toggle-text">{{showAiNotice ? '收起说明' : '查看说明'}}</text>
+            <view class="notice-chevron {{showAiNotice ? 'notice-chevron-up' : ''}}"></view>
+          </view>
         </view>
-        <text wx:if="{{showAiNotice}}" class="notice-text" user-select>{{aiNotice}}</text>
-        <view class="action-row">
-          <button wx:if="{{aiGranted}}" class="btn-plain danger" bindtap="onRevokeAi" disabled="{{actionLoading}}">撤回 AI 处理同意</button>
-          <button wx:else class="btn-primary" bindtap="onGoAdvisor">去顾问页开启</button>
+        <view wx:if="{{showAiNotice && aiNotice}}" class="notice-box">
+          <text class="notice-text" user-select>{{aiNotice}}</text>
+        </view>
+        <view class="consent-action">
+          <button
+            wx:if="{{aiGranted}}"
+            class="consent-revoke"
+            bindtap="onRevokeAi"
+            disabled="{{actionLoading}}"
+            hover-class="consent-revoke-hover"
+          >撤回 AI 处理同意</button>
+          <button wx:else class="btn-primary consent-primary" bindtap="onGoAdvisor">去顾问页开启</button>
         </view>
       </view>
     </block>

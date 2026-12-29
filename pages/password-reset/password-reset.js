@@ -17,7 +17,6 @@ definePage({
   },
 
   onLoad: function () {
-    wx.setNavigationBarTitle({ title: '重置密码' });
     this._timer = null;
   },
 

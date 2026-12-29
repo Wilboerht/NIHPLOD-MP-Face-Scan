@@ -6,6 +6,7 @@ var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var account = require('../../utils/account.js');
 var uploadAvatar = require('../../utils/upload.js').uploadAvatar;
+var navMetrics = require('../../utils/nav-metrics.js');
 var definePage = require('../../utils/page.js').definePage;
 
 // 会员等级文案（对齐 H5 member-badges.ts；历史值 ADVANCED 归一为 GOLD）
@@ -46,6 +47,7 @@ function formatDuration(iso) {
 definePage({
   data: {
     assetBase: config.ADVISORY_BASE_URL,
+    headerHeight: 64,
     loading: true,
     notLoggedIn: false,
     // 基础资料
@@ -77,6 +79,7 @@ definePage({
   },
 
   onLoad: function () {
+    this.setData({ headerHeight: navMetrics.getNavMetrics().headerHeight });
     this._saving = false;
     this._seq = { profile: 0, address: 0, vip: 0 };
     var user = auth.getUser() || {};

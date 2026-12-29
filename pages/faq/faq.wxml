@@ -1,4 +1,5 @@
 <view class="faq-page">
+  <page-header title="常见问题" />
   <view class="faq-list">
     <view wx:for="{{items}}" wx:key="question" class="faq-item">
       <view

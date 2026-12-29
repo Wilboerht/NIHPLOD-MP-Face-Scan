@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "录入消费"
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
 }

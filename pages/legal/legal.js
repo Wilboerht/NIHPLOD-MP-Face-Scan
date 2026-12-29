@@ -11,7 +11,6 @@ definePage({
   onLoad: function (query) {
     var type = query && query.type === 'terms' ? 'terms' : 'privacy';
     var doc = LEGAL_DOCS[type];
-    wx.setNavigationBarTitle({ title: doc.title });
     this.setData({
       doc: doc,
       fullUrl: type === 'terms' ? 'https://nihplod.cn/terms' : 'https://nihplod.cn/privacy',

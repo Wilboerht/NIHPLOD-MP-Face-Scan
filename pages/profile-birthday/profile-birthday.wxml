@@ -1,4 +1,5 @@
 <view class="ac-page">
+  <page-header title="生日" />
   <view wx:if="{{loading}}" class="ac-state-card">
     <view class="ac-spinner"></view>
     <view class="ac-state-text">加载中…</view>

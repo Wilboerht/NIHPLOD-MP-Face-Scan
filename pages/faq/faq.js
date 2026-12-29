@@ -8,7 +8,6 @@ definePage({
   },
 
   onLoad: function () {
-    wx.setNavigationBarTitle({ title: '常见问题' });
   },
 
   onToggle: function (e) {

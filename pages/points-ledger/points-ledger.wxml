@@ -1,4 +1,5 @@
 <view class="pl-page">
+  <page-header title="积分明细" />
     <ui-empty
       wx:if="{{notLoggedIn}}"
       title="登录后查看积分明细"

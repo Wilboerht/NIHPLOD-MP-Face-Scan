@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "生日"
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
 }

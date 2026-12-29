@@ -1,4 +1,5 @@
 <view class="mb-page">
+  <page-header title="{{viewTitle}}" />
     <ui-empty
       wx:if="{{notLoggedIn}}"
       title="登录后查看会员中心"

@@ -9,6 +9,64 @@ var KEYS = config.STORAGE_KEYS;
 var sessionEpoch = 0;
 var loggedOutAt = 0;
 
+// 鉴权接口超时：线上后端偶发慢响应（数秒到数十秒），30s 容易误判超时
+var AUTH_TIMEOUT_MS = 40000;
+// 登录瞬时故障（网络错误/超时/5xx）自动重试一次；每次重试重新 wx.login 取新 code
+var LOGIN_MAX_ATTEMPTS = 2;
+var LOGIN_RETRY_DELAY_MS = 600;
+
+function rawErrorMessage(body) {
+  if (!body) return '';
+  var msg = (body.error && body.error.message) || body.error || body.message || '';
+  return typeof msg === 'string' ? msg : '';
+}
+
+// 统一构造鉴权错误：5xx 统一转为可读的暂时不可用提示，4xx 保留服务端业务文案
+function createAuthError(res, fallback, transientFallback) {
+  var statusCode = res && typeof res.statusCode === 'number' ? res.statusCode : 0;
+  var body = (res && res.data) || {};
+  var rawMessage = rawErrorMessage(body);
+  var message = statusCode >= 500
+    ? (transientFallback || '服务暂时不可用，请稍后重试')
+    : (rawMessage || fallback);
+  var error = /** @type {any} */ (new Error(message));
+  error.statusCode = statusCode;
+  error.data = body;
+  if (rawMessage) error.rawMessage = rawMessage;
+  if (body.error && typeof body.error.code === 'string') error.code = body.error.code;
+  return error;
+}
+
+function isTransientAuthError(error) {
+  if (!error) return false;
+  if (error.isNetworkError) return true;
+  return typeof error.statusCode === 'number' && error.statusCode >= 500;
+}
+
+// 一次性 bindToken 失效类错误：服务端返回对应业务码；清掉本地缓存后可重新走微信静默授权
+var BIND_TOKEN_ERROR_CODES = {
+  BIND_AUTH_REQUIRED: true,
+  BIND_TOKEN_USED: true,
+  BIND_TOKEN_EXPIRED: true,
+  INVALID_BIND_TOKEN: true,
+};
+
+function isBindTokenError(error) {
+  if (!error) return false;
+  if (error.code && BIND_TOKEN_ERROR_CODES[error.code]) return true;
+  var msg = String(error.message || '');
+  return msg.indexOf('微信授权') !== -1 && msg.indexOf('重新') !== -1;
+}
+
+function clearBindToken() {
+  wx.removeStorageSync('mp_bind_token');
+  wx.removeStorageSync('mp_bind_token_at');
+}
+
+function delay(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
 function wxLogin() {
   return new Promise(function (resolve, reject) {
     wx.login({
@@ -58,11 +116,7 @@ function saveSession(data, options) {
   }
 }
 
-/**
- * 一键登录：wx.login → miniprogram-login → 存 token + user
- * resolve 登录响应 data（含 needBinding；本期只记录状态，不强制绑定手机号）
- */
-function login(options) {
+function loginOnce(options) {
   var preserveEpoch = !!(options && options.preserveEpoch);
   var bumpEpoch = !preserveEpoch;
   return wxLogin().then(function (code) {
@@ -71,13 +125,12 @@ function login(options) {
       url: '/api/auth/wechat/miniprogram-login',
       method: 'POST',
       data: { code: code, clientId: config.MP_CLIENT_ID },
-      timeout: 30000,
+      timeout: AUTH_TIMEOUT_MS,
     });
   }).then(function (res) {
     var body = res.data || {};
     if (res.statusCode !== 200 || !body.success || !body.data) {
-      var msg = (body.error && body.error.message) || body.error || '登录失败，请重试';
-      throw new Error(typeof msg === 'string' ? msg : '登录失败，请重试');
+      throw createAuthError(res, '登录失败，请重试', '登录服务暂时不可用，请稍后重试');
     }
     // needBinding=true 时无 accessToken：新用户需先一键绑手机号（bindToken 已存）
     if (body.data.needBinding) {
@@ -95,6 +148,25 @@ function login(options) {
 }
 
 /**
+ * 一键登录：wx.login → miniprogram-login → 存 token + user
+ * resolve 登录响应 data（含 needBinding；本期只记录状态，不强制绑定手机号）
+ * 瞬时故障（网络错误/超时/5xx）自动重试一次；4xx/业务错误不重试
+ */
+function login(options) {
+  var attempt = 0;
+  function run() {
+    attempt += 1;
+    return loginOnce(options).catch(function (err) {
+      if (attempt < LOGIN_MAX_ATTEMPTS && isTransientAuthError(err)) {
+        return delay(LOGIN_RETRY_DELAY_MS).then(run);
+      }
+      throw err;
+    });
+  }
+  return run();
+}
+
+/**
  * 新用户一键绑定手机号并完成登录（免短信：微信 getPhoneNumber 授权码直验）
  * 调用时机：login() 返回 needBinding=true 后，用户点击 getPhoneNumber 按钮
  */
@@ -105,13 +177,12 @@ function bindPhoneAndLogin(phoneCode) {
       url: '/api/auth/wechat/miniprogram-login',
       method: 'POST',
       data: { code: code, phoneCode: phoneCode, clientId: config.MP_CLIENT_ID },
-      timeout: 30000,
+      timeout: AUTH_TIMEOUT_MS,
     });
   }).then(function (res) {
     var body = res.data || {};
     if (res.statusCode !== 200 || !body.success || !body.data || !body.data.accessToken) {
-      var msg = (body.error && body.error.message) || body.error || '绑定失败，请重试';
-      throw new Error(typeof msg === 'string' ? msg : '绑定失败，请重试');
+      throw createAuthError(res, '绑定失败，请重试', '登录服务暂时不可用，请稍后重试');
     }
     clearSession({ preservePendingRoute: true, preserveFlow: true });
     saveSession(body.data);
@@ -140,7 +211,7 @@ function refresh() {
       refresh_token: refreshToken,
       client_id: config.MP_CLIENT_ID,
     },
-    timeout: 30000,
+    timeout: AUTH_TIMEOUT_MS,
   }).then(function (res) {
     // 旧会话的刷新响应不能影响新登录：必须在解析业务状态前判断代际
     if (epoch !== sessionEpoch) {
@@ -174,7 +245,10 @@ function refresh() {
       });
     }
     if (res.statusCode !== 200 || !accessToken) {
-      var err = new Error('登录已过期，请重新登录');
+      var refreshMessage = res.statusCode >= 500
+        ? '服务暂时不可用，请稍后重试'
+        : '登录已过期，请重新登录';
+      var err = new Error(refreshMessage);
       err.statusCode = res.statusCode;
       // 4xx（除 429）：服务端明确拒绝刷新（invalid_grant 等）→ 登录失效；
       // 429/5xx：服务端暂时不可用，保留登录态交由调用方处理
@@ -475,8 +549,7 @@ function getBindToken() {
   if (!token) return '';
   var savedAt = Number(wx.getStorageSync('mp_bind_token_at')) || 0;
   if (savedAt && Date.now() - savedAt > BIND_TOKEN_TTL_MS) {
-    wx.removeStorageSync('mp_bind_token');
-    wx.removeStorageSync('mp_bind_token_at');
+    clearBindToken();
     return '';
   }
   return token;
@@ -490,12 +563,11 @@ function sendBindSmsCode(phone, bindToken) {
     url: '/api/auth/send-code',
     method: 'POST',
     data: { phone: phone, type: 'bind', bindToken: bindToken },
-    timeout: 30000,
+    timeout: AUTH_TIMEOUT_MS,
   }).then(function (res) {
     var body = res.data || {};
     if (res.statusCode !== 200 || body.success === false) {
-      var err = (body.error && body.error.message) || '验证码发送失败，请重试';
-      throw new Error(typeof err === 'string' ? err : '验证码发送失败，请重试');
+      throw createAuthError(res, '验证码发送失败，请重试', '验证码发送失败，请稍后重试');
     }
     return body.data || {};
   });
@@ -514,21 +586,32 @@ function bindWithSms(phone, code, bindToken) {
       code: code,
       allowAutoPassword: true,
     },
-    timeout: 30000,
+    timeout: AUTH_TIMEOUT_MS,
   }).then(function (res) {
     var body = res.data || {};
     if (res.statusCode !== 200 || !body.success || !body.data || !body.data.accessToken) {
-      var err = (body.error && body.error.message) || '绑定失败，请重试';
-      throw new Error(typeof err === 'string' ? err : '绑定失败，请重试');
+      throw createAuthError(res, '绑定失败，请重试', '登录服务暂时不可用，请稍后重试');
     }
+    var bindData = body.data;
     clearSession({ preservePendingRoute: true, preserveFlow: true });
-    // 绑定成功后重新静默登录换取 OAuth 双 Token（与积分小程序同口径），
-    // 避免直接使用 bind 返回的内部会话 token 导致后续 OAuth 刷新/资源接口 401。
+    // 绑定接口（bindToken 通道）已直接签发 OAuth 双 Token，直接保存会话，
+    // 避免绑定成功后再次请求登录（多一次网络往返与失败点）。
+    if (bindData.refreshToken) {
+      saveSession({
+        accessToken: bindData.accessToken,
+        refreshToken: bindData.refreshToken,
+        expiresIn: bindData.expiresIn,
+        user: bindData.user,
+        needBinding: false,
+      });
+      return bindData;
+    }
+    // 兼容未在绑定响应中返回 refreshToken 的旧服务端：回退静默登录换取完整双 Token
     return login().then(function (loginData) {
       if (!loginData || loginData.needBinding || !loginData.accessToken) {
         throw new Error('绑定已完成，请重新登录');
       }
-      return body.data;
+      return bindData;
     });
   });
 }
@@ -548,22 +631,41 @@ function prepareAccountLogin() {
   });
 }
 
+// bindToken 失效时清除本地缓存并重走一次微信静默授权（获取新 bindToken / 直接登录）
 function sendAccountLoginCode(phone) {
-  return prepareAccountLogin().then(function (prepared) {
-    if (prepared.alreadyLoggedIn) return { alreadyLoggedIn: true };
-    return sendBindSmsCode(phone, prepared.bindToken).then(function () {
-      return { alreadyLoggedIn: false };
+  function attempt(isRetry) {
+    return prepareAccountLogin().then(function (prepared) {
+      if (prepared.alreadyLoggedIn) return { alreadyLoggedIn: true };
+      return sendBindSmsCode(phone, prepared.bindToken).then(function () {
+        return { alreadyLoggedIn: false };
+      }, function (err) {
+        if (!isRetry && isBindTokenError(err)) {
+          clearBindToken();
+          return attempt(true);
+        }
+        throw err;
+      });
     });
-  });
+  }
+  return attempt(false);
 }
 
 function accountLogin(phone, code) {
-  return prepareAccountLogin().then(function (prepared) {
-    if (prepared.alreadyLoggedIn) return { alreadyLoggedIn: true };
-    return bindWithSms(phone, code, prepared.bindToken).then(function () {
-      return { alreadyLoggedIn: false };
+  function attempt(isRetry) {
+    return prepareAccountLogin().then(function (prepared) {
+      if (prepared.alreadyLoggedIn) return { alreadyLoggedIn: true };
+      return bindWithSms(phone, code, prepared.bindToken).then(function () {
+        return { alreadyLoggedIn: false };
+      }, function (err) {
+        if (!isRetry && isBindTokenError(err)) {
+          clearBindToken();
+          return attempt(true);
+        }
+        throw err;
+      });
     });
-  });
+  }
+  return attempt(false);
 }
 
 module.exports = {

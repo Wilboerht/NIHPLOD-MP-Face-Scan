@@ -1,4 +1,5 @@
 <view class="ft-page">
+  <page-header title="派系速览" />
     <view class="ft-subtitle">肌因觉醒 智成一派</view>
     <view class="ft-list">
       <view
