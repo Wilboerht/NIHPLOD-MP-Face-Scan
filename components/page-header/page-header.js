@@ -10,6 +10,7 @@ Component({
     title: { type: String, value: '' },
     showBack: { type: Boolean, value: true },
     fallbackUrl: { type: String, value: '/pages/index/index' },
+    interceptBack: { type: Boolean, value: false },
   },
 
   data: {
@@ -32,6 +33,10 @@ Component({
 
   methods: {
     onBack: function () {
+      if (this.properties.interceptBack) {
+        this.triggerEvent('back');
+        return;
+      }
       var pages = getCurrentPages ? getCurrentPages() : [];
       if (pages.length > 1) {
         wx.navigateBack({ delta: 1 });

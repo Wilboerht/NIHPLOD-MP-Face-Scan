@@ -79,6 +79,95 @@ function stripHtml(value) {
   return String(value || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 
+function decodeHtmlEntities(value) {
+  return String(value || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&#x2F;/gi, '/')
+    .replace(/&amp;/gi, '&');
+}
+
+function htmlToText(value) {
+  if (typeof value !== 'string') return '';
+  var text = value
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\s*\/\s*(p|div|li|h[1-6]|tr|blockquote)\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, '');
+  return decodeHtmlEntities(text)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function giftMainImage(gift) {
+  var candidates = [gift.image, gift.imageUrl, gift.coverImage, gift.cover];
+  if (Array.isArray(gift.images)) {
+    gift.images.forEach(function (img) {
+      candidates.push(typeof img === 'string' ? img : (img && img.url));
+    });
+  }
+  for (var i = 0; i < candidates.length; i++) {
+    var resolved = resolveImageUrl(candidates[i] || '');
+    if (resolved) return resolved;
+  }
+  return '';
+}
+
+function resolveGiftDetail(gift, imageUrl) {
+  var raw = gift && gift.detail && typeof gift.detail === 'object' ? gift.detail : {};
+  var images = [];
+  var rawImages = Array.isArray(raw.images) ? raw.images : [];
+  rawImages.forEach(function (img) {
+    var resolved = resolveImageUrl(typeof img === 'string' ? img : (img && img.url) || '');
+    if (resolved && images.indexOf(resolved) === -1) images.push(resolved);
+  });
+  if (images.length === 0 && imageUrl) images.push(imageUrl);
+
+  var categoryName = '';
+  if (raw.category && typeof raw.category === 'object') {
+    categoryName = String(raw.category.name || '').trim();
+  } else if (typeof raw.category === 'string') {
+    categoryName = raw.category.trim();
+  }
+
+  var originText = '';
+  if (raw.origin === undefined) originText = '产地 法国';
+  else if (String(raw.origin).trim()) originText = '产地 ' + String(raw.origin).trim();
+
+  var metaParts = [];
+  if (categoryName) metaParts.push(categoryName);
+  if (originText) metaParts.push(originText);
+
+  var benefits = [];
+  if (Array.isArray(raw.benefits)) {
+    raw.benefits.forEach(function (item) {
+      var text = htmlToText(item);
+      if (text) benefits.push(text);
+    });
+  }
+
+  var dimensionLink = raw.dimensionLink && typeof raw.dimensionLink === 'object' ? raw.dimensionLink : null;
+  return {
+    detailName: htmlToText(raw.name) || gift.name || '',
+    capacity: htmlToText(raw.capacity),
+    metaText: metaParts.join(' · '),
+    dimensionName: dimensionLink && dimensionLink.dimension ? String(dimensionLink.dimension) : '',
+    dimensionScore: dimensionLink && typeof dimensionLink.score === 'number' ? dimensionLink.score : '',
+    galleryImages: images,
+    reason: htmlToText(raw.reason),
+    description: htmlToText(raw.description),
+    benefitsText: benefits.join('、'),
+    ingredients: htmlToText(raw.ingredients),
+    usage: htmlToText(raw.usage),
+    searchKeyword: categoryName ? 'NIHPLOD ' + categoryName : 'NIHPLOD',
+  };
+}
+
 function mapGift(gift, options) {
   var opts = options || {};
   var cost = typeof gift.cost === 'number' && isFinite(gift.cost) ? gift.cost : null;
@@ -102,13 +191,17 @@ function mapGift(gift, options) {
   if (soldOut) { action = 'disabled'; buttonText = '已兑完'; }
   else if (cost === null) { action = 'vip'; buttonText = '查看会员权益'; }
   else if (!affordable) { action = 'earn'; buttonText = '去赚积分'; }
+  var imageUrl = giftMainImage(gift);
+  var detail = resolveGiftDetail(gift, imageUrl);
+  if (!imageUrl && detail.galleryImages.length > 0) imageUrl = detail.galleryImages[0];
   return {
     id: gift.id,
     name: gift.name || '',
     description: gift.description || '',
     descriptionText: stripHtml(gift.description || ''),
-    imageUrl: resolveImageUrl(gift.image || ''),
+    imageUrl: imageUrl,
     priceYuan: typeof gift.priceYuan === 'number' ? gift.priceYuan : 0,
+    priceNumber: formatPoints(gift.priceYuan || 0),
     priceText: '参考价 ¥' + formatPoints(gift.priceYuan || 0),
     cost: cost,
     costNumber: cost === null ? '—' : formatPoints(cost),
@@ -121,6 +214,18 @@ function mapGift(gift, options) {
     statusClass: statusClass,
     action: action,
     buttonText: buttonText,
+    galleryImages: detail.galleryImages,
+    detailName: detail.detailName,
+    detailCapacity: detail.capacity,
+    detailMetaText: detail.metaText,
+    detailDimensionName: detail.dimensionName,
+    detailDimensionScore: detail.dimensionScore,
+    detailReason: detail.reason,
+    detailDescription: detail.description,
+    detailBenefitsText: detail.benefitsText,
+    detailIngredients: detail.ingredients,
+    detailUsage: detail.usage,
+    detailSearchKeyword: detail.searchKeyword,
   };
 }
 
@@ -159,17 +264,60 @@ function redemptionStatusTone(status) {
 
 function mapRedemptionRow(item) {
   var points = typeof item.points === 'number' ? item.points : 0;
+  var priceYuan = typeof item.priceYuan === 'number' ? item.priceYuan : 0;
+  var status = item.status || '';
+  var createdAt = item.createdAt || '';
+  var fulfilledAt = item.fulfilledAt || '';
+  var statusText = REDEMPTION_STATUS_LABELS[status] || status || '';
+  var detailStatusText = status === 'PENDING'
+    ? '待履约'
+    : status === 'FULFILLED'
+      ? '已履约'
+      : status === 'CANCELLED'
+        ? '已取消'
+        : statusText;
+  var shipStatusText = statusText;
+  if (status === 'FULFILLED') {
+    shipStatusText = '已发货' + (fulfilledAt ? ' · ' + formatDateTime(fulfilledAt) : '');
+  } else if (status === 'PENDING') {
+    shipStatusText = '待发货';
+  } else if (status === 'CANCELLED') {
+    shipStatusText = '已取消';
+  }
   return {
     id: item.id,
     productName: item.productName || '礼品',
     imageUrl: resolveImageUrl(item.image || ''),
-    status: item.status,
-    statusText: REDEMPTION_STATUS_LABELS[item.status] || item.status || '',
-    statusTone: redemptionStatusTone(item.status),
+    status: status,
+    statusText: statusText,
+    statusTone: redemptionStatusTone(status),
+    detailStatusText: detailStatusText,
+    detailStatusTone: status === 'PENDING'
+      ? 'pending'
+      : status === 'FULFILLED'
+        ? 'fulfilled'
+        : status === 'CANCELLED'
+          ? 'cancelled'
+          : 'other',
+    shipStatusText: shipStatusText,
     points: points,
     pointsText: '-' + formatPoints(points) + ' 积分',
     pointsValueText: formatPoints(points) + ' 积分',
-    dateText: formatDateOnly(item.createdAt),
+    pointsNumber: formatPoints(points),
+    priceYuan: priceYuan,
+    priceNumber: formatPoints(priceYuan),
+    priceText: '参考价 ¥' + formatPoints(priceYuan),
+    dateText: formatDateOnly(createdAt),
+    createdAt: createdAt,
+    createdText: formatDateTime(createdAt),
+    recipient: item.recipient || '',
+    phoneMasked: maskPhone(item.phone || ''),
+    address: item.address || '',
+    carrier: item.carrier || '',
+    carrierLabel: item.carrier === 'SF' ? '顺丰速运' : '快递',
+    waybillNo: item.waybillNo || '',
+    fulfilledAt: fulfilledAt,
+    fulfilledText: fulfilledAt ? formatDateTime(fulfilledAt) : '',
   };
 }
 
