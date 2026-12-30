@@ -1,11 +1,12 @@
-<view
-  wx:if="{{show}}"
-  class="ud-mask {{variant === 'alert' ? 'ud-mask-alert' : ''}}"
-  bindtap="onMaskTap"
-  catchtouchmove="noop"
->
+<block wx:if="{{show}}">
+  <view
+    class="ud-mask {{variant === 'alert' ? 'ud-mask-alert' : ''}}"
+    bindtap="onMaskTap"
+    catchtouchmove="noop"
+  ></view>
+
   <view wx:if="{{variant === 'alert'}}" class="ud-alert" catchtap="noop">
-    <view class="ud-alert-head">
+    <view class="ud-alert-head" catchtouchmove="noop">
       <view wx:if="{{icon}}" class="ud-alert-icon">
         <image class="ud-alert-icon-img" src="{{assetBase}}/mp-assets/icons/{{icon}}.png" mode="aspectFit" />
       </view>
@@ -14,13 +15,13 @@
     <view class="ud-alert-body">
       <slot></slot>
     </view>
-    <view wx:if="{{footer}}" class="ud-alert-footer">
+    <view wx:if="{{footer}}" class="ud-alert-footer" catchtouchmove="noop">
       <slot name="footer"></slot>
     </view>
   </view>
 
   <view wx:else class="ud-sheet" catchtap="noop">
-    <view class="ud-head">
+    <view class="ud-head" catchtouchmove="noop">
       <view class="ud-title-wrap">
         <image
           wx:if="{{icon}}"
@@ -46,8 +47,9 @@
     <view
       wx:if="{{footer}}"
       class="ud-footer {{footerCols === '1' ? 'ud-footer-one' : 'ud-footer-two'}}"
+      catchtouchmove="noop"
     >
       <slot name="footer"></slot>
     </view>
   </view>
-</view>
+</block>

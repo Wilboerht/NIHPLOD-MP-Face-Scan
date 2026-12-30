@@ -1095,7 +1095,8 @@
   </view>
 
   <!-- ================= 反馈原因弹层 ================= -->
-  <view wx:if="{{reasonOpen}}" class="rs-sheet-mask" bindtap="onReasonCancel" catchtouchmove="noop">
+  <block wx:if="{{reasonOpen}}">
+    <view class="rs-sheet-mask" bindtap="onReasonCancel" catchtouchmove="noop"></view>
     <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
       <view
         class="rs-sheet-head rs-sheet-head-desc"
@@ -1135,7 +1136,7 @@
           bindinput="onReasonNoteInput"
         />
       </view>
-      <view class="rs-sheet-footer">
+      <view class="rs-sheet-footer" catchtouchmove="noop">
         <view class="rs-sheet-actions rs-sheet-actions-2">
           <view class="dialog-btn dialog-btn-secondary {{reasonSubmitting ? 'rs-btn-disabled' : ''}}" bindtap="onReasonCancel" hover-class="{{reasonSubmitting ? 'none' : 'button-hover'}}">暂不反馈</view>
           <view class="dialog-btn dialog-btn-primary rs-btn-dim {{(reasonSelected || reasonNote) && !reasonSubmitting ? '' : 'rs-btn-dim-on'}}" bindtap="onReasonSubmit" hover-class="{{reasonSubmitting ? 'none' : 'button-hover'}}">
@@ -1145,7 +1146,7 @@
         </view>
       </view>
     </view>
-  </view>
+  </block>
 
   <!-- ================= 送好礼活动弹层 ================= -->
   <view wx:if="{{showGift}}" class="rs-sheet-mask" bindtap="onCloseGift" catchtouchmove="noop">
@@ -1199,7 +1200,8 @@
   </view>
 
   <!-- ================= 性别不一致提示弹层 ================= -->
-  <view wx:if="{{showGenderMismatch}}" class="rs-sheet-mask" bindtap="onGenderMismatchContinue" catchtouchmove="noop">
+  <block wx:if="{{showGenderMismatch}}">
+    <view class="rs-sheet-mask" bindtap="onGenderMismatchContinue" catchtouchmove="noop"></view>
     <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
       <view
         class="rs-sheet-head"
@@ -1238,14 +1240,14 @@
           </view>
         </view>
       </view>
-      <view class="rs-sheet-footer">
+      <view class="rs-sheet-footer" catchtouchmove="noop">
         <view class="rs-sheet-actions rs-sheet-actions-2">
           <view class="dialog-btn dialog-btn-secondary" bindtap="onGenderMismatchContinue" hover-class="button-hover">信息无误，继续查看</view>
           <view class="dialog-btn dialog-btn-primary" bindtap="onGenderMismatchPrimary" hover-class="button-hover">{{genderMismatchFreeRetryUsed ? '继续了解' : '重新填写问卷'}}</view>
         </view>
       </view>
     </view>
-  </view>
+  </block>
 
   <!-- ================= 重新测试确认弹层 ================= -->
   <view wx:if="{{showRetestConfirm}}" class="rs-sheet-mask" bindtap="onRetestCancel" catchtouchmove="noop">

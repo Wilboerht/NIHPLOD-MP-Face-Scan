@@ -1,6 +1,7 @@
-<view wx:if="{{show}}" class="ui-sheet-mask" bindtap="onMaskTap" catchtouchmove="noop">
+<block wx:if="{{show}}">
+  <view class="ui-sheet-mask" bindtap="onMaskTap" catchtouchmove="noop"></view>
   <view class="ui-sheet" style="max-height: {{maxHeight}};" catchtap="noop">
-    <view class="ui-sheet-head {{borderless ? 'ui-sheet-head-plain' : ''}}">
+    <view class="ui-sheet-head {{borderless ? 'ui-sheet-head-plain' : ''}}" catchtouchmove="noop">
       <view class="ui-sheet-heading">
         <view class="ui-sheet-title-row">
           <image wx:if="{{titleIcon}}" class="ui-sheet-title-icon" src="{{titleIcon}}" mode="aspectFit" />
@@ -13,8 +14,8 @@
     <view class="ui-sheet-body">
       <slot></slot>
     </view>
-    <view wx:if="{{footer}}" class="ui-sheet-footer {{borderless ? 'ui-sheet-footer-plain' : ''}}">
+    <view wx:if="{{footer}}" class="ui-sheet-footer {{borderless ? 'ui-sheet-footer-plain' : ''}}" catchtouchmove="noop">
       <slot name="footer"></slot>
     </view>
   </view>
-</view>
+</block>

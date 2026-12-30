@@ -330,7 +330,7 @@
       </view>
       <view class="an-sheet-desc">肌因觉醒 智成一派</view>
     </view>
-    <view class="an-sheet-body an-factions-body">
+    <scroll-view scroll-y class="an-sheet-body an-factions-body" enhanced show-scrollbar="{{false}}">
       <view class="an-faction-list">
         <view
           wx:for="{{factions}}"
@@ -363,7 +363,7 @@
           </view>
         </view>
       </view>
-    </view>
+    </scroll-view>
   </view>
 </view>
 
@@ -399,7 +399,7 @@
         </view>
       </view>
     </view>
-    <view class="an-sheet-body an-detail-body">
+    <scroll-view scroll-y class="an-sheet-body an-detail-body" enhanced show-scrollbar="{{false}}">
       <view class="an-detail-content">
         <view class="an-detail-portrait">
           <view class="an-detail-frame">
@@ -484,6 +484,6 @@
           </view>
         </view>
       </view>
-    </view>
+    </scroll-view>
   </view>
 </view>

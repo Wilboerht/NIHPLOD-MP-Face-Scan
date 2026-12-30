@@ -5,8 +5,6 @@
   top: 0;
   bottom: 0;
   z-index: 1000;
-  display: flex;
-  align-items: flex-end;
   background: rgba(244, 241, 231, 0.7);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
@@ -14,14 +12,16 @@
 }
 
 .ud-mask-alert {
-  align-items: center;
-  justify-content: center;
   background: rgba(23, 62, 85, 0.25);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
 .ud-alert {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 1001;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -36,12 +36,13 @@
   font-family: var(--font-regular);
   box-shadow: 0 20px 48px -24px rgba(23, 62, 85, 0.22), 0 2px 8px rgba(23, 62, 85, 0.06);
   box-sizing: border-box;
+  transform: translate(-50%, -50%);
   animation: ud-alert-in 0.2s ease-out;
 }
 
 @keyframes ud-alert-in {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
 .ud-alert-head {
@@ -81,6 +82,7 @@
 .ud-alert-body {
   max-height: 50vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
 }
@@ -95,6 +97,11 @@
 }
 
 .ud-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1001;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -170,6 +177,7 @@
 .ud-body {
   max-height: 60vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 6px 24px 16px;
   box-sizing: border-box;
