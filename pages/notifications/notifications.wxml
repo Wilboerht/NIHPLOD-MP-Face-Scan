@@ -30,13 +30,13 @@
               wx:for="{{item.items}}"
               wx:for-item="pref"
               wx:key="topic"
-              class="nt-row {{pref.available === false ? 'nt-row-unavailable' : ''}}"
+              class="nt-row {{pref.available === false ? 'nt-row-unavailable' : ''}} {{saving ? 'nt-row-locked' : ''}}"
               data-topic="{{pref.topic}}"
               bindtap="onToggle"
-              hover-class="{{pref.available === false ? '' : 'nt-row-hover'}}"
+              hover-class="{{pref.available === false || saving ? '' : 'nt-row-hover'}}"
               aria-role="switch"
               aria-checked="{{pref.available === false ? false : pref.enabled}}"
-              aria-disabled="{{pref.available === false}}"
+              aria-disabled="{{pref.available === false || saving}}"
               aria-label="{{pref.label}}"
             >
               <view class="nt-row-main">
@@ -68,10 +68,11 @@
         >{{saving ? '保存中...' : (dirty ? '保存偏好' : '所有更改已保存')}}</button>
         <button
           class="nt-plain-btn nt-plain-btn-full"
-          disabled="{{saving}}"
+          loading="{{subscribing}}"
+          disabled="{{saving || subscribing}}"
           bindtap="onResubscribe"
           hover-class="nt-btn-hover"
-        >授权 / 重新授权微信通知</button>
+        >{{subscribing ? '授权中...' : '授权 / 重新授权微信通知'}}</button>
       </view>
     </block>
   </view>

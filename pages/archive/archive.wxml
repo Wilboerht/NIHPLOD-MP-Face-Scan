@@ -6,6 +6,13 @@
 />
 <view class="ar-header-spacer" style="height: {{headerHeight}}px;"></view>
 
+<view wx:if="{{formLoading}}" class="ar-loading-mask" catchtouchmove="noop">
+  <view class="ar-loading-box">
+    <view class="ar-spinner"></view>
+    <text>正在读取打卡记录...</text>
+  </view>
+</view>
+
 <block wx:if="{{notLoggedIn}}">
   <view class="ar-state-page">
     <view class="ar-state">
@@ -429,7 +436,11 @@
   footer="{{true}}"
   bind:close="onFormClose"
 >
-  <view class="checkin-form">
+  <view wx:if="{{dateLoading}}" class="checkin-inline-loading">
+    <view class="ar-spinner"></view>
+    <text>正在读取该日期记录...</text>
+  </view>
+  <view class="checkin-form {{saving || dateLoading ? 'checkin-form-busy' : ''}}">
     <view class="sheet-row">
       <text class="sheet-label">日期</text>
       <picker mode="date" value="{{formDate}}" start="{{minDate}}" end="{{todayStr}}" bindchange="onFormDateChange">
@@ -529,12 +540,12 @@
       />
     </view>
 
-    <view class="sheet-delete" wx:if="{{formIsEdit}}" bindtap="onFormDelete" hover-class="ar-hover" aria-role="button">删除这天的记录</view>
+    <view class="sheet-delete {{saving || dateLoading ? 'sheet-delete-disabled' : ''}}" wx:if="{{formIsEdit}}" bindtap="onFormDelete" hover-class="{{saving || dateLoading ? 'none' : 'ar-hover'}}" aria-role="button" aria-disabled="{{saving || dateLoading}}">删除这天的记录</view>
   </view>
   <view slot="footer" class="checkin-actions">
-    <button class="checkin-submit" loading="{{saving}}" disabled="{{saving}}" bindtap="onFormSave" hover-class="ar-hover">
-      <text>{{saving ? '保存中...' : (formIsEdit ? '保存修改' : '完成打卡')}}</text>
-      <view wx:if="{{!saving && !formIsEdit && formReward > 0}}" class="checkin-submit-reward">
+    <button class="checkin-submit" loading="{{saving}}" disabled="{{saving || dateLoading}}" bindtap="onFormSave" hover-class="ar-hover">
+      <text>{{saving ? (savingAction === 'delete' ? '删除中...' : '保存中...') : (dateLoading ? '读取中...' : (formIsEdit ? '保存修改' : '完成打卡'))}}</text>
+      <view wx:if="{{!saving && !dateLoading && !formIsEdit && formReward > 0}}" class="checkin-submit-reward">
         <text class="checkin-submit-coin" aria-hidden="true"></text>
         <text>+{{formReward}} 积分</text>
       </view>

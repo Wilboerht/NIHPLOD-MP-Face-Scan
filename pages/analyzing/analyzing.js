@@ -4,6 +4,8 @@ var uuid = require('../../utils/uuid.js').uuid;
 var util = require('../../utils/util.js');
 var auth = require('../../utils/auth.js');
 var analytics = require('../../utils/analytics.js');
+var reportView = require('../../utils/report-view.js');
+var factionContent = require('../../utils/faction-content.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var KEYS = config.STORAGE_KEYS;
@@ -11,9 +13,14 @@ var POLL_INTERVAL_MS = 3000;
 var POLL_MAX_ATTEMPTS = 60;
 var PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 var PHOTO_PENDING_TTL_MS = 6 * 60 * 60 * 1000;
-var TOTAL_TIMEOUT_MS = 240000;
+// 单次运行总上限：需覆盖 face 分析 + 文本分析 + 轮询发现中断后的自动重提
+var TOTAL_TIMEOUT_MS = 300000;
 var STATUS_TIMEOUT_MS = 10000;
-var FACE_ANALYZE_TIMEOUT_MS = 95000;
+// 客户端超时须大于服务端自超时（face 82s / analyze 80s）并留清理余量，同时低于 Cloudflare 100s 上限
+var FACE_ANALYZE_TIMEOUT_MS = 97000;
+var ANALYZE_TIMEOUT_MS = 99000;
+var MAX_TEXT_SUBMIT_ATTEMPTS = 3;
+var ANALYZE_IDLE_GRACE_MS = 12000;
 var MAX_IMAGE_BASE64_CHARS = 1500000;
 var PERSONA_ROTATE_MS = 6000;
 var ELAPSED_REVEAL_MS = 8000;
@@ -69,8 +76,6 @@ var PERSONAS = {
   },
 };
 
-var PERSONA_ORDER = ['desert', 'oily', 'guardian', 'sensitive', 'minimalist', 'luxury', 'ageless', 'combination'];
-
 var ANALYSIS_PAIRS = [
   ['desert', 'oily'],
   ['guardian', 'sensitive'],
@@ -100,8 +105,8 @@ var CHARACTER_BODY_METRICS = {
   guardian_male: { aspect: 0.75, cx: 0.5521, cy: 0.5141, bw: 0.5813, bh: 0.8719 },
   luxury_female: { aspect: 0.75, cx: 0.5, cy: 0.5516, bw: 0.6833, bh: 0.8031 },
   luxury_male: { aspect: 0.75, cx: 0.4312, cy: 0.5312, bw: 0.6062, bh: 0.85 },
-  minimalist_female: { aspect: 0.75, cx: 0.4479, cy: 0.5391, bw: 0.8979, bh: 0.8281 },
-  minimalist_male: { aspect: 1.0, cx: 0.4466, cy: 0.5183, bw: 0.929, bh: 0.8708 },
+  minimalist_female: { aspect: 0.75, cx: 0.4489, cy: 0.5392, bw: 0.5511, bh: 0.8283 },
+  minimalist_male: { aspect: 1.0, cx: 0.4483, cy: 0.52, bw: 0.4567, bh: 0.87 },
   oily_female: { aspect: 0.75, cx: 0.5354, cy: 0.5219, bw: 0.5771, bh: 0.85 },
   oily_male: { aspect: 0.75, cx: 0.4625, cy: 0.5391, bw: 0.5312, bh: 0.8594 },
   sensitive_female: { aspect: 0.75, cx: 0.4833, cy: 0.5234, bw: 0.549, bh: 0.8469 },
@@ -117,17 +122,38 @@ function hexToRgba(hex, alpha) {
   return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
 }
 
+function mixHexColor(hex, baseHex, weight) {
+  function parse(v) {
+    var raw = String(v || '').replace('#', '');
+    if (raw.length !== 6) return [0, 0, 0];
+    return [parseInt(raw.slice(0, 2), 16), parseInt(raw.slice(2, 4), 16), parseInt(raw.slice(4, 6), 16)];
+  }
+  var a = parse(hex);
+  var b = parse(baseHex);
+  var w = Math.max(0, Math.min(1, weight));
+  var out = [0, 1, 2].map(function (i) {
+    var val = Math.round(a[i] * w + b[i] * (1 - w));
+    return (val < 16 ? '0' : '') + val.toString(16);
+  });
+  return '#' + out.join('');
+}
+
+// 主等待页人物图视觉高度（与 H5 PersonaFigure h-[135px] 对齐）
+var ANALYSIS_FIGURE_HEIGHT = 135;
+
 function buildPersona(key, gender, assetBase) {
   var persona = PERSONAS[key];
   var metric = CHARACTER_BODY_METRICS[key + '_' + gender] || {
     aspect: 0.75, cx: 0.5, cy: 0.52, bw: 0.6, bh: 0.85,
   };
-  var bodyHeight = 270;
-  var imgHeight = bodyHeight / metric.bh;
+  // 与 H5 getCharacterFrame 一致：画框即人物主体包围盒，按实测主体边界裁剪透明留白
+  var figHeight = ANALYSIS_FIGURE_HEIGHT;
+  var bodyAspect = (metric.bw * metric.aspect) / metric.bh;
+  var figWidth = figHeight * bodyAspect;
+  var imgHeight = figHeight / metric.bh;
   var imgWidth = imgHeight * metric.aspect;
-  var figWidth = metric.bw * imgWidth;
-  var left = (metric.bw / 2 - metric.cx) * imgWidth;
-  var top = (metric.bh / 2 - metric.cy) * imgHeight;
+  var left = -(metric.cx / metric.bw - 0.5) * figWidth;
+  var top = -(metric.cy / metric.bh - 0.5) * figHeight;
   var glowSize = figWidth * 1.4;
   var accent = FACTION_ACCENTS[key] || '#C9A86C';
   return {
@@ -137,10 +163,83 @@ function buildPersona(key, gender, assetBase) {
     desc2: persona.desc[1],
     iconUrl: assetBase + '/mp-assets/icons/' + persona.icon + '.png',
     imageUrl: assetBase + '/images/character/' + key + '/' + key + '_' + gender + '.webp',
-    figureStyle: 'width:' + figWidth.toFixed(1) + 'rpx;height:' + bodyHeight + 'rpx;',
-    imageStyle: 'width:' + imgWidth.toFixed(1) + 'rpx;height:' + imgHeight.toFixed(1) + 'rpx;left:' + left.toFixed(1) + 'rpx;top:' + top.toFixed(1) + 'rpx;',
-    glowStyle: 'width:' + glowSize.toFixed(1) + 'rpx;height:' + glowSize.toFixed(1) + 'rpx;background:radial-gradient(circle, ' + hexToRgba(accent, 0.22) + ' 0%, transparent 68%);',
+    figureStyle: 'width:' + figWidth.toFixed(2) + 'px;height:' + figHeight + 'px;',
+    imageStyle: 'width:' + imgWidth.toFixed(2) + 'px;height:' + imgHeight.toFixed(2) + 'px;left:' + left.toFixed(2) + 'px;top:' + top.toFixed(2) + 'px;',
+    glowStyle: 'width:' + glowSize.toFixed(2) + 'px;height:' + glowSize.toFixed(2) + 'px;background:radial-gradient(circle, ' + hexToRgba(accent, 0.22) + ' 0%, transparent 68%);',
   };
+}
+
+// 派系列表/详情人物定位（与 H5 faction-icons.ts getFactionPortraitFrame 一致）
+var FACTION_PORTRAIT_SPOTS = {
+  sensitive: { x: 48.3, y: 61.3, d: 72 },
+  minimalist: { x: 52.6, y: 63.2, d: 70 },
+  luxury: { x: 50.1, y: 64.2, d: 68 },
+  ageless: { x: 54.9, y: 60.5, d: 74 },
+  desert: { x: 52.2, y: 61.4, d: 72 },
+  oily: { x: 52.3, y: 58.6, d: 78 },
+  combination: { x: 56.0, y: 62.0, d: 71 },
+  guardian: { x: 47.3, y: 59.7, d: 76 },
+};
+var FACTION_PORTRAIT_CANONICAL = { x: 50, y: 62, d: 74 };
+
+function buildPortraitFrame(ipKey, boxWidth, boxHeight) {
+  var spot = FACTION_PORTRAIT_SPOTS[ipKey] || { x: 50, y: 61.5, d: 72 };
+  var scale = FACTION_PORTRAIT_CANONICAL.d / spot.d;
+  var imgWidth = boxWidth * scale;
+  var left = (FACTION_PORTRAIT_CANONICAL.x - spot.x * scale) / 100 * boxWidth;
+  var top = (FACTION_PORTRAIT_CANONICAL.y - spot.y * scale) / 100 * boxHeight;
+  var haloSize = (FACTION_PORTRAIT_CANONICAL.d * 4 / 3) / 100 * boxWidth;
+  var haloLeft = FACTION_PORTRAIT_CANONICAL.x / 100 * boxWidth;
+  var haloTop = FACTION_PORTRAIT_CANONICAL.y / 100 * boxHeight;
+  return {
+    imageStyle: 'width:' + imgWidth.toFixed(2) + 'px;left:' + left.toFixed(2) + 'px;top:' + top.toFixed(2) + 'px;',
+    haloStyle: 'width:' + haloSize.toFixed(2) + 'px;height:' + haloSize.toFixed(2) + 'px;left:' + haloLeft.toFixed(2) + 'px;top:' + haloTop.toFixed(2) + 'px;',
+  };
+}
+
+function buildFactionList(assetBase) {
+  return factionContent.list.map(function (item) {
+    var accent = FACTION_ACCENTS[item.ipKey] || '#C9A86C';
+    var persona = PERSONAS[item.ipKey] || { icon: 'sparkles' };
+    var frame = buildPortraitFrame(item.ipKey, 64, 64 * 4 / 3);
+    var formulaTags = String(item.formulaCore || '').split(/\s*[·・]\s*/).filter(Boolean);
+    var badgeStyle = 'border-color:' + hexToRgba(accent, 0.42) +
+      ';background-color:' + mixHexColor(accent, '#FBF8F1', 0.14) +
+      ';color:' + mixHexColor(accent, '#173E55', 0.26) + ';';
+    var mapRows = function (rows) {
+      return (Array.isArray(rows) ? rows : []).map(function (row, index) {
+        return {
+          key: String(index),
+          indexText: index + 1 < 10 ? '0' + (index + 1) : String(index + 1),
+          title: row.title || '',
+          content: row.content || '',
+          badgeStyle: badgeStyle,
+        };
+      });
+    };
+    return {
+      ipKey: item.ipKey,
+      route: item.route,
+      typeName: item.typeName,
+      persona: item.persona || '',
+      intro: item.intro || item.persona || '',
+      accent: accent,
+      iconUrl: assetBase + '/mp-assets/icons/' + persona.icon + '.png',
+      avatarUrl: assetBase + '/images/character/' + item.ipKey + '/' + item.ipKey + '_female.webp',
+      avatarStyle: frame.imageStyle,
+      haloStyle: frame.haloStyle,
+      dailyTitle: item.dailyTitle || '',
+      morning: item.morning || '',
+      night: item.night || '',
+      dailyNote: item.dailyNote || '',
+      advantagesTitle: item.advantagesTitle || '',
+      advantages: mapRows(item.advantages),
+      formulaTitle: item.formulaTitle || '',
+      formulaTags: formulaTags,
+      suggestions: mapRows(item.suggestions),
+      onlyOneSet: item.onlyOneSet || '',
+    };
+  });
 }
 
 function getStatusText(progress, phase) {
@@ -207,16 +306,23 @@ definePage({
     percentText: '2%',
     progress: 2,
     error: '',
-    errorTitle: '分析未完成',
+    errorTitle: '分析遇到了一些问题',
     errorAction: 'retry',
+    errorIcon: 'circle-alert-bronze',
+    retrySecondaryLabel: '重新拍摄',
     running: false,
     first: null,
     second: null,
+    pairAnimClass: '',
     elapsedSeconds: 0,
     showElapsed: false,
     showLeaveConfirm: false,
+    leaving: false,
     showFactionsSheet: false,
+    factionDetail: null,
     factions: [],
+    sheetDragY: 0,
+    sheetDragging: false,
     queuePosition: 0,
     queueWaitSeconds: 0,
     queueText: '',
@@ -242,6 +348,10 @@ definePage({
     this._phase = 'preparing';
     this._pendingTab = '';
     this._pairIndex = 0;
+    this._pairAnimToggle = false;
+    this._pageHidden = false;
+    this._sheetDrag = null;
+    this._exitResetTimer = null;
     this._gender = 'female';
     this._startedAt = Date.now();
     this._isFreeRetry = false;
@@ -260,15 +370,20 @@ definePage({
     } catch (e) {}
 
     var assetBase = config.ADVISORY_BASE_URL;
-    var factions = PERSONA_ORDER.map(function (key) {
-      return buildPersona(key, this._gender, assetBase);
-    }, this);
-    this.setData({ factions: factions });
-    this.renderPair(0);
+    this.setData({ factions: buildFactionList(assetBase) });
+    this.renderPair(0, false);
     this.startPersonaRotation();
     this.startElapsedTimer();
 
     this.run();
+  },
+
+  onShow: function () {
+    this._pageHidden = false;
+  },
+
+  onHide: function () {
+    this._pageHidden = true;
   },
 
   onUnload: function () {
@@ -278,6 +393,10 @@ definePage({
     this.clearDeadlineTimer();
     this.stopTimers();
     this.stopMoodTimers();
+    if (this._exitResetTimer) {
+      clearTimeout(this._exitResetTimer);
+      this._exitResetTimer = null;
+    }
     if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
   },
 
@@ -317,9 +436,9 @@ definePage({
     var self = this;
     if (self._personaTimer) clearInterval(self._personaTimer);
     self._personaTimer = setInterval(function () {
-      if (self._finished) return;
+      if (self._finished || self._pageHidden) return;
       self._pairIndex = (self._pairIndex + 1) % ANALYSIS_PAIRS.length;
-      self.renderPair(self._pairIndex);
+      self.renderPair(self._pairIndex, true);
     }, PERSONA_ROTATE_MS);
   },
 
@@ -341,13 +460,33 @@ definePage({
     if (this._stepTimer) { clearTimeout(this._stepTimer); this._stepTimer = null; }
   },
 
-  renderPair: function (index) {
+  renderPair: function (index, animate) {
     var pair = ANALYSIS_PAIRS[index % ANALYSIS_PAIRS.length];
     var assetBase = config.ADVISORY_BASE_URL;
+    var animClass = '';
+    if (animate) {
+      this._pairAnimToggle = !this._pairAnimToggle;
+      animClass = this._pairAnimToggle ? 'an-pair-enter-a' : 'an-pair-enter-b';
+    }
     this.setData({
       first: buildPersona(pair[0], this._gender, assetBase),
       second: buildPersona(pair[1], this._gender, assetBase),
+      pairAnimClass: animClass,
     });
+    this.preloadNextPair();
+  },
+
+  preloadNextPair: function () {
+    if (!wx.getImageInfo) return;
+    var nextPair = ANALYSIS_PAIRS[(this._pairIndex + 1) % ANALYSIS_PAIRS.length];
+    var assetBase = config.ADVISORY_BASE_URL;
+    for (var i = 0; i < nextPair.length; i++) {
+      var key = nextPair[i];
+      var url = assetBase + '/images/character/' + key + '/' + key + '_' + this._gender + '.webp';
+      try {
+        wx.getImageInfo({ src: url, fail: function () {} });
+      } catch (e) {}
+    }
   },
 
   applyStatus: function (progress, phase, forcedText, force) {
@@ -493,12 +632,17 @@ definePage({
 
   errorActionFor: function (err, errorCode) {
     if (err && err.isConsentTransient) return 'retry';
+    if (errorCode === 'UNAUTHORIZED') return 'login';
     if (err && (err.isConsent || errorCode === 'CONSENT_REQUIRED')) return 'reconsent';
-    if (err && err.isFacePending) return 'retake';
-    if (errorCode === 'FACE_REQUIRED' || errorCode === 'VALIDATION_FAILED') return 'retake';
+    // 面部分析进度被服务端重置属于临时状态问题，重试即可，不应让用户回去重拍
+    if (err && err.isFacePending) return 'retry';
+    if (errorCode === 'ANALYSIS_COMPLETED') return 'diary';
+    if (errorCode === 'FREE_RETRY_INVALID' || errorCode === 'ANSWERS_MISSING') return 'questions';
+    if (errorCode === 'FACE_REQUIRED' || errorCode === 'IMAGE_VALIDATION' || errorCode === 'VALIDATION_FAILED') return 'retake';
+    if (errorCode === 'FREE_RETRY_USED' || errorCode === 'ACCOUNT_DISABLED') return 'home';
     if (err && err.isAdvisoryDisabled) return 'home';
     if (err && (err.statusCode === 401 || err.statusCode === 403 || err.statusCode === 404)) return 'home';
-    if (errorCode === 'USER_DAILY_LIMIT' || errorCode === 'AI_BUDGET_EXCEEDED') return 'home';
+    if (errorCode === 'QUOTA' || errorCode === 'USER_DAILY_LIMIT' || errorCode === 'AI_BUDGET_EXCEEDED') return 'home';
     if (err && /照片|图片|扫脸|重拍/.test(err.message || '')) return 'retake';
     return 'retry';
   },
@@ -515,8 +659,9 @@ definePage({
     self.stopTimers();
     self.setData({
       error: '',
-      errorTitle: '分析未完成',
+      errorTitle: '分析遇到了一些问题',
       errorAction: 'retry',
+      errorIcon: 'circle-alert-bronze',
       running: true,
       queuePosition: 0,
       queueWaitSeconds: 0,
@@ -540,7 +685,7 @@ definePage({
 
     var answers = wx.getStorageSync(KEYS.ANSWERS) || null;
     if (!answers || Object.keys(answers).length === 0) {
-      self.fail('答题数据缺失，请重新填写问卷', 'home');
+      self.fail('答题数据缺失，请重新填写问卷', 'questions', 'ANSWERS_MISSING');
       return;
     }
 
@@ -567,7 +712,7 @@ definePage({
     }
     if (!reused) {
       if (!faceImagePath) {
-        self.fail('照片数据缺失，请返回重拍', 'retake');
+        self.fail('照片数据缺失，请返回重拍', 'retake', 'FACE_REQUIRED');
         return;
       }
       if (self._needsNewSession) {
@@ -704,6 +849,10 @@ definePage({
         try { wx.removeStorageSync(KEYS.FACE_ERROR); } catch (e) {}
         try { wx.removeStorageSync(KEYS.FREE_RETRY); } catch (e) {}
         try { wx.removeStorageSync(KEYS.FREE_RETRY_SESSION_ID); } catch (e) {}
+        // 同一 sessionId 可能被免费重试重新生成报告：清掉旧 ReportView 缓存与旧反馈，
+        // 避免结果页 5 分钟内命中缓存仍展示上一份旧报告
+        try { reportView.clearCachedView(sessionId); } catch (e) {}
+        try { wx.removeStorageSync(KEYS.REPORT_FEEDBACK_PREFIX + sessionId); } catch (e) {}
         analytics.endFlow();
         self._faceAnalysis = null;
         self._faceReady = false;
@@ -715,7 +864,7 @@ definePage({
         self.applyStatus(100, 'completed');
         if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
         analytics.track('analysis_complete', { source: 'ai' }, sessionId);
-        wx.reLaunch({ url: '/pages/result/result?sessionId=' + sessionId });
+        wx.reLaunch({ url: '/pages/result/result?sessionId=' + encodeURIComponent(sessionId) });
       })
       .catch(function (err) {
         if (self._finished) return;
@@ -754,11 +903,13 @@ definePage({
           try { wx.removeStorageSync(KEYS.FLOW_OWNER); } catch (e) {}
           try { wx.removeStorageSync(KEYS.FREE_RETRY); } catch (e) {}
           try { wx.removeStorageSync(KEYS.FREE_RETRY_SESSION_ID); } catch (e) {}
+          try { reportView.clearCachedView(self._sessionId); } catch (e) {}
+          try { wx.removeStorageSync(KEYS.REPORT_FEEDBACK_PREFIX + self._sessionId); } catch (e) {}
           analytics.endFlow();
-          wx.reLaunch({ url: '/pages/result/result?sessionId=' + self._sessionId });
+          wx.reLaunch({ url: '/pages/result/result?sessionId=' + encodeURIComponent(self._sessionId) });
           return;
         }
-        self.fail((err && err.message) || '分析失败，请重试', self.errorActionFor(err, errorCode));
+        self.fail((err && err.message) || '分析失败，请重试', self.errorActionFor(err, errorCode), errorCode);
       });
   },
 
@@ -788,9 +939,14 @@ definePage({
       });
     }
 
+    var DATA_URL_PREFIX = 'data:image/jpeg;base64,';
+
     return readBase64(filePath).then(function (base64) {
       if (!base64) throw new Error('照片读取失败，请返回重拍');
-      if (base64.length <= MAX_IMAGE_BASE64_CHARS) return 'data:image/jpeg;base64,' + base64;
+      // 服务端 zod 上限校验的是完整 data URL 长度（含前缀），避免边界值被 400 拒绝
+      if (DATA_URL_PREFIX.length + base64.length <= MAX_IMAGE_BASE64_CHARS) {
+        return DATA_URL_PREFIX + base64;
+      }
 
       return compressForRetry(filePath)
         .then(function (compressedPath) {
@@ -801,22 +957,37 @@ definePage({
           });
         })
         .then(function (retryBase64) {
-          if (!retryBase64 || retryBase64.length > MAX_IMAGE_BASE64_CHARS) {
+          if (!retryBase64 || DATA_URL_PREFIX.length + retryBase64.length > MAX_IMAGE_BASE64_CHARS) {
             throw new Error('照片过大，请返回重拍');
           }
-          return 'data:image/jpeg;base64,' + retryBase64;
+          return DATA_URL_PREFIX + retryBase64;
         });
     });
   },
 
-  pollStatus: function (sessionId, untilPhases, waitPhase) {
+  pollStatus: function (sessionId, untilPhases, waitPhase, options) {
     var self = this;
     var attempt = 0;
     var deadline = Date.now() + 180000;
     var targets = Array.isArray(untilPhases) ? untilPhases : [];
     var phaseForProgress = waitPhase || 'analyzing_skin';
+    var pollOptions = options || {};
+    var waitingFace = targets.indexOf('face_completed') !== -1;
 
     return new Promise(function (resolve, reject) {
+      var idleSince = 0;
+      // 服务端异步分析（202）刚返回时，后台任务可能尚未写入会话占位行；
+      // 首次轮询 status 会短暂 404，允许在宽限次数内继续轮询而不是立即失败。
+      var notFoundAttempts = 0;
+      var MAX_NOT_FOUND_ATTEMPTS = 5;
+      function handleNotFound() {
+        notFoundAttempts += 1;
+        if (notFoundAttempts >= MAX_NOT_FOUND_ATTEMPTS) return false;
+        if (self._finished || Date.now() > deadline || attempt >= POLL_MAX_ATTEMPTS) return false;
+        self._pollTimer = setTimeout(tick, 2000);
+        return true;
+      }
+
       function tick() {
         if (self._finished) {
           reject(new Error('分析已取消'));
@@ -844,16 +1015,42 @@ definePage({
             resolve(res);
             return;
           }
-          if (res && (res.status === 'not_found' || res.status === 'forbidden')) {
+          if (res && res.status === 'not_found') {
+            if (handleNotFound()) return;
             reject(new Error('会话不存在或无权访问'));
             return;
           }
-          if (res && (res.status === 'pending' || res.phase === 'pending') &&
-              targets.indexOf('face_completed') !== -1) {
+          if (res && res.status === 'forbidden') {
+            reject(new Error('会话不存在或无权访问'));
+            return;
+          }
+          if (res && (res.status === 'pending' || res.phase === 'pending') && waitingFace) {
             var pendingErr = new Error('面部分析进度已重置，请重试');
             pendingErr.isFacePending = true;
             reject(pendingErr);
             return;
+          }
+          if (!waitingFace) {
+            // 文本阶段长时间停在 pending/face_completed：说明上一次 analyze 请求已中断或未真正开始，
+            // 不应继续空等 180s，超过宽限后交回上层重新提交 analyze。
+            var waitingAnalyzeStart = res && (
+              res.status === 'pending' ||
+              res.phase === 'pending' ||
+              res.phase === 'face_completed'
+            );
+            if (waitingAnalyzeStart) {
+              if (!idleSince) idleSince = Date.now();
+              if (Date.now() - idleSince >= (pollOptions.idleGraceMs || ANALYZE_IDLE_GRACE_MS)) {
+                if (pollOptions.onIdle) {
+                  resolve({ __idle: true, phase: res.phase || res.status || 'pending' });
+                } else {
+                  reject(new Error('分析结果准备时间有点长，请重试一次'));
+                }
+                return;
+              }
+            } else {
+              idleSince = 0;
+            }
           }
           if (Date.now() > deadline || attempt >= POLL_MAX_ATTEMPTS) {
             reject(new Error('分析结果准备时间有点长，请重试一次'));
@@ -874,7 +1071,12 @@ definePage({
             reject(new Error('分析已取消'));
             return;
           }
-          if (err && (err.statusCode === 404 || err.statusCode === 403)) {
+          if (err && err.statusCode === 404) {
+            if (handleNotFound()) return;
+            reject(new Error('会话不存在或无权访问'));
+            return;
+          }
+          if (err && err.statusCode === 403) {
             reject(new Error('会话不存在或无权访问'));
             return;
           }
@@ -900,16 +1102,38 @@ definePage({
     });
   },
 
+  // 文本阶段轮询：若会话长时间停留在 pending/face_completed（上次请求已中断或未真正开始），
+  // 自动重新提交 analyze（最多 MAX_TEXT_SUBMIT_ATTEMPTS 次），避免空等 180s 后必然失败。
+  pollTextResult: function (sessionId, answers, skinState, nickname) {
+    var self = this;
+    return self.pollStatus(sessionId, [], 'analyzing_skin', {
+      onIdle: true,
+      idleGraceMs: ANALYZE_IDLE_GRACE_MS,
+    }).then(function (res) {
+      if (res && res.__idle) {
+        if (self._textAttempts >= MAX_TEXT_SUBMIT_ATTEMPTS) {
+          throw new Error('分析结果准备时间有点长，请重试一次');
+        }
+        return self.submitAnalyze(sessionId, answers, skinState, nickname);
+      }
+      if (res && res.rawResult) return res.rawResult;
+      throw new Error('分析结果异常，请重试');
+    });
+  },
+
   submitAnalyze: function (sessionId, answers, skinState, nickname) {
     var self = this;
     if (self._finished) return Promise.reject(new Error('分析已取消'));
+    if ((self._textAttempts || 0) >= MAX_TEXT_SUBMIT_ATTEMPTS) {
+      return Promise.reject(new Error('分析结果准备时间有点长，请重试一次'));
+    }
     self._textAttempts = (self._textAttempts || 0) + 1;
 
     return request({
       base: 'advisory',
       url: '/api/advisor/analyze',
       method: 'POST',
-      timeout: 100000,
+      timeout: ANALYZE_TIMEOUT_MS,
       showError: false,
       // 分析页自带 consent 同步与错误动作，不经全局同意跳转
       redirectOnConsentRequired: false,
@@ -925,47 +1149,77 @@ definePage({
         freeRetry: self._isFreeRetry ? true : undefined,
       },
     }).then(function (res) {
+      if (self._finished) throw new Error('分析已取消');
       if (!res || res.status !== 'analyzing') return res;
       var phase = res.phase;
       if (phase === 'face_analyzing') {
         return self.pollStatus(sessionId, ['face_completed', 'completed'], 'analyzing_face').then(function (status) {
           if (status.status === 'completed') return status.rawResult;
-          if (self._textAttempts >= 2) return self.pollResult(sessionId);
+          if (self._textAttempts >= MAX_TEXT_SUBMIT_ATTEMPTS) return self.pollResult(sessionId);
           return self.submitAnalyze(sessionId, answers, skinState, nickname);
         });
       }
       if (phase === 'face_completed') {
-        if (self._textAttempts >= 2) return self.pollResult(sessionId);
+        if (self._textAttempts >= MAX_TEXT_SUBMIT_ATTEMPTS) return self.pollResult(sessionId);
         return self.submitAnalyze(sessionId, answers, skinState, nickname);
       }
-      return self.pollResult(sessionId);
+      return self.pollTextResult(sessionId, answers, skinState, nickname);
     });
   },
 
-  fail: function (message, action) {
+  fail: function (message, action, errorCode) {
     this._running = false;
     this.clearDeadlineTimer();
     this.abortActiveRequests();
     this.stopTimers();
     if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
     var text = message || '分析失败，请重试';
-    var title = '分析未完成';
-    if (/今日.*次数|明天/.test(text)) title = '今日测试次数已用完';
+    var act = action || 'retry';
+    var title = '分析遇到了一些问题';
+    if (errorCode === 'UNAUTHORIZED') title = '测肤需登录后使用';
+    else if (errorCode === 'CONSENT_REQUIRED') title = '需要重新授权';
+    else if (errorCode === 'IMAGE_VALIDATION') title = '照片未通过校验';
+    else if (errorCode === 'FACE_REQUIRED') title = '请先完成扫脸拍摄';
+    else if (errorCode === 'FREE_RETRY_USED') title = '免费重试机会已用完';
+    else if (errorCode === 'FREE_RETRY_INVALID') title = '免费重试已失效';
+    else if (errorCode === 'ACCOUNT_DISABLED') title = '账号暂时无法测肤';
+    else if (errorCode === 'ANALYSIS_COMPLETED') title = '该结果已完成分析';
+    else if (errorCode === 'NOT_FOUND' || errorCode === 'FORBIDDEN') title = '报告不存在或无权查看';
+    else if (errorCode === 'QUOTA') title = /今日|明天/.test(text) ? '今日测试次数已用完' : '测肤次数已用完';
+    else if (errorCode === 'RATE_LIMITED') title = '当前访问人数较多';
+    else if (errorCode === 'AI_UNAVAILABLE') title = 'AI 服务暂时繁忙';
+    else if (errorCode === 'ANSWERS_MISSING') title = '答题数据缺失';
+    else if (/今日.*次数|明天/.test(text)) title = '今日测试次数已用完';
     else if (/次数已用完|额度|升级/.test(text)) title = '测肤次数已用完';
-    else if (/照片|图片|面部|人脸|校验/.test(text) && (action || '') === 'retake') title = '照片未通过校验';
+    else if (/照片|图片|面部|人脸|校验/.test(text) && act === 'retake') title = '照片未通过校验';
     else if (/授权|同意/.test(text)) title = '需要重新授权';
     else if (/登录/.test(text)) title = '测肤需登录后使用';
     else if (/不存在|无权/.test(text)) title = '报告不存在或无权查看';
     else if (/繁忙|人数较多/.test(text)) title = '当前访问人数较多';
-    else if (/时间较长|准备时间/.test(text)) title = '分析时间较长';
-    if ((action || 'retry') === 'retake' && text) {
+    else if (/答题/.test(text)) title = '答题数据缺失';
+
+    var errorIcon = 'circle-alert-bronze';
+    if (/登录|授权/.test(title)) {
+      errorIcon = 'shield-check-bronze';
+    } else if (/繁忙|人数较多/.test(title) || errorCode === 'AI_UNAVAILABLE' || errorCode === 'RATE_LIMITED' ||
+        (!errorCode && !/照片|图片|面部|人脸|校验/.test(title))) {
+      errorIcon = 'wifi-off';
+    }
+
+    var hasPhoto = false;
+    try { hasPhoto = !!wx.getStorageSync(KEYS.FACE_IMAGE_PATH); } catch (e) {}
+    var retrySecondaryLabel = hasPhoto ? '重新拍摄' : '重新填写问卷';
+
+    if (act === 'retake' && text) {
       try { wx.setStorageSync(KEYS.FACE_ERROR, text); } catch (e) {}
     }
     this.setData({
       running: false,
       error: text,
       errorTitle: title,
-      errorAction: action || 'retry',
+      errorAction: act,
+      errorIcon: errorIcon,
+      retrySecondaryLabel: retrySecondaryLabel,
       stageText: '分析未完成',
     });
     this.savePending();
@@ -989,25 +1243,64 @@ definePage({
     wx.reLaunch({ url: '/pages/index/index' });
   },
 
-  onRetryCapture: function () {
-    var message = this.data.error || '';
-    if (message) {
-      try { wx.setStorageSync(KEYS.FACE_ERROR, message); } catch (e) {}
-    }
-    wx.navigateBack({
+  onGoLogin: function () {
+    wx.navigateTo({ url: '/pages/login/login' });
+  },
+
+  onRetryQuestions: function () {
+    wx.redirectTo({
+      url: '/pages/questionnaire/questionnaire',
       fail: function () {
         wx.reLaunch({ url: '/pages/questionnaire/questionnaire' });
       },
     });
   },
 
+  onGoDiaryArchive: function () {
+    wx.switchTab({ url: '/pages/archive/archive' });
+  },
+
+  onRetrySecondary: function () {
+    if (this.data.retrySecondaryLabel === '重新填写问卷') {
+      this.onRetryQuestions();
+      return;
+    }
+    this.onRetryCapture();
+  },
+
+  onRetryCapture: function () {
+    var message = this.data.error || '';
+    if (message) {
+      try { wx.setStorageSync(KEYS.FACE_ERROR, message); } catch (e) {}
+    }
+    var hasPhoto = '';
+    try { hasPhoto = wx.getStorageSync(KEYS.FACE_IMAGE_PATH) || ''; } catch (e) {}
+    if (!hasPhoto) {
+      this.onRetryQuestions();
+      return;
+    }
+    wx.navigateBack({
+      fail: function () {
+        wx.reLaunch({ url: '/pages/capture/capture' });
+      },
+    });
+  },
+
   onExitRequest: function () {
+    if (this._leaving) return;
     this._pendingTab = '';
     this.setData({ showLeaveConfirm: true });
   },
 
   onHeaderTabNav: function (e) {
+    if (this._leaving) return;
     var tab = (e && e.detail && e.detail.tab) || 'profile';
+    if (this.data.error) {
+      if (tab === 'diary') wx.switchTab({ url: '/pages/archive/archive' });
+      else if (tab === 'home') wx.reLaunch({ url: '/pages/index/index' });
+      else wx.switchTab({ url: '/pages/profile/profile' });
+      return;
+    }
     this._pendingTab = tab === 'diary' ? 'diary' : 'profile';
     this.setData({ showLeaveConfirm: true });
   },
@@ -1018,29 +1311,138 @@ definePage({
   },
 
   onExitConfirm: function () {
+    if (this._leaving) return;
+    this._leaving = true;
+    var self = this;
     var tab = this._pendingTab;
     this._pendingTab = '';
-    this.setData({ showLeaveConfirm: false });
+    this.setData({ showLeaveConfirm: false, leaving: true });
     this._finished = true;
     this.abortActiveRequests();
     this.clearDeadlineTimer();
     this.stopTimers();
     this.stopMoodTimers();
+    if (this._exitResetTimer) clearTimeout(this._exitResetTimer);
+    this._exitResetTimer = setTimeout(function () {
+      self._exitResetTimer = null;
+      self._leaving = false;
+      self.setData({ leaving: false });
+    }, 8000);
+    var fail = function () {
+      self._leaving = false;
+      if (self._exitResetTimer) {
+        clearTimeout(self._exitResetTimer);
+        self._exitResetTimer = null;
+      }
+      self.setData({ leaving: false });
+      wx.showToast({ title: '页面跳转失败，请重试', icon: 'none' });
+    };
     if (tab === 'diary') {
-      wx.switchTab({ url: '/pages/archive/archive' });
+      wx.switchTab({ url: '/pages/archive/archive', fail: fail });
     } else if (tab === 'profile') {
-      wx.switchTab({ url: '/pages/profile/profile' });
+      wx.switchTab({ url: '/pages/profile/profile', fail: fail });
     } else {
-      wx.reLaunch({ url: '/pages/index/index' });
+      wx.reLaunch({ url: '/pages/index/index', fail: fail });
     }
   },
 
   onShowFactions: function () {
-    this.setData({ showFactionsSheet: true });
+    this._sheetDrag = null;
+    this.setData({ showFactionsSheet: true, sheetDragY: 0, sheetDragging: false });
   },
 
   onCloseFactions: function () {
-    this.setData({ showFactionsSheet: false });
+    this._sheetDrag = null;
+    this.setData({
+      showFactionsSheet: false,
+      factionDetail: null,
+      sheetDragY: 0,
+      sheetDragging: false,
+    });
+  },
+
+  onOpenFaction: function (e) {
+    var key = e.currentTarget.dataset.key;
+    var list = this.data.factions || [];
+    var found = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].ipKey === key) { found = list[i]; break; }
+    }
+    if (!found) return;
+    var frame = buildPortraitFrame(found.ipKey, 120, 160);
+    var detail = Object.assign({}, found, {
+      key: found.ipKey,
+      portraitImageStyle: frame.imageStyle,
+      portraitHaloStyle: frame.haloStyle,
+    });
+    this._sheetDrag = null;
+    this.setData({ factionDetail: detail, sheetDragY: 0, sheetDragging: false });
+  },
+
+  onCloseFactionDetail: function () {
+    this._sheetDrag = null;
+    this.setData({ factionDetail: null, sheetDragY: 0, sheetDragging: false });
+  },
+
+  // 底部弹层下滑关闭（对齐 H5 ResponsiveDialog 手势）
+  onSheetTouchStart: function (e) {
+    var sheet = e.currentTarget.dataset.sheet;
+    if (!sheet) return;
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+    var now = Date.now();
+    this._sheetDrag = {
+      sheet: sheet,
+      startY: touch.clientY,
+      lastY: touch.clientY,
+      lastT: now,
+      velocity: 0,
+      dy: 0,
+      active: false,
+    };
+    this._sheetDragMoveAt = 0;
+  },
+
+  onSheetTouchMove: function (e) {
+    var drag = this._sheetDrag;
+    if (!drag) return;
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+    var now = Date.now();
+    var dt = Math.max(1, now - drag.lastT);
+    var instant = (touch.clientY - drag.lastY) / dt;
+    drag.velocity = drag.velocity * 0.55 + instant * 0.45;
+    drag.lastY = touch.clientY;
+    drag.lastT = now;
+    var dy = touch.clientY - drag.startY;
+    if (dy < 0) dy = 0;
+    if (!drag.active && dy > 4) drag.active = true;
+    drag.dy = dy;
+    if (!drag.active) return;
+    if (now - (this._sheetDragMoveAt || 0) < 16) return;
+    this._sheetDragMoveAt = now;
+    this.setData({ sheetDragY: Math.round(dy), sheetDragging: true });
+  },
+
+  onSheetTouchEnd: function () {
+    var drag = this._sheetDrag;
+    this._sheetDrag = null;
+    if (!drag) return;
+    var now = Date.now();
+    this.setData({ sheetDragY: 0, sheetDragging: false });
+    if (!drag.active) return;
+    var velocity = drag.velocity * 1000;
+    var recentMove = now - drag.lastT < 120;
+    var shouldClose = drag.dy >= 100 || (recentMove && velocity > 600 && drag.dy > 4);
+    if (!shouldClose) return;
+    if (drag.sheet === 'factions') this.onCloseFactions();
+    else if (drag.sheet === 'factionDetail') this.onCloseFactionDetail();
+  },
+
+  onSheetTouchCancel: function () {
+    this._sheetDrag = null;
+    if (!this.data.sheetDragging && !this.data.sheetDragY) return;
+    this.setData({ sheetDragY: 0, sheetDragging: false });
   },
 
   noop: function () {},

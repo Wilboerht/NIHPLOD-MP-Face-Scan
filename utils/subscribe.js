@@ -7,6 +7,7 @@ var SUBSCRIBE_TIMEOUT_MS = 10000;
 var TOPIC_TEMPLATE_KEYS = {
   report_ready: 'REPORT_READY',
   retest: 'RETEST_REMINDER',
+  advisor_reply: 'ADVISOR_REPLY',
   lifecycle_day1: 'LIFECYCLE_DAY1',
   lifecycle_day3: 'LIFECYCLE_DAY3',
   lifecycle_day7: 'LIFECYCLE_DAY7',

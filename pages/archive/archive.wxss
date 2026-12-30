@@ -2437,3 +2437,51 @@ page {
   line-height: 1.65;
   color: var(--brand-ink-soft);
 }
+.ar-loading-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 450;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(251, 248, 241, 0.6);
+}
+
+.ar-loading-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.96);
+  box-shadow: 0 4px 14px rgba(23, 62, 85, 0.1);
+  font-family: var(--font-regular);
+  font-size: 12.5px;
+  color: var(--brand-charcoal);
+}
+
+.checkin-inline-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(234, 224, 212, 0.5);
+  font-family: var(--font-light);
+  font-size: 12px;
+  color: var(--brand-ink-soft);
+}
+
+.checkin-form-busy {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.sheet-delete-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}

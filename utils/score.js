@@ -10,7 +10,7 @@ var SCORE_BANDS = [
 var ATTENTION_SCORE_THRESHOLD = 70;
 var SCORE_NOISE_THRESHOLD = 3;
 var SKIN_AGE_NOISE_THRESHOLD = 2;
-var SCORE_DIRECTION_HINT = '分数越高，代表该维度状态越好';
+var SCORE_DIRECTION_HINT = '0–100 分，分数越高代表该维度状态越好';
 
 function getScoreBand(score) {
   if (typeof score !== 'number' || !isFinite(score)) return null;

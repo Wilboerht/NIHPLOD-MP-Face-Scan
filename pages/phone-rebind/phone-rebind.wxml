@@ -38,7 +38,7 @@
         </view>
 
         <view wx:if="{{hasRealPhone}}" class="ac-field">
-          <view class="ac-label">当前手机验证码 <text class="ac-req">*</text></view>
+          <view class="ac-label">{{phoneLabel ? '当前手机验证码（' + phoneLabel + '）' : '当前手机验证码'}} <text class="ac-req">*</text></view>
           <view class="ac-field-row">
             <view class="ac-field-grow">
               <input
@@ -53,7 +53,7 @@
               />
             </view>
             <view
-              class="ac-code-btn {{cdCurrent > 0 || sending === 'current' ? 'ac-code-btn-disabled' : ''}}"
+              class="ac-code-btn {{cdCurrent > 0 || sending || submitting ? 'ac-code-btn-disabled' : ''}}"
               data-target="current"
               bindtap="onSendCode"
               hover-class="ac-hover"
@@ -78,7 +78,7 @@
               />
             </view>
             <view
-              class="ac-code-btn {{cdNew > 0 || sending === 'new' ? 'ac-code-btn-disabled' : ''}}"
+              class="ac-code-btn {{cdNew > 0 || sending || submitting ? 'ac-code-btn-disabled' : ''}}"
               data-target="new"
               bindtap="onSendCode"
               hover-class="ac-hover"

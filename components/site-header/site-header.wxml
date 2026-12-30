@@ -65,7 +65,7 @@
             </view>
             <view class="sh-menu-text">
               <view class="sh-menu-label">{{item.label}}</view>
-              <view class="sh-menu-desc">{{item.description}}</view>
+              <view wx:if="{{item.description}}" class="sh-menu-desc">{{item.description}}</view>
             </view>
             <view wx:if="{{item.badge}}" class="sh-menu-badge">{{item.badge}}</view>
             <view class="sh-menu-arrow">
@@ -93,15 +93,6 @@
 
       <view class="sh-menu-foot">
         <view class="sh-utility">
-          <block wx:if="{{mode === 'report'}}">
-            <text
-              class="sh-utility-link"
-              bindtap="onReturnHome"
-              hover-class="sh-utility-hover"
-              aria-role="button"
-            >返回首页</text>
-            <text class="sh-utility-sep">|</text>
-          </block>
           <text
             class="sh-utility-link"
             bindtap="onOpenPrivacy"
@@ -115,6 +106,13 @@
             hover-class="sh-utility-hover"
             aria-role="button"
           >服务条款</text>
+          <text class="sh-utility-sep">|</text>
+          <text
+            class="sh-utility-link"
+            bindtap="onOpenOfficial"
+            hover-class="sh-utility-hover"
+            aria-role="button"
+          >中国官网</text>
         </view>
         <view class="sh-copyright">© {{year}} NIHPLOD. All Rights Reserved.</view>
       </view>

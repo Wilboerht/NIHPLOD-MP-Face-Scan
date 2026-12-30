@@ -169,6 +169,9 @@ definePage({
 
     // 打卡表单
     formOpen: false,
+    formLoading: false,
+    dateLoading: false,
+    savingAction: '',
     formTitle: '',
     formDate: '',
     formDateLabel: '',
@@ -187,6 +190,8 @@ definePage({
   onLoad: function () {
     var metrics = navMetrics.getNavMetrics();
     this.setData({ headerHeight: metrics.headerHeight });
+    this._unloaded = false;
+    this._pageVisible = true;
     this._trendDays = [];
     this._trendMetrics = [];
     this._loaded = false;
@@ -211,6 +216,7 @@ definePage({
   },
 
   onShow: function () {
+    this._pageVisible = true;
     // "今天"快照：每次进入刷新；跨午夜后同步刷新依赖日历日的视图与统计
     if (this._sheetOpen) this.hideTabBar();
     else this.showTabBar();
@@ -243,7 +249,9 @@ definePage({
   },
 
   onHide: function () {
+    this._pageVisible = false;
     if (this._loaded) this._needsRefresh = true;
+    if (this.data.formLoading) this.setData({ formLoading: false });
     this.showTabBar();
   },
 
@@ -270,6 +278,7 @@ definePage({
 
   onUnload: function () {
     this._unloaded = true;
+    this._pageVisible = false;
     this.showTabBar();
   },
 
@@ -1008,19 +1017,31 @@ definePage({
 
   openCheckIn: function (e) {
     var self = this;
+    if (this.data.formLoading) return;
     var today = this.refreshToday();
     var dateStr = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.date) || today;
     dateStr = dateStr.slice(0, 10);
     if (!withinDays(dateStr, today, BACKFILL_DAYS)) dateStr = today;
     var seq = ++self._seq.form;
+    this.setData({ formLoading: true });
     this.fetchEntryByDate(dateStr).then(function (serverEntry) {
-      if (seq !== self._seq.form) return;
+      if (self._unloaded) return;
+      if (seq !== self._seq.form) {
+        if (self.data.formLoading) self.setData({ formLoading: false });
+        return;
+      }
+      if (!self._pageVisible) {
+        self.setData({ formLoading: false });
+        return;
+      }
       var existing = serverEntry || self.findManualEntry(dateStr);
       self.applyFormForDate(dateStr, existing);
       self.hideTabBar();
-      self.setData({ formOpen: true });
+      self.setData({ formLoading: false, formOpen: true });
     }).catch(function () {
+      if (self._unloaded) return;
       if (seq !== self._seq.form) return;
+      self.setData({ formLoading: false });
       // 网络失败时不打开空白表单，避免把已有记录覆盖成默认值
       account.toast('读取当天打卡记录失败，请稍后重试');
     });
@@ -1057,7 +1078,7 @@ definePage({
   },
 
   onFormClose: function () {
-    if (this.data.saving) return;
+    if (this.data.saving || this.data.dateLoading) return;
     var self = this;
     this._seq.form += 1;
     this.showTabBar();
@@ -1074,19 +1095,33 @@ definePage({
 
   onFormDateChange: function (e) {
     var self = this;
+    if (this.data.saving || this.data.dateLoading) return;
     var dateStr = e.detail.value;
+    if (!dateStr) return;
+    var previousDate = this.data.formDate;
+    var previousLabel = this.data.formDateLabel;
     var seq = ++self._seq.form;
+    this.setData({ dateLoading: true, formDate: dateStr, formDateLabel: '读取中...' });
     this.fetchEntryByDate(dateStr).then(function (serverEntry) {
+      if (self._unloaded) return;
       if (seq !== self._seq.form) return;
       var existing = serverEntry || self.findManualEntry(dateStr);
       self.applyFormForDate(dateStr, existing);
+      self.setData({ dateLoading: false });
     }).catch(function () {
+      if (self._unloaded) return;
       if (seq !== self._seq.form) return;
+      self.setData({
+        dateLoading: false,
+        formDate: previousDate,
+        formDateLabel: previousLabel,
+      });
       account.toast('读取当天打卡记录失败，请稍后重试');
     });
   },
 
   onFormStateChange: function (event) {
+    if (this.data.saving || this.data.dateLoading) return;
     var value = (event && event.detail && event.detail.value) ||
       (event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.value) ||
       '';
@@ -1094,6 +1129,7 @@ definePage({
   },
 
   onFormTagTap: function (e) {
+    if (this.data.saving || this.data.dateLoading) return;
     var tag = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.tag : '';
     if (!tag) return;
     var tags = (this.data.formTags || []).slice();
@@ -1115,12 +1151,13 @@ definePage({
   },
 
   onFormNote: function (e) {
+    if (this.data.saving || this.data.dateLoading) return;
     this.setData({ formNote: e.detail.value || '' });
   },
 
   onFormSave: function () {
     var self = this;
-    if (this._submitting) return;
+    if (this._submitting || this.data.dateLoading || this.data.formLoading) return;
     this._seq.form += 1;
     if (!STATE_META[this.data.formState]) {
       account.toast('请选择肌肤状态');
@@ -1132,7 +1169,7 @@ definePage({
       this.setData({ formDate: today, formDateLabel: '今天' });
     }
     this._submitting = true;
-    this.setData({ saving: true });
+    this.setData({ saving: true, savingAction: 'save' });
     request({
       base: 'advisory',
       url: '/api/user/diary',
@@ -1145,9 +1182,10 @@ definePage({
       },
       showError: false,
     }).then(function (res) {
+      if (self._unloaded) return;
       self._submitting = false;
       self.showTabBar();
-      self.setData({ saving: false, formOpen: false }, function () {
+      self.setData({ saving: false, savingAction: '', formOpen: false }, function () {
         self.redrawTrend();
       });
       var entry = res && res.data;
@@ -1178,14 +1216,16 @@ definePage({
       wx.showToast({ title: toastTitle, icon: 'none' });
       self.reloadEntries();
     }).catch(function (err) {
+      if (self._unloaded) return;
       self._submitting = false;
-      self.setData({ saving: false });
+      self.setData({ saving: false, savingAction: '' });
       account.toast((err && err.message) || '保存失败，请稍后再试');
     });
   },
 
   onFormDelete: function () {
     var self = this;
+    if (this._submitting || this.data.dateLoading || this.data.formLoading) return;
     this._seq.form += 1;
     wx.showModal({
       title: '删除打卡记录',
@@ -1195,24 +1235,27 @@ definePage({
       success: function (res) {
         if (!res.confirm || self._submitting) return;
         self._submitting = true;
-        self.setData({ saving: true });
+        self.setData({ saving: true, savingAction: 'delete' });
+        var deleteDate = self.data.formDate;
         request({
           base: 'advisory',
-          url: '/api/user/diary?date=' + self.data.formDate,
+          url: '/api/user/diary?date=' + deleteDate,
           method: 'DELETE',
           showError: false,
         }).then(function () {
+          if (self._unloaded) return;
           self._submitting = false;
           self.showTabBar();
-          self.setData({ saving: false, formOpen: false }, function () {
+          self.setData({ saving: false, savingAction: '', formOpen: false }, function () {
             self.redrawTrend();
           });
-          self.removeEntryDate(self.data.formDate);
+          self.removeEntryDate(deleteDate);
           wx.showToast({ title: '记录已删除', icon: 'none' });
           self.reloadEntries();
         }).catch(function () {
+          if (self._unloaded) return;
           self._submitting = false;
-          self.setData({ saving: false });
+          self.setData({ saving: false, savingAction: '' });
           account.toast('删除未成功，请稍后再试');
         });
       },

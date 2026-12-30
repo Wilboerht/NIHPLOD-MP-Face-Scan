@@ -138,6 +138,21 @@
         <view class="flow-state-message">{{limitMessage}}</view>
         <view class="flow-actions">
           <view
+            wx:if="{{limitRetryable}}"
+            class="flow-action"
+            bindtap="onRetryLimit"
+            hover-class="flow-action-hover"
+            aria-role="button"
+          >
+            <text class="flow-action-label">重新检查</text>
+            <view class="flow-action-arrow">
+              <image
+                class="flow-action-arrow-img"
+                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+              />
+            </view>
+          </view>
+          <view
             wx:if="{{limitRequireLogin}}"
             class="flow-action"
             bindtap="onGoLogin"

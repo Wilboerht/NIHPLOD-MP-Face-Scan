@@ -6,21 +6,27 @@
     bind:retest="onRequestRetest"
   />
 
-  <view wx:if="{{loading}}" class="rs-state-wrap">
+  <view wx:if="{{loading}}" class="rs-state-wrap" style="min-height: calc(100vh - {{contentTop}}px);">
     <view class="flow-loading">
       <view class="flow-loading-spinner"></view>
       <view class="flow-loading-text">正在加载报告…</view>
     </view>
   </view>
 
-  <view wx:elif="{{notLoggedIn}}" class="rs-state-wrap">
+  <view wx:elif="{{notLoggedIn}}" class="rs-state-wrap" style="min-height: calc(100vh - {{contentTop}}px);">
     <view class="flow-state">
       <image class="flow-state-icon" src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png" mode="aspectFit" />
-      <view class="flow-state-title">登录后查看测肤报告</view>
-      <view class="flow-state-message">登录后即可查看完整报告、保存测肤证书并同步历史记录。</view>
+      <view class="flow-state-title">登录后查看报告</view>
+      <view class="flow-state-message">测肤报告与您的账户绑定，请登录后查看属于您的分析结果。</view>
       <view class="flow-actions">
         <view class="flow-action" bindtap="onGoLogin" hover-class="flow-action-hover">
-          <text class="flow-action-label">微信一键登录</text>
+          <text class="flow-action-label">登录 / 注册</text>
+          <view class="flow-action-arrow">
+            <image class="flow-action-arrow-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="flow-action" bindtap="onBackHome" hover-class="flow-action-hover">
+          <text class="flow-action-label">返回首页</text>
           <view class="flow-action-arrow">
             <image class="flow-action-arrow-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
           </view>
@@ -29,7 +35,7 @@
     </view>
   </view>
 
-  <view wx:elif="{{loadError}}" class="rs-state-wrap">
+  <view wx:elif="{{loadError}}" class="rs-state-wrap" style="min-height: calc(100vh - {{contentTop}}px);">
     <view class="flow-state">
       <image class="flow-state-icon" src="{{assetBase}}/mp-assets/icons/circle-alert-bronze.png" mode="aspectFit" />
       <view class="flow-state-title">报告加载失败</view>
@@ -52,944 +58,1215 @@
   </view>
 
   <block wx:elif="{{report && view === 'cover'}}">
-    <view class="rs-cover">
-      <view class="rs-ticket-wrap" style="height: {{ticketHeight}}px;">
-        <view class="rs-ticket" style="transform: scale({{ticketScale}});">
-          <view class="tk-body">
-            <view class="tk-dash"></view>
-
-            <view class="tk-score-corner">
-              <view class="tk-score-label">综合评分</view>
-              <view class="tk-score-num">{{ticket.scoreText}}</view>
-            </view>
-
-            <view class="tk-percent">
-              <text>击败了全国</text>
-              <text class="tk-percent-num">{{percentileText}}</text>
-              <text>的用户</text>
-            </view>
-
-            <view class="tk-main">
-              <view class="tk-char-box">
-                <view class="tk-char-arch"></view>
-                <image class="tk-char-img" src="{{ticket.image}}" mode="heightFix" />
-                <image class="tk-eyebrow" src="{{ticket.eyebrowUrl}}" mode="widthFix" />
-              </view>
-
-              <view class="tk-middle">
-                <view class="tk-name">「{{ticket.personaName}}」</view>
-                <view class="tk-intro">{{ticket.intro}}</view>
-              </view>
-
-              <view class="tk-share">
-                <view class="tk-gift" bindtap="onGift" hover-class="rs-hover">
-                  <image class="tk-gift-icon" src="{{assetBase}}/mp-assets/icons/gift.png" mode="aspectFit" />
-                  <text>晒证书赢好礼</text>
-                </view>
-                <view
-                  class="tk-share-btn {{posterLoading ? 'tk-share-disabled' : ''}}"
-                  style="background: {{ticket.accentBg}}; box-shadow: {{ticket.accentShadow}};"
-                  bindtap="onShareCertificate"
-                  hover-class="rs-hover"
-                >
-                  <text>{{posterLoading ? '生成中...' : '点击分享证书'}}</text>
-                </view>
-              </view>
-            </view>
+    <view class="rs-cover" style="min-height: calc(100vh - {{contentTop}}px);">
+      <image class="rs-cover-bg" src="{{assetBase}}/images/N-mobile.webp" mode="aspectFill" />
+      <view class="rs-cover-inner">
+        <view wx:if="{{report.expired}}" class="rs-expired-banner">
+          <view class="rs-expired-inner">
+            <text class="rs-expired-text">该报告已超过 90 天有效期，皮肤状态可能已变化，建议重新测试更新档案。</text>
+            <view class="rs-expired-btn {{retestChecking ? 'rs-retest-busy' : ''}}" bindtap="onRequestRetest" hover-class="{{retestChecking ? 'none' : 'rs-hover'}}" aria-role="button" aria-disabled="{{retestChecking}}">{{retestChecking ? '检查中...' : '重新测试'}}</view>
           </view>
+        </view>
 
-          <view class="tk-stub" bindtap="onOpenReport" hover-class="rs-hover">
-            <view class="tk-stub-bg">
-              <view class="tk-dash tk-dash-stub"></view>
-              <view class="tk-stub-inner">
-                <view class="tk-stub-left">
-                  <view class="tk-stub-title">
-                    <text>拖动撕下票根</text>
-                    <image class="tk-stub-arrow" src="{{assetBase}}/mp-assets/icons/arrow-down-light.png" mode="aspectFit" />
+        <view class="rs-cover-main">
+          <view class="rs-cover-section">
+            <view class="rs-ticket-wrap" style="height: {{ticketHeight}}px;">
+              <view class="rs-ticket" style="transform: scale({{ticketScale}});">
+                <view class="tk-body">
+                  <view class="tk-dash"></view>
+
+                  <view class="tk-score-corner">
+                    <view class="tk-score-label">综合评分</view>
+                    <view class="tk-score-num">{{ticket.scoreText}}</view>
                   </view>
-                  <view class="tk-stub-sub">查看完整报告</view>
+
+                  <view class="tk-percent">
+                    <text>击败了全国</text>
+                    <text class="tk-percent-num">{{percentileText}}</text>
+                    <text>的用户</text>
+                  </view>
+
+                  <view class="tk-main">
+                    <view class="tk-char-box">
+                      <view class="tk-char-arch"></view>
+                      <image wx:if="{{!characterFailed}}" class="tk-char-img" src="{{ticket.image}}" mode="heightFix" binderror="onCharacterError" />
+                      <image class="tk-eyebrow" src="{{ticket.eyebrowUrl}}" mode="widthFix" />
+                    </view>
+
+                    <view class="tk-middle">
+                      <view class="tk-name">「{{ticket.personaName}}」</view>
+                      <view class="tk-intro">{{ticket.intro}}</view>
+                    </view>
+
+                    <view class="tk-share">
+                      <view class="tk-gift" bindtap="onGift" hover-class="rs-hover" aria-role="button">
+                        <image class="tk-gift-icon" src="{{assetBase}}/mp-assets/icons/gift.png" mode="aspectFit" />
+                        <text>晒证书赢好礼</text>
+                      </view>
+                      <view
+                        class="tk-share-btn {{posterLoading || percentileLoading ? 'tk-share-disabled' : ''}}"
+                        style="background: {{ticket.accentBg}}; box-shadow: {{ticket.accentShadow}};"
+                        bindtap="onShareCertificate"
+                        hover-class="{{posterLoading || percentileLoading ? 'none' : 'rs-hover'}}"
+                        aria-role="button"
+                        aria-busy="{{posterLoading || percentileLoading}}"
+                      >
+                        <view wx:if="{{posterLoading || percentileLoading}}" class="tk-share-spinner"></view>
+                        <text>{{posterLoading ? '生成中...' : (percentileLoading ? '计算排名中...' : '点击分享证书')}}</text>
+                      </view>
+                    </view>
+                  </view>
                 </view>
-                <view class="tk-stub-divider"></view>
-                <view class="tk-stub-qr-wrap">
-                  <view class="tk-stub-qr">
-                    <image class="tk-stub-qr-img" src="{{ticket.qrUrl}}" mode="aspectFit" />
+
+                <view
+                  class="tk-stub {{stubDragging ? 'tk-stub-dragging' : ''}} {{stubTorn ? 'tk-stub-torn' : ''}}"
+                  style="transform-origin: {{stubOrigin}}; transform: translate({{stubTx}}px, {{stubTy}}px) rotate({{stubRotate}}deg); opacity: {{stubOpacity}};"
+                  bindtouchstart="onStubTouchStart"
+                  catchtouchmove="onStubTouchMove"
+                  bindtouchend="onStubTouchEnd"
+                  bindtouchcancel="onStubTouchCancel"
+                  aria-role="button"
+                  aria-label="拖动撕下票根，查看完整报告"
+                >
+                  <view class="tk-stub-bg">
+                    <view class="tk-dash tk-dash-stub"></view>
+                    <view class="tk-stub-inner">
+                      <view class="tk-stub-left">
+                        <view class="tk-stub-title">
+                          <text>拖动撕下票根</text>
+                          <image class="tk-stub-arrow" src="{{assetBase}}/mp-assets/icons/arrow-down-light.png" mode="aspectFit" />
+                        </view>
+                        <view class="tk-stub-sub">查看完整报告</view>
+                      </view>
+                      <view class="tk-stub-divider"></view>
+                      <view class="tk-stub-qr-wrap">
+                        <view class="tk-stub-qr">
+                          <image class="tk-stub-qr-img" src="{{ticket.qrUrl}}" mode="aspectFit" />
+                        </view>
+                        <view class="tk-stub-qr-label">肌智派</view>
+                      </view>
+                    </view>
                   </view>
-                  <view class="tk-stub-qr-label">肌智派</view>
                 </view>
               </view>
             </view>
           </view>
         </view>
+
+        <view class="rs-cert-footer">
+          <text class="rs-cert-footer-text">© {{ticket.year}} NIHPLOD. All Rights Reserved.</text>
+        </view>
       </view>
-      <view class="rs-cert-footer">© {{ticket.year}} NIHPLOD. All Rights Reserved.</view>
     </view>
   </block>
 
   <block wx:elif="{{report}}">
-    <view class="rs-report">
-      <view class="rs-rh">
-        <view class="rs-rh-back" bindtap="onBackToCertificate" hover-class="rs-hover">
-          <image class="rs-rh-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
-          <text>返回测肤证书</text>
-        </view>
-        <view wx:if="{{report.dateText}}" class="rs-rh-date">
-          <image class="rs-rh-date-icon" src="{{assetBase}}/mp-assets/icons/calendar-days.png" mode="aspectFit" />
-          <text>{{report.dateText}}</text>
-        </view>
-      </view>
-      <view wx:if="{{report.coverageText || report.skinStateLabel || report.dataSourceLabel}}" class="rs-rh-meta">
-        <text wx:if="{{report.coverageText}}" class="rs-rh-meta-item">{{report.coverageText}}</text>
-        <text wx:if="{{report.skinStateLabel}}" class="rs-rh-meta-item">{{report.skinStateLabel}}</text>
-        <text wx:if="{{report.dataSourceLabel}}" class="rs-rh-meta-item">{{report.dataSourceLabel}}</text>
-      </view>
+    <view class="rs-report" style="min-height: calc(100vh - {{contentTop}}px);">
       <view wx:if="{{report.expired}}" class="rs-expired-banner">
-        <text class="rs-expired-text">该报告已超过 90 天有效期，皮肤状态可能已变化，建议重新测试更新档案。</text>
-        <view class="rs-expired-btn {{retestChecking ? 'rs-retest-busy' : ''}}" bindtap="onRequestRetest" hover-class="{{retestChecking ? 'none' : 'rs-hover'}}" aria-role="button" aria-disabled="{{retestChecking}}">{{retestChecking ? '检查中...' : '重新测试'}}</view>
-      </view>
-      <view wx:if="{{report.makeupWarning}}" class="rs-notice rs-notice-warn">{{report.makeupWarning}}</view>
-      <view wx:if="{{report.validationMessage}}" class="rs-notice">{{report.validationMessage}}</view>
-
-      <view class="rs-tabs-sticky" style="top: {{contentTop}}px;">
-        <view class="rs-tabs-card">
-          <scroll-view scroll-x class="rs-tabs-scroll" enhanced show-scrollbar="{{false}}">
-            <view class="rs-tabs-inner">
-              <view
-                wx:for="{{tabs}}"
-                wx:key="id"
-                class="rs-tab {{activeTab === item.id ? 'rs-tab-active' : ''}}"
-                data-id="{{item.id}}"
-                bindtap="onTabChange"
-                hover-class="rs-tab-hover"
-                aria-role="tab"
-                aria-selected="{{activeTab === item.id}}"
-              >{{item.label}}</view>
-            </view>
-          </scroll-view>
+        <view class="rs-expired-inner">
+          <text class="rs-expired-text">该报告已超过 90 天有效期，皮肤状态可能已变化，建议重新测试更新档案。</text>
+          <view class="rs-expired-btn {{retestChecking ? 'rs-retest-busy' : ''}}" bindtap="onRequestRetest" hover-class="{{retestChecking ? 'none' : 'rs-hover'}}" aria-role="button" aria-disabled="{{retestChecking}}">{{retestChecking ? '检查中...' : '重新测试'}}</view>
         </view>
       </view>
 
-      <view class="rs-panel">
-        <view class="rs-panel-inner {{activeTab === 'routine' ? 'rs-panel-routine' : ''}}">
-          <block wx:if="{{activeTab === 'conclusion'}}">
-            <view class="rs-sum-grid">
-              <view class="rs-sum-card rs-sum-card-a">
-                <view class="rs-sum-head">
-                  <view class="rs-sum-icon">
-                    <image class="rs-sum-icon-img" src="{{assetBase}}/mp-assets/icons/sparkles.png" mode="aspectFit" />
-                  </view>
-                  <text class="rs-sum-title">整体底子</text>
-                </view>
-                <view class="rs-sum-text">{{report.overviewText}}</view>
-              </view>
+      <view wx:if="{{report.makeupWarning}}" class="rs-warning-banner">
+        <view class="rs-warning-inner">
+          <image class="rs-warning-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
+          <text class="rs-warning-text">{{report.makeupWarning}}</text>
+        </view>
+      </view>
 
-              <view class="rs-sum-card rs-sum-card-b">
-                <view class="rs-sum-head">
-                  <view class="rs-sum-icon">
-                    <image class="rs-sum-icon-img" src="{{assetBase}}/mp-assets/icons/target.png" mode="aspectFit" />
-                  </view>
-                  <text class="rs-sum-title">最需关注</text>
-                </view>
-                <block wx:if="{{report.topIssue}}">
-                  <view class="rs-topissue-row">
-                    <text class="rs-topissue-title">{{report.topIssue.title}}</text>
-                    <text class="sev {{report.topIssue.severityClass}}">{{report.topIssue.severityLabel}}</text>
-                  </view>
-                  <view class="rs-sum-text rs-topissue-obs">{{report.topIssue.observation}}</view>
-                </block>
-                <view wx:else class="rs-sum-text">本次未发现需要重点关注的问题，保持基础护理即可。</view>
-              </view>
+      <view wx:if="{{report.validationMessage && !validationDismissed}}" class="rs-validation-banner">
+        <view class="rs-validation-inner">
+          <image class="rs-validation-icon" src="{{assetBase}}/mp-assets/icons/alert-circle-red.png" mode="aspectFit" />
+          <view class="rs-validation-main">
+            <view class="rs-validation-title">照片质量提示</view>
+            <view class="rs-validation-text">{{report.validationMessage}}</view>
+          </view>
+          <view class="rs-validation-close" bindtap="onDismissValidation" hover-class="rs-hover" aria-role="button" aria-label="关闭提示">
+            <image class="rs-validation-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
 
-              <view class="rs-sum-card rs-sum-card-c">
-                <view class="rs-sum-head">
-                  <view class="rs-sum-icon">
-                    <image class="rs-sum-icon-img" src="{{assetBase}}/mp-assets/icons/list-checks.png" mode="aspectFit" />
-                  </view>
-                  <text class="rs-sum-title">接下来先做</text>
-                </view>
-                <view class="rs-sum-text">{{report.nextStepText}}</view>
-                <view wx:if="{{report.nextStepProducts.length}}" class="rs-thumbs">
-                  <view
-                    wx:for="{{report.nextStepProducts}}"
-                    wx:key="id"
-                    class="rs-thumb"
-                    data-id="{{item.id}}"
-                    bindtap="onOpenProduct"
-                    hover-class="rs-hover"
-                  >
-                    <image class="rs-thumb-img" src="{{item.displayImage}}" mode="aspectFill" />
-                  </view>
-                </view>
+      <view class="rs-report-body {{activeTab === 'conclusion' ? '' : 'rs-report-body-pad'}}">
+        <view class="rs-rh">
+          <view wx:if="{{activeTab === 'conclusion'}}" class="rs-rh-back" bindtap="onBackToCertificate" hover-class="rs-hover" aria-role="button">
+            <image class="rs-rh-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
+            <text>返回测肤证书</text>
+          </view>
+          <view wx:if="{{activeTab === 'conclusion' && report.dateText}}" class="rs-rh-date" aria-label="测肤日期 {{report.dateText}}">
+            <image class="rs-rh-date-icon" src="{{assetBase}}/mp-assets/icons/calendar-days.png" mode="aspectFit" />
+            <text>{{report.dateText}}</text>
+          </view>
+        </view>
+
+        <view class="rs-tabs-sticky {{isStuck ? 'rs-tabs-stuck' : ''}}" style="top: {{contentTop}}px;">
+          <view class="rs-tabs-wrap">
+            <view class="rs-tabs-card {{isStuck ? 'rs-tabs-card-stuck' : ''}}">
+              <view class="rs-tabs-grid" aria-role="tablist" aria-label="报告分区" style="grid-template-columns: repeat({{tabs.length}}, minmax(0, 1fr));">
                 <view
-                  wx:if="{{report.nextStepProducts.length ? report.hasMoreProducts : report.totalProducts > 0}}"
-                  class="rs-viewall"
-                  bindtap="onViewAllProducts"
-                  hover-class="rs-hover"
-                >
-                  <text>{{report.nextStepProducts.length ? '查看全部 ' + report.totalProducts + ' 款产品' : '查看为你推荐的 ' + report.totalProducts + ' 款产品'}}</text>
-                  <image class="rs-viewall-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
-                </view>
+                  wx:for="{{tabs}}"
+                  wx:key="id"
+                  class="rs-tab {{activeTab === item.id ? 'rs-tab-active' : ''}} {{isStuck ? 'rs-tab-stuck' : ''}}"
+                  data-id="{{item.id}}"
+                  bindtap="onTabChange"
+                  hover-class="rs-tab-hover"
+                  aria-role="tab"
+                  aria-label="{{item.label}}"
+                  aria-selected="{{activeTab === item.id}}"
+                >{{item.shortLabel}}</view>
               </view>
             </view>
+          </view>
+        </view>
 
-            <view class="rs-kpi">
-              <view class="rs-kpi-intro">
-                <view class="rs-kpi-intro-text">{{report.dataSource === 'questionnaire' ? '基于您的问卷回答，为您梳理肤质类型、关注方向与护理重点。' : '基于面部影像十维检测与您的问卷数据，全方位解析您的肌肤状态。'}}</view>
-                <view class="rs-kpi-intro-hint">分数越高，代表该维度状态越好</view>
-              </view>
+        <view class="rs-panel">
+          <view class="rs-panel-inner">
+            <view class="rs-panel-tab"><text>{{panelTitle}}</text></view>
 
-              <view class="rs-kpi-grid">
-                <view class="rs-kpi-card rs-kpi-card-a">
-                  <view class="rs-kpi-label">综合评分</view>
-                  <view class="rs-kpi-value-row">
-                    <text class="rs-kpi-value">{{report.scoreText}}</text>
-                    <text wx:if="{{report.overallScore !== null}}" class="rs-kpi-unit">分</text>
-                  </view>
-                  <view wx:if="{{report.scoreBandLabel}}" class="rs-band" style="{{report.scoreBandStyle}}">{{report.scoreBandLabel}}</view>
-                </view>
-
-                <view class="rs-kpi-card rs-kpi-card-a">
-                  <view class="rs-kpi-label">肌肤年龄</view>
-                  <view class="rs-kpi-value-row">
-                    <text wx:if="{{report.skinAge !== null}}" class="rs-kpi-unit">约</text>
-                    <text class="rs-kpi-value">{{report.skinAgeText}}</text>
-                    <text wx:if="{{report.skinAge !== null}}" class="rs-kpi-unit">岁</text>
-                  </view>
-                  <view wx:if="{{report.skinAgeRangeText}}" class="rs-kpi-sub">参考 {{report.skinAgeRangeText}}</view>
-                </view>
-
-                <view class="rs-kpi-card rs-kpi-card-b">
-                  <view class="rs-kpi-label">肤质类型</view>
-                  <view class="rs-kpi-type">
-                    <block wx:if="{{report.skinTypeParts.length > 1}}">
-                      <view wx:for="{{report.skinTypeParts}}" wx:key="*this" class="rs-kpi-type-line">{{item}}{{report.skinTypeParts.length - 1 > index ? ' ·' : ''}}</view>
+            <block wx:if="{{activeTab === 'conclusion'}}">
+              <view class="rs-summary">
+                <view class="rs-sum-grid">
+                  <view class="rs-sum-card rs-sum-card-b">
+                    <view class="rs-sum-head">
+                      <view class="rs-sum-icon">
+                        <image class="rs-sum-icon-img" src="{{assetBase}}/mp-assets/icons/target.png" mode="aspectFit" />
+                      </view>
+                      <text class="rs-sum-title">最需关注</text>
+                    </view>
+                    <block wx:if="{{report.topIssue}}">
+                      <view class="rs-topissue-row">
+                        <text class="rs-topissue-title">{{report.topIssue.title}}</text>
+                        <text class="sev {{report.topIssue.severityClass}}">{{report.topIssue.severityLabel}}</text>
+                      </view>
+                      <view class="rs-sum-text rs-topissue-obs {{summaryOverflow.topIssue && !summaryExpanded.topIssue ? 'rs-clamp-5' : ''}}">{{report.topIssue.observation}}</view>
+                      <view wx:if="{{summaryOverflow.topIssue}}" class="rs-expand-btn" data-key="topIssue" bindtap="onToggleSummary" hover-class="rs-hover" aria-role="button" aria-expanded="{{summaryExpanded.topIssue}}">
+                        <text>{{summaryExpanded.topIssue ? '收起' : '展开全文'}}</text>
+                        <image class="rs-expand-icon {{summaryExpanded.topIssue ? 'rs-expand-icon-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                      </view>
                     </block>
-                    <text wx:elif="{{report.skinTypeLabel}}">{{report.skinTypeLabel}}</text>
-                    <text wx:else>-</text>
+                    <view wx:else class="rs-sum-text rs-sum-text-muted">本次未发现需要重点关注的问题，保持基础护理即可。</view>
+                  </view>
+
+                  <view class="rs-sum-card rs-sum-card-c">
+                    <view class="rs-sum-head">
+                      <view class="rs-sum-icon">
+                        <image class="rs-sum-icon-img" src="{{assetBase}}/mp-assets/icons/list-checks.png" mode="aspectFit" />
+                      </view>
+                      <text class="rs-sum-title">接下来先做</text>
+                    </view>
+                    <view class="rs-sum-text {{summaryOverflow.nextStep && !summaryExpanded.nextStep ? 'rs-clamp-7' : ''}}">{{report.nextStepText}}</view>
+                    <view wx:if="{{summaryOverflow.nextStep}}" class="rs-expand-btn" data-key="nextStep" bindtap="onToggleSummary" hover-class="rs-hover" aria-role="button" aria-expanded="{{summaryExpanded.nextStep}}">
+                      <text>{{summaryExpanded.nextStep ? '收起' : '展开全文'}}</text>
+                      <image class="rs-expand-icon {{summaryExpanded.nextStep ? 'rs-expand-icon-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                    </view>
+                    <view wx:if="{{report.nextStepProducts.length}}" class="rs-thumbs">
+                      <view
+                        wx:for="{{report.nextStepProducts}}"
+                        wx:key="id"
+                        class="rs-thumb"
+                        data-id="{{item.id}}"
+                        bindtap="onOpenProduct"
+                        hover-class="rs-thumb-hover"
+                        aria-role="button"
+                        aria-label="查看{{item.name}}详情"
+                      >
+                        <image class="rs-thumb-img" src="{{item.displayImage}}" mode="aspectFill" />
+                      </view>
+                    </view>
+                    <view
+                      wx:if="{{report.nextStepProducts.length ? report.hasMoreProducts : report.totalProducts > 0}}"
+                      class="rs-viewall"
+                      bindtap="onViewAllProducts"
+                      hover-class="rs-hover"
+                      aria-role="button"
+                    >
+                      <text>{{report.nextStepProducts.length ? '查看全部 ' + report.totalProducts + ' 款产品' : '查看为你推荐的 ' + report.totalProducts + ' 款产品'}}</text>
+                      <image class="rs-viewall-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+                    </view>
+                  </view>
+
+                  <view class="rs-sum-card rs-sum-card-a">
+                    <view class="rs-sum-head">
+                      <view class="rs-sum-icon">
+                        <image class="rs-sum-icon-img" src="{{assetBase}}/mp-assets/icons/sparkles-azure.png" mode="aspectFit" />
+                      </view>
+                      <text class="rs-sum-title">整体底子</text>
+                    </view>
+                    <view class="rs-sum-text {{summaryOverflow.overview && !summaryExpanded.overview ? 'rs-clamp-7' : ''}}">{{report.overviewText}}</view>
+                    <view wx:if="{{summaryOverflow.overview}}" class="rs-expand-btn" data-key="overview" bindtap="onToggleSummary" hover-class="rs-hover" aria-role="button" aria-expanded="{{summaryExpanded.overview}}">
+                      <text>{{summaryExpanded.overview ? '收起' : '展开全文'}}</text>
+                      <image class="rs-expand-icon {{summaryExpanded.overview ? 'rs-expand-icon-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                    </view>
                   </view>
                 </view>
-
-                <view class="rs-kpi-card rs-kpi-card-c">
-                  <view class="rs-kpi-label">主要关注</view>
-                  <view class="rs-kpi-type"><text>{{report.concernsLabel || '暂无重点'}}</text></view>
-                </view>
               </view>
-            </view>
 
-            <view wx:if="{{comparison}}" class="rs-cmp">
-              <view class="rs-cmp-head">
-                <text class="rs-sec-title">趋势对比</text>
-                <view class="rs-cmp-diary" bindtap="onGoDiary" hover-class="rs-hover">
-                  <text>护肤档案</text>
-                  <image class="rs-cmp-diary-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+              <view wx:if="{{comparison}}" class="rs-cmp">
+                <view class="rs-cmp-head">
+                  <text class="rs-cmp-title">趋势对比</text>
+                  <view class="rs-cmp-diary" bindtap="onGoDiary" hover-class="rs-hover" aria-role="button">
+                    <text>护肤档案</text>
+                    <image class="rs-cmp-diary-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+                  </view>
                 </view>
-              </view>
-              <view class="rs-cmp-sub">{{comparison.subtitle}}</view>
-              <view class="rs-cmp-grid">
-                <view wx:for="{{comparison.metrics}}" wx:key="label" class="rs-cmp-card {{item.toneClass}}">
-                  <view class="rs-cmp-top">
-                    <view class="rs-cmp-label-wrap">
-                      <view class="rs-cmp-icon">
+                <view class="rs-cmp-sub">{{comparison.subtitle}}</view>
+                <view class="rs-cmp-grid">
+                  <view wx:for="{{comparison.metrics}}" wx:key="label" class="rs-cmp-card">
+                    <view class="rs-cmp-top">
+                      <view class="rs-cmp-label-wrap">
                         <image class="rs-cmp-icon-img" src="{{assetBase}}/mp-assets/icons/{{item.icon}}.png" mode="aspectFit" />
+                        <text class="rs-cmp-label">{{item.label}}</text>
                       </view>
-                      <text class="rs-cmp-label">{{item.label}}</text>
+                      <block wx:if="{{item.isText}}">
+                        <text class="rs-cmp-delta-text">{{item.deltaText}}</text>
+                      </block>
+                      <block wx:else>
+                        <view class="rs-cmp-delta {{item.deltaClass}}">
+                          <text>{{item.deltaValue}}</text>
+                          <text wx:if="{{item.deltaUnit}}" class="rs-cmp-delta-unit">{{item.deltaUnit}}</text>
+                        </view>
+                      </block>
                     </view>
-                    <text class="rs-cmp-delta {{item.deltaClass}}">{{item.deltaText}}</text>
-                  </view>
-                  <view class="rs-cmp-detail">{{item.detailText}}</view>
-                </view>
-              </view>
-            </view>
-
-            <view wx:if="{{report.legacy}}" class="rs-legacy">
-              <view wx:if="{{report.legacyDetails.length || report.legacyTips.length}}" class="rs-legacy-details">
-                <view class="rs-legacy-details-title">旧版报告详情</view>
-                <view class="rs-legacy-grid">
-                  <view wx:if="{{report.legacyDetails.length}}" class="rs-legacy-card">
-                    <view class="rs-legacy-card-title">分析详情</view>
-                    <view wx:for="{{report.legacyDetails}}" wx:key="*this" class="rs-legacy-item">{{item}}</view>
-                  </view>
-                  <view wx:if="{{report.legacyTips.length}}" class="rs-legacy-card">
-                    <view class="rs-legacy-card-title">生活建议</view>
-                    <view wx:for="{{report.legacyTips}}" wx:key="*this" class="rs-legacy-item">{{item}}</view>
+                    <view class="rs-cmp-detail">
+                      <block wx:if="{{item.isText}}">上次 {{item.detailText}}</block>
+                      <block wx:elif="{{item.hasDetail}}">上次 {{item.prevText}}<text class="rs-cmp-arrow">→</text>本次 <text class="rs-cmp-detail-cur">{{item.curText}}</text></block>
+                      <block wx:else>暂无历史数据</block>
+                    </view>
                   </view>
                 </view>
               </view>
-              <view class="rs-legacy-text">这份报告由旧版分析生成。重新测肤即可获得新版顾问报告：逐问题推理、每日护理方案与产品落点。</view>
-              <view class="rs-legacy-btn {{retestChecking ? 'rs-retest-busy' : ''}}" bindtap="onRequestRetest" hover-class="{{retestChecking ? 'none' : 'rs-hover'}}" aria-role="button" aria-disabled="{{retestChecking}}">{{retestChecking ? '检查中...' : '重新测肤'}}</view>
-            </view>
-          </block>
 
-          <block wx:elif="{{activeTab === 'evidence'}}">
-            <view class="rs-ev-head">十维数据总览</view>
-            <block wx:if="{{report.dimensionRows.length}}">
-              <view class="rs-radar-wrap">
-                <canvas type="2d" id="radarCanvas" class="rs-radar-canvas" bindtap="onRadarTap"></canvas>
-              </view>
-              <view class="rs-radar-caption">点击图中圆点查看维度解读</view>
-
-              <view class="rs-dim-list">
-                <view
-                  wx:for="{{report.dimensionRows}}"
-                  wx:key="key"
-                  class="rs-dim-row {{expandedDim === item.key ? 'rs-dim-row-open' : ''}}"
-                >
-                  <view
-                    class="rs-dim-head"
-                    data-key="{{item.key}}"
-                    bindtap="onToggleDimension"
-                    hover-class="rs-dim-head-hover"
-                    aria-role="button"
-                    aria-expanded="{{expandedDim === item.key}}"
-                  >
-                    <text class="rs-dim-label">{{item.label}}</text>
-                    <view class="rs-dim-right">
-                      <text class="rs-dim-score">{{item.scoreText}}</text>
-                      <text wx:if="{{item.bandLabel}}" class="rs-band rs-band-sm" style="{{item.bandStyle}}">{{item.bandLabel}}</text>
-                      <image class="rs-chevron {{expandedDim === item.key ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+              <view wx:if="{{report.legacy}}" class="rs-legacy">
+                <view wx:if="{{report.legacyDetails.length || report.legacyTips.length}}" class="rs-legacy-details">
+                  <view class="rs-legacy-heading">旧版报告详情 <text class="rs-legacy-heading-sub">（Legacy Report）</text></view>
+                  <view class="rs-legacy-grid">
+                    <view wx:if="{{report.legacyDetails.length}}" class="rs-legacy-card">
+                      <view class="rs-legacy-card-title">
+                        <image class="rs-legacy-card-icon" src="{{assetBase}}/mp-assets/icons/file-text.png" mode="aspectFit" />
+                        <text>分析详情</text>
+                      </view>
+                      <view class="rs-legacy-list">
+                        <view wx:for="{{report.legacyDetails}}" wx:key="*this" class="rs-legacy-item">{{item}}</view>
+                      </view>
                     </view>
-                  </view>
-                  <view wx:if="{{expandedDim === item.key}}" class="rs-dim-body">
-                    <view class="rs-dim-detail">
-                      <view class="rs-dim-desc">{{item.details}}</view>
-                      <view wx:if="{{item.hasSub}}" class="rs-dim-sub">
-                        <text wx:if="{{item.blackheads !== null}}">黑头/闭口控制 <text class="rs-dim-sub-num">{{item.blackheads}}</text></text>
-                        <text wx:if="{{item.pimples !== null}}">炎性痘痘控制 <text class="rs-dim-sub-num">{{item.pimples}}</text></text>
+                    <view wx:if="{{report.legacyTips.length}}" class="rs-legacy-card">
+                      <view class="rs-legacy-card-title"><text>生活建议</text></view>
+                      <view class="rs-legacy-list">
+                        <view wx:for="{{report.legacyTips}}" wx:key="*this" class="rs-legacy-item">{{item}}</view>
                       </view>
                     </view>
                   </view>
                 </view>
-              </view>
-
-              <view class="rs-ev-hints">
-                <text>分数越高，代表该维度状态越好</text>
-                <text class="rs-ev-hint-dot">·</text>
-                <text>低于 70 分标注为需关注</text>
-                <text class="rs-ev-hint-dot">·</text>
-                <text>点击雷达图圆点或维度可展开解读</text>
+                <view class="rs-legacy-upgrade">
+                  <view class="rs-legacy-text">这份报告由旧版分析生成。重新测肤即可获得新版顾问报告：逐问题推理、每日护理方案与产品落点。</view>
+                  <view class="rs-legacy-btn {{retestChecking ? 'rs-retest-busy' : ''}}" bindtap="onRequestRetest" hover-class="{{retestChecking ? 'none' : 'rs-hover'}}" aria-role="button" aria-disabled="{{retestChecking}}">{{retestChecking ? '检查中...' : '重新测肤'}}</view>
+                </view>
               </view>
             </block>
-            <view wx:else class="rs-ev-empty">本次未获得可用的面部影像维度数据。</view>
 
-            <view wx:if="{{report.regionScores.length}}" class="rs-ev-section">
-              <view class="rs-ev-title">区域评分</view>
-              <view class="rs-region-card">
-                <view wx:for="{{report.regionScores}}" wx:key="key" class="rs-region-row">
-                  <view class="rs-region-label">
-                    <view class="rs-region-dot"></view>
-                    <text>{{item.label}}</text>
-                  </view>
-                  <view class="rs-region-right">
-                    <text wx:if="{{item.bandLabel}}" class="rs-band rs-band-sm" style="{{item.bandStyle}}">{{item.bandLabel}}</text>
-                    <text class="rs-region-score">{{item.score}}</text>
-                  </view>
+            <block wx:elif="{{activeTab === 'evidence'}}">
+              <view class="rs-ev-head">十维数据总览</view>
+              <block wx:if="{{report.dimensionRows.length}}">
+                <view class="rs-radar-wrap">
+                  <canvas type="2d" id="radarCanvas" class="rs-radar-canvas" bindtap="onRadarTap"></canvas>
                 </view>
-              </view>
-            </view>
+                <view class="rs-radar-caption">点击图中圆点查看维度解读</view>
 
-            <view wx:if="{{report.conditions.length}}" class="rs-ev-section">
-              <view class="rs-ev-title">可见皮肤表现</view>
-              <view class="rs-cond-list">
-                <view wx:for="{{report.conditions}}" wx:key="key" class="rs-cond-card">
-                  <view class="rs-cond-top">
-                    <text class="rs-cond-name">{{item.condition}}</text>
-                    <text class="sev {{item.severityClass}}">{{item.severityLabel}}</text>
-                  </view>
-                  <view wx:if="{{item.description}}" class="rs-cond-desc">{{item.description}}</view>
-                </view>
-              </view>
-            </view>
-
-            <view wx:if="{{report.zoneEntries.length}}" class="rs-ev-section">
-              <view class="rs-ev-title">区域皮肤地图</view>
-              <view class="rs-zone-list">
-                <view wx:for="{{report.zoneEntries}}" wx:key="key" class="rs-zone-card">
-                  <view class="rs-zone-top">
-                    <view class="rs-zone-left">
-                      <view class="rs-zone-name">{{item.label}}</view>
-                      <view wx:if="{{item.condition}}" class="rs-zone-cond">{{item.condition}}</view>
-                    </view>
-                    <text wx:if="{{item.attentionCount > 0}}" class="rs-zone-chip">{{item.attentionCount}} 项需关注</text>
-                  </view>
-                  <view class="rs-zone-tiles">
+                <view class="rs-dim-list">
+                  <view
+                    wx:for="{{report.dimensionRows}}"
+                    wx:key="key"
+                    id="dim-row-{{item.key}}"
+                    class="rs-dim-row {{expandedDim === item.key ? 'rs-dim-row-open' : ''}}"
+                  >
                     <view
-                      wx:for="{{item.tiles}}"
-                      wx:for-item="tile"
-                      wx:key="key"
-                      class="rs-zone-tile {{tile.attention ? 'rs-zone-tile-warn' : ''}}"
+                      class="rs-dim-head"
+                      data-key="{{item.key}}"
+                      bindtap="onToggleDimension"
+                      hover-class="rs-dim-head-hover"
+                      aria-role="button"
+                      aria-expanded="{{expandedDim === item.key}}"
                     >
-                      <text class="rs-zone-tile-label">{{tile.label}}</text>
-                      <text class="rs-zone-tile-value">{{tile.value}}</text>
+                      <text class="rs-dim-label">{{item.label}}</text>
+                      <view class="rs-dim-right">
+                        <text class="rs-dim-score">{{item.scoreText}}</text>
+                        <text wx:if="{{item.bandLabel}}" class="rs-band rs-band-sm" style="{{item.bandStyle}}">{{item.bandLabel}}</text>
+                        <image class="rs-chevron {{expandedDim === item.key ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                      </view>
+                    </view>
+                    <view wx:if="{{expandedDim === item.key}}" class="rs-dim-body">
+                      <view class="rs-dim-detail">
+                        <view class="rs-dim-desc">{{item.details}}</view>
+                        <view wx:if="{{item.hasSub}}" class="rs-dim-sub">
+                          <text wx:if="{{item.blackheads !== null}}">黑头/闭口控制 <text class="rs-dim-sub-num">{{item.blackheads}}</text></text>
+                          <text wx:if="{{item.pimples !== null}}">炎性痘痘控制 <text class="rs-dim-sub-num">{{item.pimples}}</text></text>
+                        </view>
+                      </view>
                     </view>
                   </view>
-                  <view wx:if="{{item.advice}}" class="rs-zone-advice">
-                    <view class="rs-zone-advice-label">护理建议</view>
-                    <view class="rs-zone-advice-text">{{item.advice}}</view>
+                </view>
+
+                <view class="rs-ev-hints">
+                  <text class="rs-ev-hint-item">{{report.scoreDirectionHint}}</text>
+                  <text class="rs-ev-hint-dot">·</text>
+                  <text class="rs-ev-hint-item">低于 70 分标注为需关注</text>
+                  <text class="rs-ev-hint-dot">·</text>
+                  <text class="rs-ev-hint-item">点击雷达图圆点或维度可展开解读</text>
+                </view>
+              </block>
+              <view wx:else class="rs-ev-empty">本次未获得可用的面部影像维度数据。</view>
+
+              <view wx:if="{{report.regionScores.length}}" class="rs-ev-section">
+                <view class="rs-ev-title">区域评分</view>
+                <view class="rs-region-card">
+                  <view wx:for="{{report.regionScores}}" wx:key="key" class="rs-region-row">
+                    <view class="rs-region-label">
+                      <view class="rs-region-dot"></view>
+                      <text>{{item.label}}</text>
+                    </view>
+                    <view class="rs-region-right">
+                      <text wx:if="{{item.bandLabel}}" class="rs-band rs-band-sm" style="{{item.bandStyle}}">{{item.bandLabel}}</text>
+                      <text class="rs-region-score">{{item.score}}</text>
+                    </view>
                   </view>
                 </view>
               </view>
-              <view class="rs-zone-note">
-                <image class="rs-zone-note-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
-                <text>仅展示需要关注的区域，其余区域本次未标记问题。</text>
-              </view>
-            </view>
-          </block>
 
-          <block wx:elif="{{activeTab === 'diagnosis'}}">
-            <view wx:if="{{report.issues.length}}" class="rs-diag-list">
-              <view
-                wx:for="{{report.issues}}"
-                wx:key="indexText"
-                class="rs-issue {{expandedIssue === index ? 'rs-issue-open' : ''}}"
-              >
-                <view
-                  class="rs-issue-head"
-                  data-index="{{index}}"
-                  bindtap="onToggleIssue"
-                  hover-class="rs-issue-head-hover"
-                  aria-role="button"
-                  aria-expanded="{{expandedIssue === index}}"
-                >
-                  <view class="rs-issue-headmain">
-                    <view class="rs-issue-meta">
-                      <text class="rs-issue-num">{{item.indexText}}</text>
+              <view wx:if="{{report.conditions.length}}" class="rs-ev-section">
+                <view class="rs-ev-title">可见皮肤表现</view>
+                <view class="rs-cond-list">
+                  <view wx:for="{{report.conditions}}" wx:key="key" class="rs-cond-card">
+                    <view class="rs-cond-top">
+                      <text class="rs-cond-name">{{item.condition}}</text>
                       <text class="sev {{item.severityClass}}">{{item.severityLabel}}</text>
                     </view>
-                    <view class="rs-issue-title">{{item.title}}</view>
+                    <view wx:if="{{item.description}}" class="rs-cond-desc">{{item.description}}</view>
                   </view>
-                  <image class="rs-chevron {{expandedIssue === index ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
                 </view>
+              </view>
 
-                <view wx:if="{{expandedIssue === index}}" class="rs-issue-body">
-                  <view class="rs-issue-obs">{{item.observation}}</view>
+              <view wx:if="{{report.zoneEntries.length}}" class="rs-ev-section">
+                <view class="rs-ev-title">区域皮肤地图</view>
+                <view class="rs-zone-list">
+                  <view wx:for="{{report.zoneEntries}}" wx:key="key" class="rs-zone-card">
+                    <view class="rs-zone-top">
+                      <view class="rs-zone-left">
+                        <view class="rs-zone-name">{{item.label}}</view>
+                        <view wx:if="{{item.condition}}" class="rs-zone-cond">{{item.condition}}</view>
+                      </view>
+                      <text wx:if="{{item.attentionCount > 0}}" class="rs-zone-chip">{{item.attentionCount}} 项需关注</text>
+                    </view>
+                    <view class="rs-zone-tiles">
+                      <view
+                        wx:for="{{item.tiles}}"
+                        wx:for-item="tile"
+                        wx:key="key"
+                        class="rs-zone-tile {{tile.attention ? 'rs-zone-tile-warn' : ''}}"
+                      >
+                        <text class="rs-zone-tile-label">{{tile.label}}</text>
+                        <text class="rs-zone-tile-value">{{tile.value}}</text>
+                      </view>
+                    </view>
+                    <view wx:if="{{item.advice}}" class="rs-zone-advice">
+                      <view class="rs-zone-advice-label">护理建议</view>
+                      <view class="rs-zone-advice-text">{{item.advice}}</view>
+                    </view>
+                  </view>
+                </view>
+                <view class="rs-zone-note">
+                  <image class="rs-zone-note-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
+                  <text>仅展示需要关注的区域，其余区域本次未标记问题。</text>
+                </view>
+              </view>
+            </block>
 
-                  <view wx:if="{{item.evidence.length}}" class="rs-issue-pills">
-                    <view
-                      wx:for="{{item.evidence}}"
-                      wx:for-item="pill"
-                      wx:key="key"
-                      class="rs-evidence-pill"
-                      style="{{pill.bandStyle}}"
-                    >
-                      <text>{{pill.label}}</text>
-                      <text class="rs-evidence-score">{{pill.scoreText}}</text>
-                      <text wx:if="{{pill.bandLabel}}" class="rs-evidence-band"> · {{pill.bandLabel}}</text>
+            <block wx:elif="{{activeTab === 'diagnosis'}}">
+              <view wx:if="{{report.issues.length}}" class="rs-diag-list">
+                <view
+                  wx:for="{{report.issues}}"
+                  wx:key="indexText"
+                  class="rs-issue {{expandedIssue === index ? 'rs-issue-open' : ''}}"
+                >
+                  <view
+                    class="rs-issue-head"
+                    data-index="{{index}}"
+                    bindtap="onToggleIssue"
+                    hover-class="rs-issue-head-hover"
+                    aria-role="button"
+                    aria-expanded="{{expandedIssue === index}}"
+                  >
+                    <view class="rs-issue-headmain">
+                      <view class="rs-issue-meta">
+                        <text class="rs-issue-num">{{item.indexText}}</text>
+                        <text class="sev {{item.severityClass}}">{{item.severityLabel}}</text>
+                      </view>
+                      <view class="rs-issue-title">{{item.title}}</view>
+                      <view wx:if="{{expandedIssue !== index && item.observation}}" class="rs-issue-preview">{{item.observation}}</view>
+                    </view>
+                    <view class="rs-issue-toggle">
+                      <text>{{expandedIssue === index ? '收起' : '展开'}}</text>
+                      <image class="rs-chevron {{expandedIssue === index ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
                     </view>
                   </view>
 
-                  <view class="rs-issue-section">
-                    <view class="rs-issue-h4">
-                      <image class="rs-issue-h4-icon" src="{{assetBase}}/mp-assets/icons/help-circle.png" mode="aspectFit" />
-                      <text>为什么会出现这个问题</text>
-                    </view>
-                    <view class="rs-issue-p">{{item.directCauses}}</view>
-                    <view wx:if="{{item.indirectCauses}}" class="rs-issue-indirect">
-                      <view class="rs-issue-indirect-label">间接诱因 · 生活习惯</view>
-                      <view class="rs-issue-p-light">{{item.indirectCauses}}</view>
-                    </view>
-                  </view>
-
-                  <view class="rs-issue-section">
-                    <view class="rs-issue-h4">
-                      <image class="rs-issue-h4-icon" src="{{assetBase}}/mp-assets/icons/sparkles-bronze.png" mode="aspectFit" />
-                      <text>怎么办</text>
-                    </view>
-                    <view class="rs-issue-plans">
-                      <view class="rs-issue-plan">
-                        <view class="rs-plan-title">护理方案</view>
-                        <view class="rs-plan-lines">
-                          <view wx:for="{{item.skincarePlanLines}}" wx:for-item="line" wx:key="*this" class="rs-plan-line">
-                            <view class="rs-plan-dot"></view>
-                            <text>{{line}}</text>
-                          </view>
+                  <view wx:if="{{expandedIssue === index}}" class="rs-issue-body">
+                    <view class="rs-issue-block">
+                      <view class="rs-issue-sublabel">
+                        <view class="rs-issue-sublabel-bar"></view>
+                        <text>表现与依据</text>
+                      </view>
+                      <view class="rs-issue-obs">{{item.observation}}</view>
+                      <view wx:if="{{item.evidence.length}}" class="rs-issue-pills">
+                        <view
+                          wx:for="{{item.evidence}}"
+                          wx:for-item="pill"
+                          wx:key="key"
+                          class="rs-evidence-pill {{pill.hasBand ? '' : 'rs-evidence-pill-plain'}}"
+                          style="{{pill.bandStyle}}"
+                        >
+                          <text>{{pill.label}}</text>
+                          <text class="rs-evidence-score">{{pill.scoreText}}</text>
+                          <text wx:if="{{pill.bandLabel}}" class="rs-evidence-band">· {{pill.bandLabel}}</text>
                         </view>
                       </view>
-                      <view class="rs-issue-plan">
-                        <view class="rs-plan-title">生活调整</view>
-                        <view class="rs-plan-lines">
-                          <view wx:for="{{item.lifestylePlanLines}}" wx:for-item="line" wx:key="*this" class="rs-plan-line">
-                            <view class="rs-plan-dot"></view>
-                            <text>{{line}}</text>
-                          </view>
-                        </view>
+                    </view>
+
+                    <view class="rs-issue-detail">
+                      <view class="rs-issue-seg" aria-role="group" aria-label="诊断详情分类">
+                        <view
+                          class="rs-issue-seg-tab {{issueDetailTab === 'plan' ? 'rs-issue-seg-tab-on' : ''}}"
+                          data-tab="plan"
+                          bindtap="onIssueDetailTab"
+                          aria-role="button"
+                          aria-pressed="{{issueDetailTab === 'plan'}}"
+                        >调理方案</view>
+                        <view
+                          class="rs-issue-seg-tab {{issueDetailTab === 'causes' ? 'rs-issue-seg-tab-on' : ''}}"
+                          data-tab="causes"
+                          bindtap="onIssueDetailTab"
+                          aria-role="button"
+                          aria-pressed="{{issueDetailTab === 'causes'}}"
+                        >原因</view>
+                        <view
+                          wx:if="{{item.hasMedicalBoundary}}"
+                          class="rs-issue-seg-tab {{issueDetailTab === 'caution' ? 'rs-issue-seg-tab-on' : ''}}"
+                          data-tab="caution"
+                          bindtap="onIssueDetailTab"
+                          aria-role="button"
+                          aria-pressed="{{issueDetailTab === 'caution'}}"
+                        >注意事项</view>
                       </view>
-                    </view>
-                  </view>
 
-                  <view wx:if="{{item.medicalBoundary}}" class="rs-med-boundary">
-                    <image class="rs-med-icon" src="{{assetBase}}/mp-assets/icons/stethoscope.png" mode="aspectFit" />
-                    <view class="rs-med-text"><text class="rs-med-strong">就医边界 · </text>{{item.medicalBoundary}}</view>
-                  </view>
-                </view>
-              </view>
-            </view>
-
-            <view wx:else class="rs-empty-card">
-              <view class="rs-empty-badge">
-                <image class="rs-empty-icon" src="{{assetBase}}/mp-assets/icons/heart-handshake-bronze.png" mode="aspectFit" />
-              </view>
-              <view class="rs-empty-title">本次未发现需要重点关注的问题</view>
-              <view class="rs-empty-desc">继续保持规律作息与基础防晒保湿即可。</view>
-            </view>
-
-            <view wx:if="{{report.strengthsList.length}}" class="rs-strengths">
-              <view class="rs-strengths-title">
-                <image class="rs-strengths-icon" src="{{assetBase}}/mp-assets/icons/heart-handshake-green.png" mode="aspectFit" />
-                <text>你的优势</text>
-              </view>
-              <view class="rs-strengths-list">
-                <view wx:for="{{report.strengthsList}}" wx:key="*this" class="rs-strength-item">
-                  <view class="rs-strength-dot"></view>
-                  <text>{{item}}</text>
-                </view>
-              </view>
-            </view>
-          </block>
-
-          <block wx:elif="{{activeTab === 'routine'}}">
-            <view class="rs-routine-info">
-              <image class="rs-routine-info-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
-              <view class="rs-routine-info-text">根据你的肤质派系与推荐产品定制；问题卡中的护理方案是针对性补充，<text class="rs-routine-info-strong">实际执行顺序以这里为准</text>。</view>
-            </view>
-
-            <block wx:if="{{report.routine}}">
-              <view class="rs-routine-grid">
-                <view class="rs-routine-card rs-routine-morning">
-                  <view class="rs-routine-head">
-                    <view class="rs-routine-title">
-                      <view class="rs-routine-icon rs-routine-icon-am">
-                        <image class="rs-routine-icon-img" src="{{assetBase}}/mp-assets/icons/sun-bronze.png" mode="aspectFit" />
-                      </view>
-                      <text>晨间</text>
-                    </view>
-                    <view class="rs-routine-count">
-                      <text class="rs-routine-count-num">{{report.routine.morning.length}}</text>
-                      <text class="rs-routine-count-unit">步</text>
-                    </view>
-                  </view>
-                  <view class="rs-steps">
-                    <block wx:if="{{report.routine.morning.length}}">
-                      <view wx:for="{{report.routine.morning}}" wx:key="key" class="rs-step">
-                        <view class="rs-step-num">{{index + 1}}</view>
-                        <view class="rs-step-main">
-                          <view class="rs-step-text">{{item.text}}</view>
-                          <view wx:if="{{item.productName}}" class="rs-step-product">
-                            <image class="rs-step-product-icon" src="{{assetBase}}/mp-assets/icons/sparkles-bronze.png" mode="aspectFit" />
-                            <text>{{item.productName}}</text>
-                          </view>
-                          <view wx:if="{{item.usageText}}" class="rs-step-usage">
-                            <view class="rs-step-usage-label">使用方法</view>
-                            <view class="rs-step-usage-text {{item.usageLong && !item.usageExpanded ? 'rs-step-usage-clamp' : ''}}">{{item.usageText}}</view>
-                            <view
-                              wx:if="{{item.usageLong}}"
-                              class="rs-step-usage-toggle"
-                              data-tone="morning"
-                              data-key="{{item.key}}"
-                              bindtap="onToggleUsage"
-                              hover-class="rs-hover"
-                            >
-                              <text>{{item.usageExpanded ? '收起' : '展开使用方法'}}</text>
-                              <image class="rs-step-usage-chevron {{item.usageExpanded ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                      <view class="rs-issue-detail-body">
+                        <block wx:if="{{issueDetailTab === 'plan'}}">
+                          <view class="rs-issue-planblock">
+                            <view class="rs-issue-planlabel">护理方案</view>
+                            <view class="rs-plan-lines">
+                              <view wx:for="{{item.skincarePlanLines}}" wx:for-item="line" wx:key="*this" class="rs-plan-line">
+                                <view class="rs-plan-dot"></view>
+                                <text>{{line}}</text>
+                              </view>
                             </view>
                           </view>
-                        </view>
-                      </view>
-                    </block>
-                    <view wx:else class="rs-step-empty">暂无步骤</view>
-                  </view>
-                </view>
-
-                <view class="rs-routine-card rs-routine-night">
-                  <view class="rs-routine-head">
-                    <view class="rs-routine-title">
-                      <view class="rs-routine-icon rs-routine-icon-pm">
-                        <image class="rs-routine-icon-img" src="{{assetBase}}/mp-assets/icons/moon-purple.png" mode="aspectFit" />
-                      </view>
-                      <text>夜间</text>
-                    </view>
-                    <view class="rs-routine-count">
-                      <text class="rs-routine-count-num">{{report.routine.night.length}}</text>
-                      <text class="rs-routine-count-unit">步</text>
-                    </view>
-                  </view>
-                  <view class="rs-steps">
-                    <block wx:if="{{report.routine.night.length}}">
-                      <view wx:for="{{report.routine.night}}" wx:key="key" class="rs-step">
-                        <view class="rs-step-num">{{index + 1}}</view>
-                        <view class="rs-step-main">
-                          <view class="rs-step-text">{{item.text}}</view>
-                          <view wx:if="{{item.productName}}" class="rs-step-product">
-                            <image class="rs-step-product-icon" src="{{assetBase}}/mp-assets/icons/sparkles-bronze.png" mode="aspectFit" />
-                            <text>{{item.productName}}</text>
-                          </view>
-                          <view wx:if="{{item.usageText}}" class="rs-step-usage">
-                            <view class="rs-step-usage-label">使用方法</view>
-                            <view class="rs-step-usage-text {{item.usageLong && !item.usageExpanded ? 'rs-step-usage-clamp' : ''}}">{{item.usageText}}</view>
-                            <view
-                              wx:if="{{item.usageLong}}"
-                              class="rs-step-usage-toggle"
-                              data-tone="night"
-                              data-key="{{item.key}}"
-                              bindtap="onToggleUsage"
-                              hover-class="rs-hover"
-                            >
-                              <text>{{item.usageExpanded ? '收起' : '展开使用方法'}}</text>
-                              <image class="rs-step-usage-chevron {{item.usageExpanded ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                          <view class="rs-issue-planblock rs-issue-planblock-divided">
+                            <view class="rs-issue-planlabel">生活调整</view>
+                            <view class="rs-plan-lines">
+                              <view wx:for="{{item.lifestylePlanLines}}" wx:for-item="line" wx:key="*this" class="rs-plan-line">
+                                <view class="rs-plan-dot"></view>
+                                <text>{{line}}</text>
+                              </view>
                             </view>
                           </view>
-                        </view>
+                        </block>
+
+                        <block wx:elif="{{issueDetailTab === 'causes'}}">
+                          <view class="rs-issue-planblock">
+                            <view class="rs-issue-planlabel">直接诱因</view>
+                            <view class="rs-plan-lines">
+                              <view wx:for="{{item.directCauseLines}}" wx:for-item="line" wx:key="*this" class="rs-plan-line">
+                                <view class="rs-plan-dot"></view>
+                                <text>{{line}}</text>
+                              </view>
+                            </view>
+                          </view>
+                          <view wx:if="{{item.indirectCauses}}" class="rs-issue-planblock rs-issue-planblock-divided">
+                            <view class="rs-issue-planlabel">间接诱因 · 生活习惯</view>
+                            <view class="rs-issue-p-light">{{item.indirectCauses}}</view>
+                          </view>
+                        </block>
+
+                        <block wx:elif="{{issueDetailTab === 'caution'}}">
+                          <view class="rs-med-row">
+                            <image class="rs-med-icon" src="{{assetBase}}/mp-assets/icons/stethoscope.png" mode="aspectFit" />
+                            <text class="rs-med-text"><text class="rs-med-strong">就医边界 · </text>{{item.medicalBoundary}}</text>
+                          </view>
+                        </block>
                       </view>
-                    </block>
-                    <view wx:else class="rs-step-empty">暂无步骤</view>
+                    </view>
+                  </view>
+                </view>
+              </view>
+
+              <view wx:else class="rs-empty-card">
+                <view class="rs-empty-badge">
+                  <image class="rs-empty-icon" src="{{assetBase}}/mp-assets/icons/heart-handshake-bronze.png" mode="aspectFit" />
+                </view>
+                <view class="rs-empty-title">本次未发现需要重点关注的问题</view>
+                <view class="rs-empty-desc">继续保持规律作息与基础防晒保湿即可。</view>
+              </view>
+
+              <view wx:if="{{report.strengthItems.length}}" class="rs-strengths">
+                <view class="rs-strengths-title">
+                  <image class="rs-strengths-icon" src="{{assetBase}}/mp-assets/icons/heart-handshake-green.png" mode="aspectFit" />
+                  <text>你的优势</text>
+                </view>
+                <view class="rs-strengths-list">
+                  <view wx:for="{{report.strengthItems}}" wx:key="key" class="rs-strength-item">
+                    <view class="rs-strength-dot"></view>
+                    <text><text wx:if="{{item.title}}" class="rs-strength-title">{{item.title}}</text>{{item.text}}</text>
                   </view>
                 </view>
               </view>
             </block>
 
-            <block wx:elif="{{report.routineFallback.length}}">
-              <view class="rs-fallback-list">
-                <view wx:for="{{report.routineFallback}}" wx:key="title" class="rs-fallback-card">
-                  <view class="rs-fallback-title">{{item.title}}</view>
-                  <view class="rs-fallback-text">{{item.text}}</view>
+            <block wx:elif="{{activeTab === 'routine'}}">
+              <view class="rs-routine">
+                <block wx:if="{{report.routine}}">
+                  <view class="rs-routine-grid">
+                    <view class="rs-routine-card rs-routine-morning">
+                      <view class="rs-routine-head">
+                        <view class="rs-routine-title">
+                          <view class="rs-routine-icon rs-routine-icon-am">
+                            <image class="rs-routine-icon-img" src="{{assetBase}}/mp-assets/icons/sun-bronze.png" mode="aspectFit" />
+                          </view>
+                          <text>晨间</text>
+                        </view>
+                        <view class="rs-routine-count">
+                          <text class="rs-routine-count-num">{{report.routine.morning.length}}</text>
+                          <text class="rs-routine-count-unit">步</text>
+                        </view>
+                      </view>
+                      <view class="rs-steps">
+                        <block wx:if="{{report.routine.morning.length}}">
+                          <view wx:for="{{report.routine.morning}}" wx:key="key" class="rs-step">
+                            <view class="rs-step-num">{{index + 1}}</view>
+                            <view class="rs-step-main">
+                              <view class="rs-step-text">{{item.text}}</view>
+                              <view wx:if="{{item.productName}}" class="rs-step-product">
+                                <image class="rs-step-product-icon" src="{{assetBase}}/mp-assets/icons/sparkles-bronze.png" mode="aspectFit" />
+                                <text>{{item.productName}}</text>
+                              </view>
+                              <view wx:if="{{item.usageText}}" class="rs-step-usage">
+                                <view class="rs-step-usage-label">使用方法</view>
+                                <view class="rs-step-usage-text {{item.usageLong && !item.usageExpanded ? 'rs-step-usage-clamp' : ''}}">{{item.usageText}}</view>
+                                <view
+                                  wx:if="{{item.usageLong}}"
+                                  class="rs-step-usage-toggle"
+                                  data-tone="morning"
+                                  data-key="{{item.key}}"
+                                  bindtap="onToggleUsage"
+                                  hover-class="rs-hover"
+                                  aria-role="button"
+                                  aria-expanded="{{item.usageExpanded}}"
+                                >
+                                  <text>{{item.usageExpanded ? '收起' : '展开使用方法'}}</text>
+                                  <image class="rs-step-usage-chevron {{item.usageExpanded ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                                </view>
+                              </view>
+                            </view>
+                          </view>
+                        </block>
+                        <view wx:else class="rs-step-empty">暂无步骤</view>
+                      </view>
+                    </view>
+
+                    <view class="rs-routine-card rs-routine-night">
+                      <view class="rs-routine-head">
+                        <view class="rs-routine-title">
+                          <view class="rs-routine-icon rs-routine-icon-pm">
+                            <image class="rs-routine-icon-img" src="{{assetBase}}/mp-assets/icons/moon-bronze.png" mode="aspectFit" />
+                          </view>
+                          <text>夜间</text>
+                        </view>
+                        <view class="rs-routine-count">
+                          <text class="rs-routine-count-num">{{report.routine.night.length}}</text>
+                          <text class="rs-routine-count-unit">步</text>
+                        </view>
+                      </view>
+                      <view class="rs-steps">
+                        <block wx:if="{{report.routine.night.length}}">
+                          <view wx:for="{{report.routine.night}}" wx:key="key" class="rs-step">
+                            <view class="rs-step-num">{{index + 1}}</view>
+                            <view class="rs-step-main">
+                              <view class="rs-step-text">{{item.text}}</view>
+                              <view wx:if="{{item.productName}}" class="rs-step-product">
+                                <image class="rs-step-product-icon" src="{{assetBase}}/mp-assets/icons/sparkles-azure.png" mode="aspectFit" />
+                                <text>{{item.productName}}</text>
+                              </view>
+                              <view wx:if="{{item.usageText}}" class="rs-step-usage">
+                                <view class="rs-step-usage-label">使用方法</view>
+                                <view class="rs-step-usage-text {{item.usageLong && !item.usageExpanded ? 'rs-step-usage-clamp' : ''}}">{{item.usageText}}</view>
+                                <view
+                                  wx:if="{{item.usageLong}}"
+                                  class="rs-step-usage-toggle"
+                                  data-tone="night"
+                                  data-key="{{item.key}}"
+                                  bindtap="onToggleUsage"
+                                  hover-class="rs-hover"
+                                  aria-role="button"
+                                  aria-expanded="{{item.usageExpanded}}"
+                                >
+                                  <text>{{item.usageExpanded ? '收起' : '展开使用方法'}}</text>
+                                  <image class="rs-step-usage-chevron {{item.usageExpanded ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+                                </view>
+                              </view>
+                            </view>
+                          </view>
+                        </block>
+                        <view wx:else class="rs-step-empty">暂无步骤</view>
+                      </view>
+                    </view>
+                  </view>
+                </block>
+
+                <block wx:elif="{{report.routineFallback.length}}">
+                  <view class="rs-fallback-list">
+                    <view wx:for="{{report.routineFallback}}" wx:key="title" class="rs-fallback-card">
+                      <view class="rs-fallback-title">{{item.title}}</view>
+                      <view class="rs-fallback-text">{{item.text}}</view>
+                    </view>
+                  </view>
+                </block>
+
+                <view wx:if="{{report.routineNote || report.formulaItems.length}}" class="rs-routine-notes">
+                  <view wx:if="{{report.routineNote}}" class="rs-routine-note">
+                    <image class="rs-routine-note-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
+                    <view class="rs-routine-note-text"><text class="rs-routine-note-strong">本次为你微调：</text>{{report.routineNote}}</view>
+                  </view>
+                  <view wx:if="{{report.formulaItems.length}}" class="rs-formula {{report.routineNote ? 'rs-formula-divided' : ''}}">
+                    <view wx:for="{{report.formulaItems}}" wx:key="label" class="rs-formula-item">
+                      <view class="rs-formula-label">
+                        <image class="rs-formula-icon" src="{{assetBase}}/mp-assets/icons/{{item.icon}}.png" mode="aspectFit" />
+                        <text>{{item.label}}</text>
+                      </view>
+                      <view class="rs-formula-value">{{item.value}}</view>
+                    </view>
+                  </view>
+                </view>
+
+                <view class="rs-routine-info">
+                  <image class="rs-routine-info-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
+                  <view class="rs-routine-info-text">根据你的肤质派系与推荐产品定制；问题卡中的护理方案是针对性补充，<text class="rs-routine-info-strong">实际执行顺序以这里为准</text>。</view>
                 </view>
               </view>
             </block>
 
-            <view wx:if="{{report.routineNote || report.formulaItems.length}}" class="rs-routine-notes">
-              <view wx:if="{{report.routineNote}}" class="rs-routine-note">
-                <image class="rs-routine-note-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
-                <view class="rs-routine-note-text"><text class="rs-routine-note-strong">本次为你微调：</text>{{report.routineNote}}</view>
-              </view>
-              <view wx:if="{{report.formulaItems.length}}" class="rs-formula {{report.routineNote ? 'rs-formula-divided' : ''}}">
-                <view wx:for="{{report.formulaItems}}" wx:key="label" class="rs-formula-item">
-                  <text class="rs-formula-label">{{item.label}}</text>
-                  <text class="rs-formula-value">{{item.value}}</text>
-                </view>
-              </view>
-            </view>
-          </block>
-
-          <block wx:elif="{{activeTab === 'products'}}">
-            <view class="rs-products-head">
-              <view class="rs-products-headmain">
-                <view class="rs-sec-title">为你甄选的护理组合</view>
-                <view class="rs-products-sub">方案中的每一步护理，都为你对应好了具体选择</view>
-              </view>
-              <text wx:if="{{report.products.length}}" class="rs-products-count">共 {{report.products.length}} 款</text>
-            </view>
-
-            <view wx:if="{{report.products.length}}" class="rs-products-grid">
-              <view
-                wx:for="{{report.products}}"
-                wx:key="id"
-                class="rs-product-card"
-                data-id="{{item.id}}"
-                bindtap="onOpenProduct"
-                hover-class="rs-product-hover"
-              >
-                <view class="rs-product-img-wrap">
-                  <image wx:if="{{item.displayImage}}" class="rs-product-img" src="{{item.displayImage}}" mode="aspectFit" />
-                </view>
-                <view class="rs-product-body">
-                  <view class="rs-product-name">{{item.name}}</view>
-                  <view wx:if="{{item.reason}}" class="rs-product-reason">{{item.reason}}</view>
-                  <view class="rs-product-foot">
-                    <text class="rs-product-price">{{item.priceText}}</text>
-                    <view class="rs-product-btn" data-id="{{item.id}}" catchtap="onOpenProduct" hover-class="rs-hover">
-                      <text>查看详情</text>
-                      <image class="rs-product-btn-icon" src="{{assetBase}}/mp-assets/icons/chevron-right-charcoal.png" mode="aspectFit" />
+            <block wx:elif="{{activeTab === 'products'}}">
+              <view wx:if="{{report.products.length}}" class="rs-products-grid">
+                <view
+                  wx:for="{{report.products}}"
+                  wx:key="id"
+                  class="rs-product-card"
+                  data-id="{{item.id}}"
+                  bindtap="onOpenProduct"
+                  hover-class="rs-product-hover"
+                  hover-stay-time="80"
+                  aria-role="button"
+                  aria-label="查看{{item.name}}详情"
+                >
+                  <view class="rs-product-imgwrap">
+                    <image wx:if="{{item.displayImage}}" class="rs-product-img" src="{{item.displayImage}}" mode="aspectFill" />
+                  </view>
+                  <view class="rs-product-body">
+                    <view class="rs-product-name">{{item.name}}</view>
+                    <view wx:if="{{item.reason}}" class="rs-product-reason">{{item.reason}}</view>
+                    <view class="rs-product-foot">
+                      <text class="rs-product-price">{{item.priceText}}</text>
+                      <view class="rs-product-btn" data-id="{{item.id}}" catchtap="onOpenProduct" hover-class="rs-hover">
+                        <text>查看详情</text>
+                        <image class="rs-product-btn-icon" src="{{assetBase}}/mp-assets/icons/chevron-right-charcoal.png" mode="aspectFit" />
+                      </view>
                     </view>
                   </view>
                 </view>
               </view>
-            </view>
-            <view wx:else class="rs-products-empty">本次暂未匹配到合适的产品，可先咨询专属顾问。</view>
-          </block>
+              <view wx:else class="rs-products-empty">本次暂未匹配到合适的产品，可先咨询专属顾问。</view>
+            </block>
 
-          <block wx:elif="{{activeTab === 'advisor'}}">
-            <view class="rs-advisor">
-              <image wx:if="{{report.advisor.hasAccess}}" class="rs-advisor-eyebrow" src="{{assetBase}}/images/jzp-eyebrow.png" mode="aspectFit" />
-              <view wx:else class="rs-advisor-pill">{{report.advisor.pillText}}</view>
-              <view class="rs-advisor-title">{{report.advisor.title}}</view>
-              <view class="rs-advisor-desc">{{report.advisor.desc}}</view>
-              <view wx:if="{{report.advisor.showUpgrade}}" class="rs-advisor-btn" bindtap="onGoMembership" hover-class="rs-hover">
-                <text>去会员中心</text>
-                <image class="rs-advisor-btn-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
-              </view>
-              <view wx:else class="rs-advisor-card">
-                <view class="rs-advisor-card-title">专属顾问在线</view>
-                <view class="rs-advisor-card-desc">报告解读、护理方案与产品搭配的一对一建议</view>
-                <view class="rs-advisor-btn" bindtap="onGoAdvisor" hover-class="rs-hover">
-                  <text>立即咨询顾问</text>
+            <block wx:elif="{{activeTab === 'advisor'}}">
+              <view class="rs-advisor">
+                <block wx:if="{{report.advisor.hasAccess}}">
+                  <image class="rs-advisor-eyebrow" src="{{assetBase}}/images/jzp-eyebrow.png" mode="aspectFit" />
+                </block>
+                <view wx:else class="rs-advisor-pill">{{report.advisor.pillText}}</view>
+                <view class="rs-advisor-title">{{report.advisor.title}}</view>
+                <view class="rs-advisor-desc">{{report.advisor.desc}}</view>
+                <view wx:if="{{report.advisor.showUpgrade}}" class="rs-advisor-btn" bindtap="onGoMembership" hover-class="rs-hover" aria-role="button">
+                  <text>去会员中心</text>
                   <image class="rs-advisor-btn-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
                 </view>
-              </view>
-            </view>
-          </block>
-        </view>
-      </view>
-
-      <view wx:if="{{activeTab === 'conclusion' && report.safety}}" class="rs-safety">
-        <view class="rs-safety-card">
-          <view
-            class="rs-safety-head"
-            bindtap="onToggleSafety"
-            hover-class="rs-safety-head-hover"
-            aria-role="button"
-            aria-expanded="{{safetyOpen}}"
-          >
-            <view class="rs-safety-headleft">
-              <text class="rs-safety-title">安全摘要</text>
-              <text class="rs-safety-sub">{{report.safety.summaryText}}</text>
-            </view>
-            <view class="rs-safety-toggle">
-              <text>{{safetyOpen ? '收起安全摘要' : '查看安全摘要'}}</text>
-              <image class="rs-chevron {{safetyOpen ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
-            </view>
-          </view>
-          <view wx:if="{{safetyOpen}}" class="rs-safety-body">
-            <view wx:if="{{report.safety.excluded.length}}" class="rs-safety-excluded">
-              <image class="rs-safety-excluded-icon" src="{{assetBase}}/mp-assets/icons/shield-check-dark.png" mode="aspectFit" />
-              <text>已为你避开 {{report.safety.excluded.length}} 项风险成分：{{report.safety.excludedText}}</text>
-            </view>
-            <view wx:if="{{report.safety.actives.length}}" class="rs-safety-actives">
-              <view class="rs-safety-cardtitle">
-                <image class="rs-safety-titleicon" src="{{assetBase}}/mp-assets/icons/flask-conical.png" mode="aspectFit" />
-                <text>当前方案中的活性成分</text>
-              </view>
-              <view class="rs-safety-bullets">
-                <view wx:for="{{report.safety.actives}}" wx:key="*this" class="rs-bullet">
-                  <view class="rs-bullet-dot"></view>
-                  <text>{{item}}</text>
-                </view>
-              </view>
-            </view>
-            <view class="rs-safety-grid">
-              <view wx:if="{{report.safety.patchTest}}" class="rs-safety-note rs-safety-blue">
-                <view class="rs-safety-notetitle">
-                  <image class="rs-safety-noteicon" src="{{assetBase}}/mp-assets/icons/test-tube.png" mode="aspectFit" />
-                  <text>建立耐受 / 斑贴测试</text>
-                </view>
-                <view class="rs-safety-notetext">{{report.safety.patchTest}}</view>
-              </view>
-              <view wx:if="{{report.safety.sunProtection}}" class="rs-safety-note rs-safety-blue">
-                <view class="rs-safety-notetitle">
-                  <image class="rs-safety-noteicon" src="{{assetBase}}/mp-assets/icons/sun-bronze.png" mode="aspectFit" />
-                  <text>防晒要求</text>
-                </view>
-                <view class="rs-safety-notetext">{{report.safety.sunProtection}}</view>
-              </view>
-              <view wx:if="{{report.safety.doctorItems.length}}" class="rs-safety-note rs-safety-sand">
-                <view class="rs-safety-notetitle">
-                  <image class="rs-safety-noteicon" src="{{assetBase}}/mp-assets/icons/stethoscope-danger.png" mode="aspectFit" />
-                  <text>什么时候需要看医生</text>
-                </view>
-                <view class="rs-safety-bullets">
-                  <view wx:for="{{report.safety.doctorItems}}" wx:key="*this" class="rs-bullet">
-                    <view class="rs-bullet-dot rs-bullet-dot-soft"></view>
-                    <text>{{item}}</text>
+                <view class="rs-advisor-qrcard">
+                  <view class="rs-qr">
+                    <view class="rs-qr-iconbox">
+                      <image class="rs-qr-icon" src="{{assetBase}}/mp-assets/icons/{{report.advisor.qrVariant === 'locked' ? 'lock-muted' : 'clock-ink'}}.png" mode="aspectFit" />
+                    </view>
+                    <view class="rs-qr-title">{{report.advisor.qrVariant === 'locked' ? '即将解锁' : '即将开放'}}</view>
+                    <view class="rs-qr-sub">{{report.advisor.qrVariant === 'locked' ? '升级会员后解锁专属顾问二维码' : '专属顾问二维码正在准备中'}}</view>
                   </view>
                 </view>
               </view>
-              <view wx:if="{{report.safety.conflicts.length}}" class="rs-safety-note rs-safety-sand">
-                <view class="rs-safety-notetitle">
-                  <image class="rs-safety-noteicon" src="{{assetBase}}/mp-assets/icons/alert-triangle.png" mode="aspectFit" />
-                  <text>叠加与使用禁忌</text>
-                </view>
-                <view class="rs-safety-bullets">
-                  <view wx:for="{{report.safety.conflicts}}" wx:key="*this" class="rs-bullet">
-                    <view class="rs-bullet-dot rs-bullet-dot-soft"></view>
-                    <text>{{item}}</text>
-                  </view>
-                </view>
-              </view>
-            </view>
+            </block>
           </view>
         </view>
-      </view>
 
-      <view wx:if="{{activeTab === 'conclusion'}}" class="rs-feedback">
-        <view class="rs-feedback-inner">
-          <view class="rs-feedback-left">
-            <view class="rs-feedback-q">
-              <image class="rs-feedback-icon" src="{{assetBase}}/mp-assets/icons/message-circle-heart.png" mode="aspectFit" />
-              <text>这份报告准确吗？</text>
-            </view>
-            <view wx:if="{{feedbackVerdict}}" class="rs-feedback-done">已收到反馈，感谢</view>
-          </view>
-          <view class="rs-feedback-pills">
+        <view wx:if="{{activeTab === 'conclusion' && report.safety}}" class="rs-safety">
+          <view class="rs-safety-card">
             <view
-              wx:for="{{feedbackOptions}}"
-              wx:key="value"
-              class="rs-feedback-pill {{feedbackVerdict === item.value ? 'rs-feedback-pill-on' : ''}}"
-              data-verdict="{{item.value}}"
-              bindtap="onReportFeedback"
+              class="rs-safety-head"
+              bindtap="onToggleSafety"
               hover-class="rs-hover"
               aria-role="button"
-              aria-pressed="{{feedbackVerdict === item.value}}"
-            >{{item.label}}</view>
+              aria-expanded="{{safetyOpen}}"
+            >
+              <view class="rs-safety-headleft">
+                <view class="rs-safety-iconbox">
+                  <image class="rs-safety-icon" src="{{assetBase}}/mp-assets/icons/shield-check-green.png" mode="aspectFit" />
+                </view>
+                <view class="rs-safety-headtext">
+                  <view class="rs-safety-title">安全摘要</view>
+                  <view class="rs-safety-sub">{{report.safety.summaryText}}</view>
+                </view>
+              </view>
+              <view class="rs-safety-toggle">
+                <text>{{safetyOpen ? '收起' : '查看'}}</text>
+                <image class="rs-chevron {{safetyOpen ? 'rs-chevron-open' : ''}}" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+              </view>
+            </view>
+            <view wx:if="{{safetyOpen}}" class="rs-safety-body">
+              <view wx:if="{{report.safety.excluded.length}}" class="rs-safety-excluded">
+                <image class="rs-safety-excluded-icon" src="{{assetBase}}/mp-assets/icons/shield-check-green.png" mode="aspectFit" />
+                <view class="rs-safety-excluded-text"><text class="rs-safety-excluded-strong">已为你避开 {{report.safety.excluded.length}} 项风险成分：</text>{{report.safety.excludedText}}</view>
+              </view>
+              <view class="rs-safety-rows">
+                <view wx:if="{{report.safety.actives.length}}" class="rs-srow">
+                  <view class="rs-srow-icon rs-srow-icon-default">
+                    <image class="rs-srow-icon-img" src="{{assetBase}}/mp-assets/icons/flask-conical.png" mode="aspectFit" />
+                  </view>
+                  <view class="rs-srow-main">
+                    <view class="rs-srow-title">当前方案中的活性成分</view>
+                    <view class="rs-srow-content">
+                      <view class="rs-bullets">
+                        <view wx:for="{{report.safety.actives}}" wx:key="*this" class="rs-bullet">
+                          <view class="rs-bullet-dot"></view>
+                          <text>{{item}}</text>
+                        </view>
+                      </view>
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{report.safety.patchTest}}" class="rs-srow">
+                  <view class="rs-srow-icon rs-srow-icon-default">
+                    <image class="rs-srow-icon-img" src="{{assetBase}}/mp-assets/icons/test-tube.png" mode="aspectFit" />
+                  </view>
+                  <view class="rs-srow-main">
+                    <view class="rs-srow-title">斑贴测试</view>
+                    <view class="rs-srow-content">
+                      <view class="rs-srow-text">{{report.safety.patchTest}}</view>
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{report.safety.sunProtection}}" class="rs-srow">
+                  <view class="rs-srow-icon rs-srow-icon-default">
+                    <image class="rs-srow-icon-img" src="{{assetBase}}/mp-assets/icons/sun-bronze.png" mode="aspectFit" />
+                  </view>
+                  <view class="rs-srow-main">
+                    <view class="rs-srow-title">防晒建议</view>
+                    <view class="rs-srow-content">
+                      <view class="rs-srow-text">{{report.safety.sunProtection}}</view>
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{report.safety.doctorItems.length}}" class="rs-srow">
+                  <view class="rs-srow-icon rs-srow-icon-danger">
+                    <image class="rs-srow-icon-img" src="{{assetBase}}/mp-assets/icons/stethoscope-danger.png" mode="aspectFit" />
+                  </view>
+                  <view class="rs-srow-main">
+                    <view class="rs-srow-title">什么时候需要看医生</view>
+                    <view class="rs-srow-content">
+                      <view class="rs-bullets">
+                        <view wx:for="{{report.safety.doctorItems}}" wx:key="*this" class="rs-bullet">
+                          <view class="rs-bullet-dot"></view>
+                          <text>{{item}}</text>
+                        </view>
+                      </view>
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{report.safety.conflicts.length}}" class="rs-srow">
+                  <view class="rs-srow-icon rs-srow-icon-warning">
+                    <image class="rs-srow-icon-img" src="{{assetBase}}/mp-assets/icons/alert-triangle.png" mode="aspectFit" />
+                  </view>
+                  <view class="rs-srow-main">
+                    <view class="rs-srow-title">叠加与使用禁忌</view>
+                    <view class="rs-srow-content">
+                      <view class="rs-bullets">
+                        <view wx:for="{{report.safety.conflicts}}" wx:key="*this" class="rs-bullet">
+                          <view class="rs-bullet-dot"></view>
+                          <text>{{item}}</text>
+                        </view>
+                      </view>
+                    </view>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{activeTab === 'conclusion'}}" class="rs-feedback">
+          <view class="rs-feedback-inner">
+            <view class="rs-fb-card">
+              <view class="rs-fb-left">
+                <image class="rs-fb-icon" src="{{assetBase}}/mp-assets/icons/message-circle-heart.png" mode="aspectFit" />
+                <view class="rs-fb-texts">
+                  <view class="rs-fb-q">这份报告准确吗？</view>
+                  <view wx:if="{{feedbackVerdict}}" class="rs-fb-done">
+                    <image class="rs-fb-done-icon" src="{{assetBase}}/mp-assets/icons/check-green.png" mode="aspectFit" />
+                    <text>已收到反馈，感谢</text>
+                  </view>
+                  <view wx:else class="rs-fb-hint">帮助我们改进分析</view>
+                </view>
+              </view>
+              <view class="rs-fb-pills">
+                <view
+                  wx:for="{{feedbackOptions}}"
+                  wx:key="value"
+                  class="rs-fb-pill {{feedbackVerdict === item.value ? 'rs-fb-pill-on' : ''}} {{feedbackPending ? 'rs-fb-pill-disabled' : ''}}"
+                  data-verdict="{{item.value}}"
+                  bindtap="onReportFeedback"
+                  hover-class="{{feedbackPending ? 'none' : 'rs-hover'}}"
+                  aria-role="button"
+                  aria-pressed="{{feedbackVerdict === item.value}}"
+                >
+                  <view wx:if="{{feedbackPendingVerdict === item.value}}" class="rs-fb-spinner"></view>
+                  <text>{{feedbackPendingVerdict === item.value ? '提交中' : item.label}}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{activeTab === 'routine'}}" class="rs-retest">
+          <view class="rs-retest-heading">复测计划</view>
+          <view class="rs-retest-card">
+            <view class="rs-retest-main">
+              <view class="rs-retest-title">
+                <image class="rs-retest-icon" src="{{assetBase}}/mp-assets/icons/calendar-clock.png" mode="aspectFit" />
+                <text>建议 4 周后复测</text>
+              </view>
+              <view class="rs-retest-desc">{{report.retestFocusText ? '复测时重点看：' + report.retestFocusText + '。同一光线、素颜拍摄，对比会更可靠。' : '同一光线、素颜拍摄，4 周后复测对比更可靠。'}}</view>
+            </view>
+            <view class="rs-retest-btn" bindtap="onAddRetestReminder" hover-class="rs-hover" aria-role="button">
+              <image class="rs-retest-btn-icon" src="{{assetBase}}/mp-assets/icons/calendar-plus.png" mode="aspectFit" />
+              <text>添加到日历</text>
+            </view>
           </view>
         </view>
       </view>
 
-      <view wx:if="{{activeTab === 'routine'}}" class="rs-retest">
-        <view class="rs-sec-title">复测计划</view>
-        <view class="rs-retest-card">
-          <view class="rs-retest-main">
-            <view class="rs-retest-title">
-              <image class="rs-retest-icon" src="{{assetBase}}/mp-assets/icons/calendar-clock.png" mode="aspectFit" />
-              <text>建议 4 周后复测</text>
-            </view>
-            <view class="rs-retest-desc">{{report.retestFocusText ? '复测时重点看：' + report.retestFocusText + '。同一光线、素颜拍摄，对比会更可靠。' : '同一光线、素颜拍摄，4 周后复测对比更可靠。'}}</view>
-          </view>
-          <view class="rs-retest-btn" bindtap="onAddRetestReminder" hover-class="rs-hover">
-            <image class="rs-retest-btn-icon" src="{{assetBase}}/mp-assets/icons/calendar-plus.png" mode="aspectFit" />
-            <text>开启复测提醒</text>
+      <view class="rs-report-footer">
+        <view class="rs-report-footer-inner">
+          <view class="rs-footer-note">
+            <image class="rs-footer-note-icon" src="{{assetBase}}/mp-assets/icons/info.png" mode="aspectFit" />
+            <text class="rs-footer-note-text">AI 图像分析结果仅供参考，不构成医疗诊断、治疗建议或处方</text>
           </view>
         </view>
       </view>
+    </view>
+
+    <view wx:if="{{backTopVisible}}" class="rs-backtop" bindtap="onScrollToTop" hover-class="rs-backtop-hover" aria-role="button" aria-label="回到顶部">
+      <image class="rs-backtop-icon" src="{{assetBase}}/mp-assets/icons/chevron-down-charcoal.png" mode="aspectFit" />
     </view>
   </block>
 
-  <ui-dialog
-    show="{{detailOpen}}"
-    title="产品详情"
-    dismissible="{{true}}"
-    footer="{{detailProduct && detailProduct.buyOptions.length > 0}}"
-    footer-cols="{{detailProduct && detailProduct.buyOptions.length > 1 ? '2' : '1'}}"
-    bind:close="onCloseDetail"
-  >
-    <block wx:if="{{detailProduct}}">
-      <view class="rs-pd-imgwrap">
-        <swiper wx:if="{{detailProduct.galleryImages.length > 1}}" class="rs-pd-swiper" indicator-dots circular>
-          <swiper-item wx:for="{{detailProduct.galleryImages}}" wx:key="*this">
-            <image class="rs-pd-img" src="{{item}}" mode="aspectFit" />
-          </swiper-item>
-        </swiper>
-        <image wx:elif="{{detailProduct.displayImage}}" class="rs-pd-img" src="{{detailProduct.displayImage}}" mode="aspectFit" />
-      </view>
-      <view class="rs-pd-name">{{detailProduct.name}}</view>
-      <view wx:if="{{detailProduct.metaText}}" class="rs-pd-meta">{{detailProduct.metaText}}</view>
-      <view wx:if="{{detailProduct.dimensionLink}}" class="rs-pd-meta">针对 {{detailProduct.dimensionLink}} {{detailProduct.dimensionScore}} 分</view>
-      <view wx:if="{{detailProduct.priceText}}" class="rs-pd-price">{{detailProduct.priceText}}</view>
-      <view class="rs-pd-sections">
-        <view wx:for="{{detailProduct.detailSections}}" wx:key="title" class="rs-pd-section">
-          <view class="rs-pd-section-title">{{item.title}}</view>
-          <view class="rs-pd-section-text">{{item.text}}</view>
+  <view wx:if="{{posterError}}" class="rs-poster-toast" aria-role="alert">
+    <text class="rs-poster-toast-text">{{posterError}}</text>
+    <view class="rs-poster-toast-close" bindtap="onPosterErrorClose" hover-class="rs-hover" aria-role="button" aria-label="关闭提示">
+      <image class="rs-poster-toast-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- ================= 产品详情抽屉 ================= -->
+  <view wx:if="{{detailOpen && detailProduct}}" class="rs-drawer-mask" bindtap="onCloseDetail" catchtouchmove="noop">
+    <view class="rs-drawer" catchtap="noop">
+      <view class="rs-drawer-head">
+        <view class="rs-drawer-title">产品详情</view>
+        <view class="rs-drawer-close" bindtap="onCloseDetail" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+          <image class="rs-drawer-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
         </view>
       </view>
-      <view class="rs-pd-xhs" bindtap="onCopySearchKeyword" hover-class="rs-hover">
-        <text>去小红书了解更多</text>
-        <image class="rs-pd-xhs-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+      <view class="rs-drawer-body">
+        <view class="rs-pd-media">
+          <swiper
+            wx:if="{{detailProduct.galleryImages.length > 1}}"
+            class="rs-pd-swiper"
+            current="{{detailImageIndex}}"
+            bindchange="onDetailSwiperChange"
+            circular
+          >
+            <swiper-item wx:for="{{detailProduct.galleryImages}}" wx:key="*this" class="rs-pd-slide">
+              <image class="rs-pd-img" src="{{item}}" mode="aspectFill" />
+            </swiper-item>
+          </swiper>
+          <image wx:elif="{{detailProduct.displayImage}}" class="rs-pd-img" src="{{detailProduct.displayImage}}" mode="aspectFill" />
+          <view wx:else class="rs-pd-empty">
+            <text class="rs-pd-empty-text">暂无图片</text>
+          </view>
+          <block wx:if="{{detailProduct.galleryImages.length > 1}}">
+            <view class="rs-pd-nav rs-pd-nav-prev" catchtap="onDetailPrevImage" hover-class="rs-hover" aria-role="button" aria-label="上一张图片">
+              <image class="rs-pd-nav-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
+            </view>
+            <view class="rs-pd-nav rs-pd-nav-next" catchtap="onDetailNextImage" hover-class="rs-hover" aria-role="button" aria-label="下一张图片">
+              <image class="rs-pd-nav-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+            </view>
+            <view class="rs-pd-dots">
+              <view
+                wx:for="{{detailProduct.galleryImages}}"
+                wx:key="*this"
+                class="rs-pd-dot-hit"
+                data-index="{{index}}"
+                catchtap="onDetailSetImage"
+                aria-role="button"
+                aria-label="第 {{index + 1}} 张图片"
+              >
+                <view class="rs-pd-dot {{detailImageIndex === index ? 'rs-pd-dot-on' : ''}}"></view>
+              </view>
+            </view>
+          </block>
+        </view>
+
+        <view class="rs-pd-info">
+          <view class="rs-pd-titlerow">
+            <view class="rs-pd-name">{{detailProduct.name}}</view>
+            <view wx:if="{{detailProduct.capacity}}" class="rs-pd-cap">{{detailProduct.capacity}}</view>
+          </view>
+          <view wx:if="{{detailProduct.metaText || detailProduct.dimensionLink}}" class="rs-pd-metarow">
+            <text wx:if="{{detailProduct.metaText}}" class="rs-pd-meta">{{detailProduct.metaText}}</text>
+            <view wx:if="{{detailProduct.dimensionLink}}" class="rs-pd-dim">
+              <text>针对 {{detailProduct.dimensionLink}}</text>
+              <text class="rs-pd-dim-num">{{detailProduct.dimensionScore}} 分</text>
+            </view>
+          </view>
+          <view wx:if="{{detailProduct.priceText}}" class="rs-pd-price">{{detailProduct.priceText}}</view>
+
+          <view class="rs-pd-sections">
+            <view wx:for="{{detailProduct.detailSections}}" wx:key="key" class="rs-pd-section">
+              <view class="rs-pd-section-title">{{item.title}}</view>
+              <view class="rs-pd-section-text">{{item.text}}</view>
+              <view wx:if="{{item.key === 'intro'}}" class="rs-pd-xhs" catchtap="onCopySearchKeyword" hover-class="rs-hover" aria-role="button">
+                <text>去小红书了解更多</text>
+                <image class="rs-pd-xhs-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
+              </view>
+            </view>
+            <view wx:if="{{detailProduct.buyOptions.length}}" class="rs-pd-section">
+              <view class="rs-pd-section-title">官方旗舰店</view>
+              <view class="rs-pd-buyrow">
+                <view
+                  wx:for="{{detailProduct.buyOptions}}"
+                  wx:key="platformKey"
+                  class="rs-pd-buy {{item.primary ? 'rs-pd-buy-primary' : ''}}"
+                  data-kind="{{item.kind}}"
+                  data-platform="{{item.platform}}"
+                  data-platform-key="{{item.platformKey}}"
+                  data-short-link="{{item.shortLink}}"
+                  data-url="{{item.url}}"
+                  bindtap="onBuyOption"
+                  hover-class="rs-hover"
+                  aria-role="button"
+                >{{item.label}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
       </view>
-    </block>
-    <view slot="footer" class="dialog-actions dialog-actions-1">
+    </view>
+  </view>
+
+  <!-- ================= 反馈原因弹层 ================= -->
+  <view wx:if="{{reasonOpen}}" class="rs-sheet-mask" bindtap="onReasonCancel" catchtouchmove="noop">
+    <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
       <view
-        wx:for="{{detailProduct.buyOptions}}"
-        wx:key="platformKey"
-        class="dialog-btn {{item.kind === 'copy' ? 'dialog-btn-secondary' : 'dialog-btn-primary'}}"
-        data-kind="{{item.kind}}"
-        data-platform="{{item.platform}}"
-        data-short-link="{{item.shortLink}}"
-        data-url="{{item.url}}"
-        bindtap="onBuyOption"
-        hover-class="button-hover"
-      >{{item.label}}</view>
+        class="rs-sheet-head rs-sheet-head-desc"
+        data-sheet="reason"
+        bindtouchstart="onSheetTouchStart"
+        catchtouchmove="onSheetTouchMove"
+        bindtouchend="onSheetTouchEnd"
+        bindtouchcancel="onSheetTouchCancel"
+      >
+        <view class="rs-sheet-head-row">
+          <view class="rs-sheet-title">哪里不准？</view>
+          <view wx:if="{{!reasonSubmitting}}" class="rs-sheet-close" catchtouchstart="noop" bindtap="onReasonCancel" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+            <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="rs-sheet-desc">关于「整份报告」：补充原因能帮我们更快定位问题，不选也可以直接关闭。</view>
+      </view>
+      <view class="rs-sheet-body">
+        <view class="rs-reason-chips">
+          <view
+            wx:for="{{reasonOptions}}"
+            wx:key="*this"
+            class="rs-reason-chip {{reasonSelected === item ? 'rs-reason-chip-on' : ''}}"
+            data-value="{{item}}"
+            bindtap="onReasonSelect"
+            hover-class="rs-hover"
+            aria-role="button"
+            aria-pressed="{{reasonSelected === item}}"
+          >{{item}}</view>
+        </view>
+        <textarea
+          class="rs-reason-textarea"
+          value="{{reasonNote}}"
+          placeholder="补充说明（可选）"
+          placeholder-class="rs-reason-placeholder"
+          maxlength="200"
+          bindinput="onReasonNoteInput"
+        />
+      </view>
+      <view class="rs-sheet-footer">
+        <view class="rs-sheet-actions rs-sheet-actions-2">
+          <view class="dialog-btn dialog-btn-secondary {{reasonSubmitting ? 'rs-btn-disabled' : ''}}" bindtap="onReasonCancel" hover-class="{{reasonSubmitting ? 'none' : 'button-hover'}}">暂不反馈</view>
+          <view class="dialog-btn dialog-btn-primary rs-btn-dim {{(reasonSelected || reasonNote) && !reasonSubmitting ? '' : 'rs-btn-dim-on'}}" bindtap="onReasonSubmit" hover-class="{{reasonSubmitting ? 'none' : 'button-hover'}}">
+            <view wx:if="{{reasonSubmitting}}" class="rs-btn-spinner"></view>
+            <text>{{reasonSubmitting ? '提交中...' : '提交原因'}}</text>
+          </view>
+        </view>
+      </view>
     </view>
-  </ui-dialog>
+  </view>
 
-  <ui-dialog
-    show="{{reasonOpen}}"
-    title="哪里不准？"
-    dismissible="{{!reasonSubmitting}}"
-    footer="{{true}}"
-    bind:close="onReasonCancel"
-  >
-    <view class="rs-reason-desc">关于「整份报告」：补充原因能帮我们更快定位问题，不选也可以直接关闭。</view>
-    <view class="rs-reason-chips">
+  <!-- ================= 送好礼活动弹层 ================= -->
+  <view wx:if="{{showGift}}" class="rs-sheet-mask" bindtap="onCloseGift" catchtouchmove="noop">
+    <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
       <view
-        wx:for="{{reasonOptions}}"
-        wx:key="*this"
-        class="rs-reason-chip {{reasonSelected === item ? 'rs-reason-chip-on' : ''}}"
-        data-value="{{item}}"
-        bindtap="onReasonSelect"
-        hover-class="rs-hover"
-      >{{item}}</view>
+        class="rs-sheet-head rs-sheet-head-desc"
+        data-sheet="gift"
+        bindtouchstart="onSheetTouchStart"
+        catchtouchmove="onSheetTouchMove"
+        bindtouchend="onSheetTouchEnd"
+        bindtouchcancel="onSheetTouchCancel"
+      >
+        <view class="rs-sheet-head-row">
+          <view class="rs-sheet-title">肌智派送好礼</view>
+          <view class="rs-sheet-close" catchtouchstart="noop" bindtap="onCloseGift" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+            <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="rs-sheet-desc">完成测肤并分享形象海报，赢取好礼</view>
+      </view>
+      <view class="rs-sheet-body rs-gift-body">
+        <view class="rs-gift-media">
+          <view class="rs-gift-glow"></view>
+          <image class="rs-gift-img" src="{{assetBase}}/images/gift-package.webp" mode="aspectFit" />
+        </view>
+        <view class="rs-gift-steps">
+          <view wx:for="{{giftSteps}}" wx:key="title" class="rs-gift-step">
+            <view wx:if="{{index < giftSteps.length - 1}}" class="rs-gift-step-line"></view>
+            <view class="rs-gift-step-num">{{item.num}}</view>
+            <view class="rs-gift-step-body">
+              <view class="rs-gift-step-title">{{item.title}}</view>
+              <view class="rs-gift-step-desc">{{item.desc}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="rs-gift-cta" bindtap="onGiftStart" hover-class="rs-hover" aria-role="button">
+          <text>开始测肤</text>
+          <image class="rs-gift-cta-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
+        </view>
+        <view class="rs-gift-meta">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
+      </view>
     </view>
-    <textarea
-      class="rs-reason-textarea"
-      value="{{reasonNote}}"
-      placeholder="补充说明（可选）"
-      placeholder-class="rs-reason-placeholder"
-      maxlength="200"
-      bindinput="onReasonNoteInput"
-    />
-    <view slot="footer" class="dialog-actions dialog-actions-2">
-      <view class="dialog-btn dialog-btn-secondary" bindtap="onReasonCancel" hover-class="button-hover">暂不反馈</view>
-      <view class="dialog-btn dialog-btn-primary rs-reason-submit {{reasonSelected || reasonNote ? '' : 'rs-reason-submit-dim'}}" bindtap="onReasonSubmit" hover-class="button-hover">提交原因</view>
-    </view>
-  </ui-dialog>
+  </view>
 
-  <ui-dialog
-    show="{{showGift}}"
-    title="肌智派送好礼"
-    bind:close="onCloseGift"
-  >
-    <view class="rs-gift">
-      <image class="rs-gift-img" src="{{assetBase}}/images/gift-package.webp" mode="aspectFit" />
-      <view class="rs-gift-sub">完成测肤并分享形象海报，赢取好礼</view>
-      <view class="rs-gift-step">
-        <text class="rs-gift-step-num">01</text>
-        <view class="rs-gift-step-body">
-          <view class="rs-gift-step-title">登录完成测肤</view>
-          <view class="rs-gift-step-desc">获取您的肌智派测肤结果及所属派系形象海报</view>
+  <!-- ================= 性别不一致提示弹层 ================= -->
+  <view wx:if="{{showGenderMismatch}}" class="rs-sheet-mask" bindtap="onGenderMismatchContinue" catchtouchmove="noop">
+    <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
+      <view
+        class="rs-sheet-head"
+        data-sheet="gender"
+        bindtouchstart="onSheetTouchStart"
+        catchtouchmove="onSheetTouchMove"
+        bindtouchend="onSheetTouchEnd"
+        bindtouchcancel="onSheetTouchCancel"
+      >
+        <view class="rs-sheet-head-row">
+          <view class="rs-sheet-title">测前信息准确性提示</view>
+          <view class="rs-sheet-close" catchtouchstart="noop" bindtap="onGenderMismatchContinue" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+            <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
-      <view class="rs-gift-step">
-        <text class="rs-gift-step-num">02</text>
-        <view class="rs-gift-step-body">
-          <view class="rs-gift-step-title">分享肌智派形象海报</view>
-          <view class="rs-gift-step-desc">发布海报并 @NIHPLOD</view>
+      <view class="rs-sheet-body rs-gender-body">
+        <view class="rs-gender-row">
+          <view class="rs-gender-alert-iconbox">
+            <image class="rs-gender-alert-icon" src="{{assetBase}}/mp-assets/icons/alert-triangle.png" mode="aspectFit" />
+          </view>
+          <view class="rs-gender-text">
+            <text>AI 面部识别结果显示您的面部特征更接近</text>
+            <text class="rs-gender-badge">{{genderMismatchDetected === 'male' ? '男性' : '女性'}}</text>
+            <text>，但您在问卷中选择的是</text>
+            <text class="rs-gender-badge">{{genderMismatchChosen === 'male' ? '男性' : '女性'}}</text>
+            <text>，二者不一致。</text>
+          </view>
+        </view>
+        <view class="rs-gender-tip">
+          <image class="rs-gender-tip-icon" src="{{assetBase}}/mp-assets/icons/sparkles-bronze.png" mode="aspectFit" />
+          <view class="rs-gender-tip-text">
+            <view class="rs-gender-tip-p">这可能会影响为您匹配“针对性护肤方案”的精准度，导致分析结论与您的实际肤感产生偏差。</view>
+            <view wx:if="{{genderMismatchFreeRetryUsed}}" class="rs-gender-tip-p">该会话已使用过免费重试，重新填写将正常消耗测试次数。</view>
+            <view wx:else class="rs-gender-tip-p">建议核实信息以获得更准确的建议。若是填写有误？<text class="rs-gender-tip-strong">本次重新填写不消耗测试次数</text>。</view>
+          </view>
         </view>
       </view>
-      <view class="rs-gift-step">
-        <text class="rs-gift-step-num">03</text>
-        <view class="rs-gift-step-body">
-          <view class="rs-gift-step-title">赢取好礼</view>
-          <view class="rs-gift-step-desc">参与活动即可获得抽奖机会</view>
+      <view class="rs-sheet-footer">
+        <view class="rs-sheet-actions rs-sheet-actions-2">
+          <view class="dialog-btn dialog-btn-secondary" bindtap="onGenderMismatchContinue" hover-class="button-hover">信息无误，继续查看</view>
+          <view class="dialog-btn dialog-btn-primary" bindtap="onGenderMismatchPrimary" hover-class="button-hover">{{genderMismatchFreeRetryUsed ? '继续了解' : '重新填写问卷'}}</view>
         </view>
       </view>
-      <view class="rs-gift-cta" bindtap="onGiftStart" hover-class="rs-hover" aria-role="button">开始测肤</view>
-      <view class="rs-gift-meta">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
     </view>
-  </ui-dialog>
+  </view>
 
-  <ui-dialog
-    show="{{showGenderMismatch}}"
-    title="测前信息准确性提示"
-    dismissible="{{false}}"
-    footer="{{true}}"
-    bind:close="onGenderMismatchContinue"
-  >
-    <view class="rs-reason-desc">AI 面部识别结果显示您的面部特征更接近「{{genderMismatchDetected === 'male' ? '男性' : '女性'}}」，但您在问卷中选择的是「{{genderMismatchChosen === 'male' ? '男性' : '女性'}}」，二者不一致。</view>
-    <view class="rs-reason-desc">这可能影响针对性护肤方案的精准度。{{genderMismatchFreeRetryUsed ? '该会话已使用过免费重试，重新填写将正常消耗测试次数。' : '若是填写有误，本次重新填写不消耗测试次数。'}}</view>
-    <view slot="footer" class="dialog-actions dialog-actions-2">
-      <view class="dialog-btn dialog-btn-secondary" bindtap="onGenderMismatchContinue" hover-class="button-hover">{{genderMismatchFreeRetryUsed ? '继续了解' : '信息无误，继续查看'}}</view>
-      <view class="dialog-btn dialog-btn-primary" bindtap="onGenderMismatchRetry" hover-class="button-hover">{{genderMismatchFreeRetryUsed ? '继续了解' : '重新填写问卷'}}</view>
+  <!-- ================= 重新测试确认弹层 ================= -->
+  <view wx:if="{{showRetestConfirm}}" class="rs-sheet-mask" bindtap="onRetestCancel" catchtouchmove="noop">
+    <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
+      <view
+        class="rs-sheet-head rs-sheet-head-desc"
+        data-sheet="retest"
+        bindtouchstart="onSheetTouchStart"
+        catchtouchmove="onSheetTouchMove"
+        bindtouchend="onSheetTouchEnd"
+        bindtouchcancel="onSheetTouchCancel"
+      >
+        <view class="rs-sheet-head-row">
+          <view class="rs-sheet-title">重新测试</view>
+          <view class="rs-sheet-close" catchtouchstart="noop" bindtap="onRetestCancel" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+            <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="rs-sheet-desc">重新测试将清空当前分析记录，并消耗 1 次测试额度。确认开始？</view>
+      </view>
+      <view class="rs-sheet-body-static">
+        <view class="rs-retest-confirm-text">建议先确认当前记录已保存或截图，再开始新的测试。</view>
+      </view>
+      <view class="rs-sheet-footer">
+        <view class="rs-sheet-actions rs-sheet-actions-2">
+          <view class="dialog-btn dialog-btn-secondary" bindtap="onRetestCancel" hover-class="button-hover">取消</view>
+          <view class="dialog-btn dialog-btn-primary" bindtap="onRetestConfirm" hover-class="button-hover">重新测试</view>
+        </view>
+      </view>
     </view>
-  </ui-dialog>
-
-  <ui-dialog
-    show="{{showRetestConfirm}}"
-    variant="alert"
-    title="重新测试？"
-    dismissible="{{false}}"
-    footer="{{true}}"
-    bind:close="onRetestCancel"
-  >
-    <view class="alert-desc">重新测试将清空当前分析记录，并消耗 1 次测试额度。确认开始？</view>
-    <view slot="footer" class="alert-actions">
-      <view class="alert-btn alert-btn-outline" bindtap="onRetestCancel" hover-class="alert-btn-hover">取消</view>
-      <view class="alert-btn alert-btn-default" bindtap="onRetestConfirm" hover-class="alert-btn-hover">开始测肤</view>
-    </view>
-  </ui-dialog>
+  </view>
 </view>

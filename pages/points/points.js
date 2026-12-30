@@ -108,6 +108,22 @@ definePage({
 
   onLoad: function () {
     this._loadedOnce = false;
+    this._unloaded = false;
+    this._loadSeq = 0;
+    this._previewSeq = 0;
+    this._addrSeq = 0;
+    this._recordsTimer = null;
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    this._loadSeq += 1;
+    this._previewSeq += 1;
+    this._addrSeq += 1;
+    if (this._recordsTimer) {
+      clearTimeout(this._recordsTimer);
+      this._recordsTimer = null;
+    }
   },
 
   onShow: function () {
@@ -125,27 +141,30 @@ definePage({
       this.loadAddresses();
       return;
     }
-    // 从兑换记录/明细页返回时刷新余额、礼品可兑状态与最近记录
-    this.load();
+    // 从兑换记录/明细页返回时静默刷新余额、礼品可兑状态与最近记录
+    this.load({ silent: this.data.gifts.length > 0 });
   },
 
   onPullDownRefresh: function () {
-    this.load().then(function () {
+    this.load({ silent: true }).then(function () {
       if (wx.stopPullDownRefresh) wx.stopPullDownRefresh();
     }).catch(function () {
       if (wx.stopPullDownRefresh) wx.stopPullDownRefresh();
     });
   },
 
-  load: function () {
+  load: function (options) {
     var self = this;
-    self.setData({ loading: true, error: '' });
+    var silent = !!(options && options.silent) && !!(this.data.gifts && this.data.gifts.length);
+    var seq = ++this._loadSeq;
+    if (!silent) self.setData({ loading: true, error: '' });
     self.loadRedemptionsPreview();
     return Promise.all([
       callOfficial('/api/oauth/points'),
       callOfficial('/api/oauth/points/gifts'),
       callOfficial('/api/oauth/points/rules').catch(function () { return null; }),
     ]).then(function (results) {
+      if (self._unloaded || seq !== self._loadSeq) return;
       var points = results[0] || {};
       var giftsData = results[1] || {};
       var rules = results[2] || null;
@@ -185,6 +204,12 @@ definePage({
         balanceBorder: visual.balanceBorder,
       });
     }).catch(function (err) {
+      if (self._unloaded || seq !== self._loadSeq) return;
+      if (silent) {
+        self.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，请稍后重试', icon: 'none' });
+        return;
+      }
       self.setData({
         loading: false,
         error: (err && err.message) || '积分商城加载失败，请稍后重试',
@@ -194,8 +219,10 @@ definePage({
 
   loadRedemptionsPreview: function () {
     var self = this;
+    var seq = ++this._previewSeq;
     self.setData({ redemptionsLoading: true, redemptionsError: '' });
     return callOfficial('/api/oauth/points/redemptions?offset=0').then(function (data) {
+      if (self._unloaded || seq !== self._previewSeq) return;
       var rows = (Array.isArray(data.redemptions) ? data.redemptions : []).map(pointsUi.mapRedemptionRow);
       self.setData({
         redemptionsLoading: false,
@@ -204,6 +231,7 @@ definePage({
         redemptionTotal: Number(data.total) || rows.length,
       });
     }).catch(function (err) {
+      if (self._unloaded || seq !== self._previewSeq) return;
       self.setData({
         redemptionsLoading: false,
         redemptionsError: (err && err.message) || '记录加载失败',
@@ -343,17 +371,27 @@ definePage({
       requestId: requestId,
       expectedPoints: gift.cost,
     }).then(function (result) {
+      if (self._unloaded) return;
       clearRequestId(gift.id);
       self.setData({ submitting: false, showDetail: false, detailGift: null });
       wx.showToast({
         title: result && result.duplicated ? '已兑换成功，请勿重复提交' : '兑换成功',
         icon: 'success',
       });
-      setTimeout(function () {
-        wx.navigateTo({ url: '/pages/points-records/points-records' });
+      if (self._recordsTimer) clearTimeout(self._recordsTimer);
+      self._recordsTimer = setTimeout(function () {
+        self._recordsTimer = null;
+        if (self._unloaded) return;
+        wx.navigateTo({
+          url: '/pages/points-records/points-records',
+          fail: function () {
+            wx.showToast({ title: '打开兑换记录失败，请重试', icon: 'none' });
+          },
+        });
       }, 600);
-      self.load();
+      self.load({ silent: true });
     }).catch(function (err) {
+      if (self._unloaded) return;
       self.setData({ submitting: false });
       var rawError = err && err.data && err.data.error;
       var code = typeof rawError === 'string'
@@ -375,13 +413,17 @@ definePage({
         self.load();
         return;
       }
-      if (err && (err.statusCode === 0 || err.statusCode >= 500)) {
+      if (err && (err.isNetworkError || err.statusCode === 0 || err.statusCode === undefined ||
+          err.statusCode >= 500)) {
         wx.showModal({
           title: '提交结果未知',
           content: '网络或服务异常，请先到兑换记录确认结果；重试将按上次提交的地址处理。',
           showCancel: false,
         });
         return;
+      }
+      if (err && err.statusCode >= 400 && err.statusCode < 500) {
+        clearRequestId(gift.id);
       }
       wx.showToast({ title: message, icon: 'none' });
     });

@@ -18,6 +18,13 @@ var definePage = require('../../utils/page.js').definePage;
 var KEYS = config.STORAGE_KEYS;
 var RADAR_SIZE = 320;
 
+// 校验海报响应确为 JPEG（FF D8 开头），避免把错误页/JSON 写成 .jpg 后保存失败
+function isJpegArrayBuffer(value) {
+  if (!value || typeof value.byteLength !== 'number' || value.byteLength < 2) return false;
+  var bytes = new Uint8Array(value, 0, 2);
+  return bytes[0] === 0xFF && bytes[1] === 0xD8;
+}
+
 var ZONE_NAMES = {
   forehead: '额头',
   tZone: 'T区',
@@ -27,14 +34,135 @@ var ZONE_NAMES = {
   jawline: '下颌',
 };
 
-var TABS = [
-  { id: 'conclusion', label: '结论与评分' },
-  { id: 'evidence', label: '检测数据' },
-  { id: 'diagnosis', label: '问题诊断' },
-  { id: 'routine', label: '每日方案' },
-  { id: 'products', label: '产品推荐' },
-  { id: 'advisor', label: '顾问服务' },
+var ZONE_TILE_LABELS = {
+  oil: '水油',
+  texture: '细腻',
+  wrinkles: '无纹',
+  spots: '无斑',
+  redness: '无泛红',
+  darkCircles: '眼周',
+  firmness: '紧致',
+  contour: '轮廓',
+};
+
+var TAB_DEFS = [
+  { id: 'conclusion', label: '结论与评分', shortLabel: '结论' },
+  { id: 'evidence', label: '检测数据', shortLabel: '检测' },
+  { id: 'diagnosis', label: '问题诊断', shortLabel: '诊断' },
+  { id: 'routine', label: '每日方案', shortLabel: '方案' },
+  { id: 'products', label: '产品推荐', shortLabel: '产品' },
+  { id: 'advisor', label: '顾问服务', shortLabel: '顾问' },
 ];
+
+var GIFT_STEPS = [
+  { num: '01', title: '登录完成测肤', desc: '获取您的肌智派测肤结果及所属派系形象海报' },
+  { num: '02', title: '分享肌智派形象海报', desc: '发布海报并 @NIHPLOD' },
+  { num: '03', title: '赢取好礼', desc: '参与活动即可获得抽奖机会' },
+];
+
+var STEP_LABELS = ['我看到的', '直接诱因', '间接诱因', '护理方案', '生活方案', '生活调整', '就医边界', '就医提示'];
+var LABEL_SEPARATOR = /^[\s:：·、\-—。]+/;
+var VALIDATION_DISMISS_PREFIX = 'mp_validation_dismissed_';
+
+function stripConsultantStepLabels(text) {
+  var out = String(text || '').trim();
+  var changed = true;
+  while (changed) {
+    changed = false;
+    for (var i = 0; i < STEP_LABELS.length; i++) {
+      var label = STEP_LABELS[i];
+      if (out.indexOf(label) !== 0) continue;
+      var restRaw = out.slice(label.length);
+      var sep = restRaw.match(LABEL_SEPARATOR);
+      if (!sep) continue;
+      var rest = restRaw.slice(sep[0].length).trim();
+      if (rest.length > 0) {
+        out = rest;
+        changed = true;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function splitConsultantSentences(text, minLength) {
+  var trimmed = String(text || '').trim();
+  if (!trimmed) return [];
+  var min = typeof minLength === 'number' ? minLength : 48;
+  if (trimmed.length < min) return [trimmed];
+  var parts = [];
+  var current = '';
+  for (var i = 0; i < trimmed.length; i++) {
+    var ch = trimmed.charAt(i);
+    current += ch;
+    if (ch === '；' || ch === '。') {
+      if (current.trim()) parts.push(current.trim());
+      current = '';
+    }
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts.length >= 2 ? parts : [trimmed];
+}
+
+function buildTabs(computed) {
+  return TAB_DEFS.filter(function (tab) {
+    if (tab.id === 'diagnosis') return !computed.legacy;
+    if (tab.id === 'products') return computed.products && computed.products.length > 0;
+    return true;
+  });
+}
+
+function tabLabelFor(tabs, id) {
+  for (var i = 0; i < tabs.length; i++) {
+    if (tabs[i].id === id) return tabs[i].label;
+  }
+  return '';
+}
+
+function weightedTextWidth(text) {
+  var value = String(text || '');
+  var width = 0;
+  for (var i = 0; i < value.length; i++) {
+    width += value.charCodeAt(i) > 0xff ? 1 : 0.55;
+  }
+  return width;
+}
+
+function estimateSummaryOverflow(computed, windowWidth) {
+  // 可用文字宽度：页面左右 16px + 面板左右 20px + 卡片左右 16px ≈ 104px
+  var cardInner = Math.max(180, (windowWidth || 375) - 104);
+  var unitsPerLine = cardInner / 13.5;
+  var overview = computed && computed.overviewText ? computed.overviewText : '';
+  var topObservation = computed && computed.topIssue ? computed.topIssue.observation : '';
+  var nextStep = computed && computed.nextStepText ? computed.nextStepText : '';
+  return {
+    overview: weightedTextWidth(overview) > unitsPerLine * 7 - 2,
+    topIssue: weightedTextWidth(topObservation) > unitsPerLine * 5 - 2,
+    nextStep: weightedTextWidth(nextStep) > unitsPerLine * 7 - 2,
+  };
+}
+
+function rememberedTab(sessionId) {
+  if (!sessionId) return '';
+  try {
+    var app = getApp();
+    var store = app && app.globalData && app.globalData.reportActiveTabs;
+    return store && store[sessionId] ? store[sessionId] : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function rememberTab(sessionId, tabId) {
+  if (!sessionId || !tabId) return;
+  try {
+    var app = getApp();
+    if (!app || !app.globalData) return;
+    if (!app.globalData.reportActiveTabs) app.globalData.reportActiveTabs = {};
+    app.globalData.reportActiveTabs[sessionId] = tabId;
+  } catch (e) {}
+}
 
 var VIP_LABELS = {
   REGULAR: '普通会员',
@@ -65,12 +193,13 @@ var FEEDBACK_OPTIONS = [
 var plainText = util.plainText;
 
 function formatPrice(value) {
-  if (value === null || value === undefined || value === '') return '';
+  if (value === null || value === undefined || value === '') return '咨询价格';
   var raw = String(value).replace(/[¥,\s]/g, '').trim();
-  if (!raw) return '';
+  if (!raw) return '咨询价格';
   var num = Number(raw);
   if (isNaN(num) || num < 0) return '咨询价格';
-  var parts = String(num).split('.');
+  var rounded = Math.round(num * 100) / 100;
+  var parts = String(rounded).split('.');
   parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return '¥ ' + parts.join('.');
 }
@@ -209,24 +338,33 @@ function decorateProduct(p) {
   var howToUse = plainText(p.howToUse);
   var ingredientsText = plainText(p.ingredients);
   if (!ingredientsText && keyIngredients.length > 0) ingredientsText = keyIngredients.join('、');
-  var metaParts = [];
-  if (p.category) metaParts.push(plainText(p.category));
-  if (p.capacity) metaParts.push(plainText(p.capacity));
-  if (p.origin) metaParts.push(plainText(p.origin));
+  var origin = plainText(p.origin);
+  var capacity = plainText(p.capacity);
+  var categoryText = plainText(p.category || '') || '护肤';
+  var reasonText = plainText(p.reason);
+  var introText = descriptionText;
+  if (!introText) {
+    var introParts = [p.name + '是一款' + categoryText + '类护肤产品'];
+    if (benefitsText) introParts.push('主打' + benefitsText);
+    if (keyIngredients.length > 0) introParts.push('核心成分包含' + keyIngredients.join('、'));
+    introText = introParts.join('，') + '。';
+  }
+  var metaParts = [categoryText];
+  if (origin) metaParts.push('产地 ' + origin);
   var detailSections = [];
-  if (p.reason) detailSections.push({ title: '推荐理由', text: plainText(p.reason) });
-  if (descriptionText) detailSections.push({ title: '产品简介', text: descriptionText });
-  if (benefitsText) detailSections.push({ title: '主要功效', text: benefitsText });
-  if (ingredientsText) detailSections.push({ title: '主要成分', text: ingredientsText });
-  if (howToUse) detailSections.push({ title: '使用方法', text: howToUse });
+  if (reasonText) detailSections.push({ key: 'reason', title: '推荐理由', text: reasonText });
+  if (introText) detailSections.push({ key: 'intro', title: '产品简介', text: introText });
+  if (benefitsText) detailSections.push({ key: 'benefits', title: '主要功效', text: benefitsText });
+  if (ingredientsText) detailSections.push({ key: 'ingredients', title: '主要成分', text: ingredientsText });
+  if (howToUse) detailSections.push({ key: 'usage', title: '使用方法', text: howToUse });
   return Object.assign({}, p, {
     purchaseLinks: purchaseLinks,
     buyOptions: buyOptions,
-    origin: plainText(p.origin),
-    capacity: plainText(p.capacity),
+    origin: origin,
+    capacity: capacity,
     displayImage: image,
     galleryImages: gallery,
-    reason: plainText(p.reason),
+    reason: reasonText,
     descriptionText: descriptionText,
     howToUse: howToUse,
     benefitsText: benefitsText,
@@ -236,7 +374,7 @@ function decorateProduct(p) {
     detailSections: detailSections,
     socialProofText: socialProofText,
     priceText: formatPrice(p.price),
-    searchKeyword: p.category ? 'nihplod ' + p.category : '',
+    searchKeyword: 'NIHPLOD ' + categoryText,
   });
 }
 
@@ -247,7 +385,7 @@ function firstSentence(text) {
   return (match ? match[0] : trimmed).slice(0, 150);
 }
 
-function splitSentences(text) {
+function _splitSentences(text) {
   var trimmed = String(text || '').trim();
   if (!trimmed) return [];
   var matches = trimmed.match(/[^。！？!?]+[。！？!?]?/g);
@@ -313,14 +451,10 @@ function buildComputed(view, genderOverride) {
     dimMap[d.key] = row;
     return row;
   });
+  var scoreDirectionHint = scoreUtil.SCORE_DIRECTION_HINT;
   var dimensionRows = dimensionRowsAll.filter(function (row) { return !row.notVisible; });
   var radarData = dimensionRows.filter(function (row) { return typeof row.score === 'number'; })
     .map(function (row) { return { key: row.key, label: row.label, score: row.score }; });
-
-  var detailMap = {};
-  dimensions.forEach(function (d) {
-    detailMap[d.key] = d;
-  });
 
   var categoryToDimension = {
     '精华露': 'radiance',
@@ -345,7 +479,7 @@ function buildComputed(view, genderOverride) {
     return (severityRank[b.severity] || 1) - (severityRank[a.severity] || 1);
   });
   var topFinding = sortedFindings[0] || null;
-  var overviewText = (view.summary && view.summary.overview) || '本次报告已生成，请查看下方详细分析。';
+  var overviewText = plainText((view.summary && view.summary.overview) || '') || '本次报告已生成，请查看下方详细分析。';
   var topIssue = topFinding ? {
     title: plainText(topFinding.title || ''),
     severityLabel: scoreUtil.severityLabelSummary(topFinding.severity),
@@ -353,12 +487,12 @@ function buildComputed(view, genderOverride) {
     observation: firstSentence(plainText(topFinding.observation || '')),
   } : null;
   var nextStepRaw = (topFinding && topFinding.skincarePlan)
-    ? firstSentence(topFinding.skincarePlan)
+    ? firstSentence(plainText(topFinding.skincarePlan))
     : '';
-  if (!nextStepRaw) nextStepRaw = (view.summary && view.summary.nextStep) || '先按下方每日方案完成基础清洁、保湿与防晒，4 周后复测对比。';
+  if (!nextStepRaw) nextStepRaw = plainText((view.summary && view.summary.nextStep) || '') || '先按下方每日方案完成基础清洁、保湿与防晒，4 周后复测对比。';
   var nextStepText = nextStepRaw;
 
-  var planText = nextStepText + ' ' + ((topFinding && topFinding.skincarePlan) || '');
+  var planText = nextStepText + ' ' + plainText((topFinding && topFinding.skincarePlan) || '');
   var compactText = planText.replace(/\s+/g, '');
   var scoredProducts = products.filter(function (product) { return !!product.displayImage; }).map(function (product, index) {
     var score = 0;
@@ -368,7 +502,7 @@ function buildComputed(view, genderOverride) {
         score += 3;
         return;
       }
-      var tokens = String(raw).split(/[\s/·・、，（）]+/).map(function (token) {
+      var tokens = String(raw).split(/[\s/、,，;；()（）]+/).map(function (token) {
         return token.replace(/\s+/g, '');
       }).filter(function (token) { return token.length >= 2; });
       if (tokens.some(function (token) { return compactText.indexOf(token) !== -1; })) score += 2;
@@ -394,32 +528,36 @@ function buildComputed(view, genderOverride) {
   var issues = findings.map(function (f, index) {
     var evidence = (Array.isArray(f.evidence) ? f.evidence : []).map(function (e) {
       if (!e || e.type !== 'dimension') return null;
-      var dim = detailMap[e.key];
-      if (!dim || dim.notVisible || typeof dim.score !== 'number') return null;
-      var label = util.DIMENSION_LABELS[e.key];
-      if (!label) return null;
-      var score = Math.round(dim.score);
-      var band = scoreUtil.getScoreBand(score);
+      var row = dimMap[e.key];
+      if (!row || row.notVisible || typeof row.score !== 'number') return null;
+      var band = scoreUtil.getScoreBand(row.score);
       return {
         key: e.key,
-        label: label,
-        scoreText: score + ' 分',
+        label: row.label || util.DIMENSION_LABELS[e.key] || e.key,
+        scoreText: row.score + ' 分',
         bandLabel: band ? band.label : '',
         bandStyle: scoreUtil.bandStyle(band),
+        hasBand: !!band,
       };
     }).filter(Boolean);
+    var observation = stripConsultantStepLabels(plainText(f.observation || ''));
+    var directCauses = stripConsultantStepLabels(plainText(f.directCauses || ''));
+    var indirectCauses = stripConsultantStepLabels(plainText(f.indirectCauses || ''));
+    var medicalBoundary = stripConsultantStepLabels(plainText(f.medicalBoundary || ''));
     return {
       indexText: (index + 1) < 10 ? '0' + (index + 1) : String(index + 1),
       title: plainText(f.title || ''),
       severityLabel: scoreUtil.severityLabel(f.severity),
       severityClass: scoreUtil.severityClass(f.severity),
-      observation: plainText(f.observation || ''),
+      observation: observation,
       evidence: evidence,
-      directCauses: plainText(f.directCauses || ''),
-      indirectCauses: plainText(f.indirectCauses || ''),
-      skincarePlanLines: splitSentences(f.skincarePlan),
-      lifestylePlanLines: splitSentences(f.lifestylePlan),
-      medicalBoundary: plainText(f.medicalBoundary || ''),
+      directCauses: directCauses,
+      directCauseLines: splitConsultantSentences(directCauses),
+      indirectCauses: indirectCauses,
+      skincarePlanLines: splitConsultantSentences(stripConsultantStepLabels(plainText(f.skincarePlan || ''))),
+      lifestylePlanLines: splitConsultantSentences(stripConsultantStepLabels(plainText(f.lifestylePlan || ''))),
+      medicalBoundary: medicalBoundary,
+      hasMedicalBoundary: !!medicalBoundary,
     };
   });
 
@@ -448,9 +586,9 @@ function buildComputed(view, genderOverride) {
   }
   var formulaItems = [];
   if (routineRaw) {
-    if (routineRaw.formulaCore) formulaItems.push({ label: '护肤公式', value: plainText(routineRaw.formulaCore) });
-    if (routineRaw.note) formulaItems.push({ label: '注意', value: plainText(routineRaw.note) });
-    if (routineRaw.onlyOneSet) formulaItems.push({ label: '极简组合', value: plainText(routineRaw.onlyOneSet) });
+    if (routineRaw.formulaCore) formulaItems.push({ label: '护肤公式', icon: 'flask-conical', value: plainText(routineRaw.formulaCore) });
+    if (routineRaw.note) formulaItems.push({ label: '注意', icon: 'alert-triangle', value: plainText(routineRaw.note) });
+    if (routineRaw.onlyOneSet) formulaItems.push({ label: '极简组合', icon: 'layers', value: plainText(routineRaw.onlyOneSet) });
   }
   var routineFallback = issues.filter(function (issue) {
     return issue.skincarePlanLines.length > 0;
@@ -505,7 +643,7 @@ function buildComputed(view, genderOverride) {
   var cheeksMerged = zonesAreSimilar(leftCheek, rightCheek);
   var cheekScore = null;
   if (cheeksMerged) {
-    cheekScore = zoneAvg(mergeZone(leftCheek, rightCheek));
+    cheekScore = zoneAvg(leftCheek ? leftCheek.scoreMap : {});
   } else {
     var vals = [zoneAvg(leftCheek ? leftCheek.scoreMap : {}), zoneAvg(rightCheek ? rightCheek.scoreMap : {})]
       .filter(function (v) { return v !== null; });
@@ -565,7 +703,7 @@ function buildComputed(view, genderOverride) {
       var value = scoreMap[k];
       return {
         key: k,
-        label: tileLabels[k] || k,
+        label: ZONE_TILE_LABELS[k] || tileLabels[k] || k,
         value: Math.round(value),
         attention: value < scoreUtil.ATTENTION_SCORE_THRESHOLD,
       };
@@ -585,24 +723,40 @@ function buildComputed(view, genderOverride) {
   var rawSafety = view.safety || null;
   var safety = null;
   if (rawSafety) {
-    var actives = Array.isArray(rawSafety.actives) ? rawSafety.actives.filter(Boolean) : [];
-    var conflicts = Array.isArray(rawSafety.conflicts) ? rawSafety.conflicts.filter(Boolean) : [];
-    var excluded = Array.isArray(rawSafety.excluded) ? rawSafety.excluded.filter(Boolean) : [];
-    var doctorItems = Array.isArray(rawSafety.whenToSeeDoctor) ? rawSafety.whenToSeeDoctor.filter(Boolean) : [];
-    if (actives.length > 0 || conflicts.length > 0) {
+    var safetyList = function (value) {
+      return (Array.isArray(value) ? value : []).map(plainText).filter(Boolean);
+    };
+    var actives = safetyList(rawSafety.actives);
+    var conflicts = safetyList(rawSafety.conflicts);
+    var excluded = safetyList(rawSafety.excluded);
+    var doctorItems = safetyList(rawSafety.whenToSeeDoctor);
+    var patchTest = plainText(rawSafety.patchTest || '');
+    var sunProtection = plainText(rawSafety.sunProtection || '');
+    var hasSafetyNotes = excluded.length > 0 || actives.length > 0 || conflicts.length > 0 ||
+      !!patchTest || !!sunProtection || doctorItems.length > 0;
+    if (hasSafetyNotes) {
+      var summaryParts = [];
+      if (excluded.length > 0) summaryParts.push('已避开 ' + excluded.length + ' 项风险成分');
+      if (actives.length > 0) summaryParts.push(actives.length + ' 项活性成分');
+      if (conflicts.length > 0) summaryParts.push(conflicts.length + ' 条叠加禁忌');
+      if (summaryParts.length === 0) {
+        if (patchTest) summaryParts.push('斑贴测试');
+        if (sunProtection) summaryParts.push('防晒建议');
+        if (doctorItems.length > 0) summaryParts.push('就医边界');
+      }
       safety = {
         excluded: excluded,
         excludedText: excluded.join('、'),
         actives: actives,
         conflicts: conflicts,
-        patchTest: plainText(rawSafety.patchTest || ''),
-        sunProtection: plainText(rawSafety.sunProtection || ''),
+        patchTest: patchTest,
+        sunProtection: sunProtection,
         doctorItems: doctorItems,
         activeCount: actives.length,
         conflictCount: conflicts.length,
-        summaryText: (actives.length > 0 ? actives.length + ' 项活性成分' : '') +
-          (actives.length > 0 && conflicts.length > 0 ? ' · ' : '') +
-          (conflicts.length > 0 ? conflicts.length + ' 条叠加禁忌' : ''),
+        excludedCount: excluded.length,
+        doctorCount: doctorItems.length,
+        summaryText: summaryParts.join(' · '),
       };
     }
   }
@@ -614,6 +768,19 @@ function buildComputed(view, genderOverride) {
   var strengthsList = Array.isArray(view.summary && view.summary.strengths)
     ? view.summary.strengths.map(plainText).filter(Boolean)
     : [];
+  var strengthItems = strengthsList.map(function (strength) {
+    return { key: strength, title: '', text: strength };
+  });
+  if (strengthItems.length === 0) {
+    var fallbackStrength = personaUtil.getFallbackStrength(personaKey);
+    if (fallbackStrength) {
+      strengthItems = [{
+        key: 'fallback',
+        title: fallbackStrength.title + '。',
+        text: fallbackStrength.content,
+      }];
+    }
+  }
 
   var level = '';
   var user = auth.getUser() || {};
@@ -627,6 +794,7 @@ function buildComputed(view, genderOverride) {
     title: service.title,
     desc: service.desc,
     showUpgrade: !hasAdvisorAccess,
+    qrVariant: hasAdvisorAccess ? 'placeholder' : 'locked',
   };
 
   return {
@@ -650,11 +818,17 @@ function buildComputed(view, genderOverride) {
     skinTypeLabel: plainText(meta.skinTypeLabel || ''),
     skinTypeParts: plainText(meta.skinTypeLabel || '').split(' · ').filter(Boolean),
     skinStateLabel: (function () {
-      var map = { bare: '纯素颜', sunscreen: '只涂了防晒', washed: '刚洗完脸', light_makeup: '淡妆', heavy_makeup: '浓妆' };
+      var map = {
+        bare: '纯素颜',
+        sunscreen: '只涂了防晒',
+        washed: '刚洗完脸（未护肤）',
+        light_makeup: '带淡妆',
+        heavy_makeup: '带浓妆',
+      };
       return map[meta.skinState] || '';
     })(),
     makeupWarning: meta.skinState === 'light_makeup' || meta.skinState === 'heavy_makeup'
-      ? '本次为带妆拍摄，彩妆可能影响肤色、毛孔与瑕疵判断，建议下次素颜复测。'
+      ? '本次为带妆拍摄，色斑、泛红、肤色类结论仅供参考；如需更准确的判断，建议素颜自然光下复测。'
       : '',
     dataSource: meta.dataSource || '',
     dataSourceLabel: dataSourceLabel,
@@ -677,11 +851,13 @@ function buildComputed(view, genderOverride) {
     dimensionRows: dimensionRows,
     dimensionRowsAll: dimensionRowsAll,
     radarData: radarData,
+    scoreDirectionHint: scoreDirectionHint,
     regionScores: regionScores,
     conditions: conditions,
     zoneEntries: zoneEntries,
     issues: issues,
     strengthsList: strengthsList,
+    strengthItems: strengthItems,
     routine: routine,
     formulaItems: formulaItems,
     routineFallback: routineFallback,
@@ -710,7 +886,9 @@ function buildComparison(prev, computed) {
   var subtitle = gapDays !== null && prevDate
     ? ('距上次测肤 ' + gapDays + ' 天 · ' + prevDate)
     : (prevDate ? ('上次测肤 · ' + prevDate) : '与上次测肤对比');
-  var prevPersona = prev.persona ? personaUtil.getFactionName(prev.persona) : '—';
+  var prevPersona = prev.persona
+    ? (personaUtil.FACTIONS[prev.persona] ? personaUtil.getFactionName(prev.persona) : '未知肤质')
+    : '—';
   var curPersona = computed.personaName || '—';
 
   var deltaMetric = function (label, icon, prevValue, curValue, unit, noise, goodWhenNegative) {
@@ -718,21 +896,28 @@ function buildComparison(prev, computed) {
       label: label,
       icon: icon,
       isText: false,
-      deltaText: '—',
+      deltaValue: '—',
+      deltaUnit: '',
       deltaClass: 'delta-flat',
+      hasDetail: false,
+      prevText: '',
+      curText: '',
       detailText: '',
     };
     if (typeof prevValue !== 'number' || typeof curValue !== 'number') return metric;
     var raw = Math.round(curValue - prevValue);
     if (Math.abs(raw) < noise) {
-      metric.deltaText = raw === 0 ? '持平' : '基本持平';
+      metric.deltaValue = raw === 0 ? '持平' : '基本持平';
       metric.deltaClass = 'delta-flat';
     } else {
       var good = goodWhenNegative ? raw < 0 : raw > 0;
-      metric.deltaText = (raw > 0 ? '+' + raw : String(raw)) + ' ' + unit;
+      metric.deltaValue = raw > 0 ? '+' + raw : String(raw);
+      metric.deltaUnit = unit;
       metric.deltaClass = good ? 'delta-good' : 'delta-bad';
     }
-    metric.detailText = '上次 ' + Math.round(prevValue) + ' ' + unit + ' → 本次 ' + Math.round(curValue) + ' ' + unit;
+    metric.hasDetail = true;
+    metric.prevText = Math.round(prevValue) + unit;
+    metric.curText = Math.round(curValue) + unit;
     return metric;
   };
 
@@ -777,14 +962,11 @@ function buildComparison(prev, computed) {
         isText: true,
         deltaText: curPersona,
         deltaClass: 'delta-text',
-        detailText: '上次 ' + prevPersona,
+        detailText: prevPersona,
+        hasDetail: true,
       },
     ];
   }
-  var toneClasses = ['rs-cmp-card-0', 'rs-cmp-card-1', 'rs-cmp-card-2'];
-  metrics.forEach(function (metric, index) {
-    metric.toneClass = toneClasses[index % toneClasses.length];
-  });
   return { subtitle: subtitle, metrics: metrics };
 }
 
@@ -800,26 +982,37 @@ definePage({
     ticketScale: 0.626,
     ticketHeight: 546,
     ticket: null,
+    characterFailed: false,
     percentile: null,
     percentileReady: false,
     percentileFailed: false,
+    percentileLoading: false,
     percentileText: '—',
     percentileWidth: 2,
     posterLoading: false,
-    animatedScore: 0,
-    tabs: TABS,
+    posterError: '',
+    tabs: [],
     activeTab: 'conclusion',
+    panelTitle: '结论与评分',
+    isStuck: false,
+    backTopVisible: false,
     report: null,
     expandedDim: '',
     expandedIssue: 0,
+    issueDetailTab: 'plan',
     expandedUsage: {},
+    summaryExpanded: { overview: false, topIssue: false, nextStep: false },
+    summaryOverflow: { overview: false, topIssue: false, nextStep: false },
     safetyOpen: false,
+    validationDismissed: false,
     comparison: null,
     detailOpen: false,
     detailProduct: null,
+    detailImageIndex: 0,
     feedbackOptions: FEEDBACK_OPTIONS,
     feedbackVerdict: '',
     feedbackPending: false,
+    feedbackPendingVerdict: '',
     reasonOpen: false,
     reasonOptions: REASON_OPTIONS,
     reasonSelected: '',
@@ -827,13 +1020,22 @@ definePage({
     reasonSubmitting: false,
     retestChecking: false,
     showRetestConfirm: false,
-    showFactions: false,
     showGenderMismatch: false,
     genderMismatchDetected: '',
     genderMismatchChosen: '',
     genderMismatchFreeRetryUsed: false,
     personaKey: 'guardian',
     showGift: false,
+    giftSteps: GIFT_STEPS,
+    sheetDragY: 0,
+    sheetDragging: false,
+    stubOrigin: '403px 0px',
+    stubRotate: 0,
+    stubTx: 0,
+    stubTy: 0,
+    stubOpacity: 1,
+    stubDragging: false,
+    stubTorn: false,
   },
 
   onLoad: function (options) {
@@ -845,8 +1047,16 @@ definePage({
     this._radarRect = null;
     this._retestChecking = false;
     this._retesting = false;
+    this._pageScrollTop = 0;
+    this._tabsStuckAt = null;
+    this._tabScrollPositions = {};
+    this._autoExpandedDim = false;
+    this._stubTouch = null;
+    this._ticketStage = null;
+    this._lastStubMoveAt = 0;
     var info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     var width = (info && info.windowWidth) || 375;
+    this._windowWidth = width;
     var metrics = navMetrics.getNavMetrics();
     var scale = Math.min((width - 112) / 420, 336 / 420);
     if (!(scale > 0)) scale = 0.626;
@@ -873,17 +1083,31 @@ definePage({
     this.loadReport(sessionId);
   },
 
+  onReady: function () {
+    if (!this.data.report) return;
+    if (this.data.view === 'cover') this._measureTicketStage();
+    else if (this.data.view === 'report') this._measureTabsStuckAt();
+  },
+
   onShow: function () {
-    if (!this.data.notLoggedIn) return;
-    if (!auth.isLoggedIn()) return;
-    this.setData({ notLoggedIn: false, loading: true, loadError: '' });
-    var sessionId = this.data.sessionId || wx.getStorageSync(KEYS.LATEST_SESSION) || '';
-    if (!sessionId) {
-      this.setData({ loading: false, loadError: '缺少报告参数' });
+    if (this.data.notLoggedIn) {
+      if (!auth.isLoggedIn()) return;
+      this.setData({ notLoggedIn: false, loading: true, loadError: '' });
+      var sessionId = this.data.sessionId || wx.getStorageSync(KEYS.LATEST_SESSION) || '';
+      if (!sessionId) {
+        this.setData({ loading: false, loadError: '缺少报告参数' });
+        return;
+      }
+      this.setData({ sessionId: sessionId });
+      this.loadReport(sessionId);
       return;
     }
-    this.setData({ sessionId: sessionId });
-    this.loadReport(sessionId);
+    if (this.data.view === 'cover' && this.data.report) {
+      var self = this;
+      setTimeout(function () {
+        if (!self._unloaded) self._measureTicketStage();
+      }, 60);
+    }
   },
 
   onRetryLoad: function () {
@@ -931,10 +1155,23 @@ definePage({
         genderOverride = lastGender;
       }
     } catch (e) {}
+    var win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    var winWidth = (win && win.windowWidth) || self._windowWidth || 375;
     var computed = buildComputed(view, genderOverride);
+    var tabs = buildTabs(computed);
+    var savedTab = rememberedTab(self.data.sessionId);
+    var activeTab = savedTab && tabLabelFor(tabs, savedTab) ? savedTab : 'conclusion';
+    var summaryOverflow = estimateSummaryOverflow(computed, winWidth);
+    var validationDismissed = false;
+    try {
+      validationDismissed = wx.getStorageSync(VALIDATION_DISMISS_PREFIX + self.data.sessionId) === true;
+    } catch (e) {}
     self._view = view;
     self._computed = computed;
     self._gender = computed.gender;
+    self._tabScrollPositions = {};
+    self._autoExpandedDim = false;
+    self._tabsStuckAt = null;
     var analyzedAtText = util.formatTime(computed.analyzedAt);
     var ticket = {
       personaKey: computed.personaKey,
@@ -953,21 +1190,49 @@ definePage({
       loading: false,
       loadError: '',
       report: computed,
+      personaKey: computed.personaKey,
+      characterFailed: false,
       ticket: ticket,
+      tabs: tabs,
+      activeTab: activeTab,
+      panelTitle: tabLabelFor(tabs, activeTab),
       percentile: null,
       percentileReady: false,
       percentileFailed: false,
+      percentileLoading: typeof computed.overallScore === 'number',
       percentileText: '—',
       percentileWidth: 2,
       comparison: null,
       expandedDim: '',
       expandedIssue: computed.issues.length > 0 ? 0 : -1,
+      issueDetailTab: 'plan',
       expandedUsage: {},
+      summaryExpanded: { overview: false, topIssue: false, nextStep: false },
+      summaryOverflow: summaryOverflow,
       safetyOpen: false,
+      validationDismissed: validationDismissed,
+      detailOpen: false,
+      detailProduct: null,
+      detailImageIndex: 0,
+      isStuck: false,
+      backTopVisible: false,
+      posterError: '',
       feedbackVerdict: self.loadFeedbackVerdict(self.data.sessionId),
+      feedbackPending: false,
+      feedbackPendingVerdict: '',
+      stubOrigin: '403px 0px',
+      stubRotate: 0,
+      stubTx: 0,
+      stubTy: 0,
+      stubOpacity: 1,
+      stubDragging: false,
+      stubTorn: false,
     }, function () {
-      if (self.data.view === 'report' && self.data.activeTab === 'evidence') {
-        self.initRadar();
+      if (self.data.view === 'report') {
+        self._measureTabsStuckAt();
+        if (activeTab === 'evidence') self.enterEvidence();
+      } else {
+        self._measureTicketStage();
       }
     });
     if (!self._viewTracked) {
@@ -1005,19 +1270,21 @@ definePage({
         title: service.title,
         desc: service.desc,
         showUpgrade: !hasAccess,
+        qrVariant: hasAccess ? 'placeholder' : 'locked',
       };
-      self.setData({ report: computed });
+      self.setData({ 'report.advisor': computed.advisor });
     }).catch(function () {});
   },
 
   fetchPercentile: function (score) {
     var self = this;
     if (typeof score !== 'number' || !isFinite(score)) {
-      self.setData({ percentileReady: true, percentileFailed: true });
+      self.setData({ percentileReady: true, percentileFailed: true, percentileLoading: false });
       return;
     }
     // 先用与 H5 一致的种子分布兜底，接口成功后再覆盖；失败不显示「—」也不阻塞分享
     self._applyPercentile(percentileUtil.fallbackPercentileForScore(score));
+    self.setData({ percentileLoading: true });
     var seq = (self._percentileSeq || 0) + 1;
     self._percentileSeq = seq;
     request({
@@ -1025,15 +1292,17 @@ definePage({
       url: '/api/advisor/score-percentile?score=' + encodeURIComponent(Math.round(score)),
       method: 'GET',
       showError: false,
+      timeout: 8000,
     }).then(function (res) {
       if (self._unloaded || seq !== self._percentileSeq) return;
       var percentile = res && typeof res.percentile === 'number'
         ? percentileUtil.normalizePercentile(Math.round(res.percentile), score)
         : percentileUtil.fallbackPercentileForScore(score);
       self._applyPercentile(percentile);
+      self.setData({ percentileLoading: false });
     }).catch(function () {
       if (self._unloaded || seq !== self._percentileSeq) return;
-      self.setData({ percentileReady: true, percentileFailed: false });
+      self.setData({ percentileReady: true, percentileFailed: false, percentileLoading: false });
     });
   },
 
@@ -1064,7 +1333,7 @@ definePage({
       method: 'GET',
       showError: false,
     }).then(function (res) {
-      if (self._unloaded) return;
+      if (self._unloaded || self._computed !== computed) return;
       var summary = res && res.summary;
       if (!summary) return;
       var prev = {
@@ -1079,7 +1348,7 @@ definePage({
       var comparison = buildComparison(prev, computed);
       if (comparison) self.setData({ comparison: comparison });
     }).catch(function () {
-      if (self._unloaded) return;
+      if (self._unloaded || self._computed !== computed) return;
       self.fetchPreviousSummaryLegacy(computed);
     });
   },
@@ -1093,7 +1362,7 @@ definePage({
       method: 'GET',
       showError: false,
     }).then(function (res) {
-      if (self._unloaded) return;
+      if (self._unloaded || self._computed !== computed) return;
       var history = (res && res.history) || [];
       var item = history[0];
       var prevView = item && (item.view || null);
@@ -1106,14 +1375,14 @@ definePage({
       }
       // 摘要卡不含三维度分数：不写缓存地拉取上一份 ReportView，用于水油/屏障/肤色趋势对比
       reportView.fetchView(prevSessionId, { cache: false }).then(function (fullView) {
-        if (self._unloaded) return;
+        if (self._unloaded || self._computed !== computed) return;
         var merged = Object.assign({}, prevView, {
           dimensions: fullView && Array.isArray(fullView.dimensions) ? fullView.dimensions : [],
         });
         var comparison = buildComparison(merged, computed);
         if (comparison) self.setData({ comparison: comparison });
       }).catch(function () {
-        if (self._unloaded) return;
+        if (self._unloaded || self._computed !== computed) return;
         var comparison = buildComparison(prevView, computed);
         if (comparison) self.setData({ comparison: comparison });
       });
@@ -1143,7 +1412,7 @@ definePage({
       timeout: 10000,
       showError: false,
     }).then(function (res) {
-      if (self._unloaded) return;
+      if (self._unloaded || self.data.sessionId !== sessionId) return;
       var raw = (res && res.rawResult) || null;
       var face = raw && raw.faceAnalysis ? raw.faceAnalysis : null;
       if (!face) return;
@@ -1203,6 +1472,14 @@ definePage({
     });
   },
 
+  onGenderMismatchPrimary: function () {
+    if (this.data.genderMismatchFreeRetryUsed) {
+      this.onGenderMismatchContinue();
+      return;
+    }
+    this.onGenderMismatchRetry();
+  },
+
   onGenderMismatchContinue: function () {
     this.acknowledgeGenderMismatch();
     try {
@@ -1218,32 +1495,249 @@ definePage({
 
   onOpenReport: function () {
     var self = this;
-    self.setData({ view: 'report' }, function () {
+    self._tabScrollPositions = {};
+    self.setData({ view: 'report', isStuck: false, backTopVisible: false, detailOpen: false }, function () {
+      self._pageScrollTop = 0;
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
-      if (self.data.activeTab === 'evidence') self.initRadar();
+      self._measureTabsStuckAt();
+      if (self.data.activeTab === 'evidence') self.enterEvidence();
     });
     analytics.track('result_flip', { to: 'report' }, self.data.sessionId);
   },
 
+  onCharacterError: function () {
+    var ticket = this.data.ticket;
+    if (!ticket) return;
+    var fallback = config.ADVISORY_BASE_URL + '/images/character/combination/combination_female.webp';
+    if (ticket.image !== fallback) {
+      this.setData({ 'ticket.image': fallback });
+    } else {
+      this.setData({ characterFailed: true });
+    }
+  },
+
   onBackToCertificate: function () {
-    this.setData({ view: 'cover' }, function () {
+    var self = this;
+    self.setData({ view: 'cover', isStuck: false, backTopVisible: false }, function () {
+      self._pageScrollTop = 0;
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+      self._resetStub();
+      self._measureTicketStage();
+    });
+    analytics.track('result_flip', { to: 'cover' }, self.data.sessionId);
+  },
+
+  _measureTicketStage: function () {
+    var self = this;
+    if (self.data.view !== 'cover') return;
+    var query = wx.createSelectorQuery().in(self);
+    query.select('.rs-ticket').boundingClientRect();
+    query.selectViewport().scrollOffset();
+    query.exec(function (res) {
+      var rect = res && res[0];
+      var offset = res && res[1];
+      if (!rect) return;
+      self._ticketStage = {
+        left: Number(rect.left) || 0,
+        top: (Number(rect.top) || 0) + ((offset && Number(offset.scrollTop)) || 0),
+        width: Number(rect.width) || 0,
+      };
+    });
+  },
+
+  _stubPointFromTouch: function (touch) {
+    var stage = this._ticketStage;
+    if (!stage || !(stage.width > 0)) return null;
+    var scale = stage.width / 420;
+    if (!(scale > 0)) return null;
+    var pageX = typeof touch.pageX === 'number' ? touch.pageX : touch.clientX;
+    var pageY = typeof touch.pageY === 'number' ? touch.pageY : touch.clientY;
+    if (typeof pageX !== 'number' || typeof pageY !== 'number') return null;
+    return {
+      x: (pageX - stage.left) / scale,
+      y: (pageY - stage.top) / scale,
+    };
+  },
+
+  onStubTouchStart: function (e) {
+    if (this.data.view !== 'cover' || this.data.stubTorn) return;
+    var touch = e && e.touches && e.touches[0];
+    if (!touch) return;
+    if (!this._ticketStage || !this._ticketStage.width) this._measureTicketStage();
+    var point = this._stubPointFromTouch(touch);
+    if (!point || point.y < 672) return;
+    var onLeftHalf = point.x < 210;
+    var hingeX = onLeftHalf ? 403 : 17;
+    var sign = onLeftHalf ? -1 : 1;
+    this._stubTouch = {
+      startX: point.x,
+      startY: point.y,
+      hingeX: hingeX,
+      hingeY: 672,
+      sign: sign,
+      a0: Math.atan2(point.y - 672, point.x - hingeX),
+      moved: false,
+      torn: false,
+    };
+    this._lastStubMoveAt = 0;
+    this.setData({
+      stubOrigin: hingeX + 'px 0px',
+      stubDragging: true,
+      stubTorn: false,
+      stubRotate: 0,
+      stubTx: 0,
+      stubTy: 0,
+      stubOpacity: 1,
+    });
+  },
+
+  onStubTouchMove: function (e) {
+    var state = this._stubTouch;
+    if (!state || this.data.view !== 'cover') return;
+    var touch = e && e.touches && e.touches[0];
+    if (!touch) return;
+    var point = this._stubPointFromTouch(touch);
+    if (!point) return;
+    var now = Date.now();
+    if (now - (this._lastStubMoveAt || 0) < 16) return;
+    this._lastStubMoveAt = now;
+    var dxFromStart = point.x - state.startX;
+    var dyFromStart = point.y - state.startY;
+    if (!state.moved && Math.sqrt(dxFromStart * dxFromStart + dyFromStart * dyFromStart) > 6) {
+      state.moved = true;
+    }
+    var raw = Math.atan2(point.y - state.hingeY, point.x - state.hingeX);
+    var delta = Math.atan2(Math.sin(raw - state.a0), Math.cos(raw - state.a0));
+    var limit = 20 * Math.PI / 180;
+    var theta = clamp01(delta * state.sign * 0.75, 0, limit);
+    if (theta >= limit - 0.02) {
+      state.torn = true;
+    }
+    this.setData({
+      stubRotate: (theta * state.sign * 180) / Math.PI,
+      stubTx: Math.max(-10, Math.min(10, dxFromStart * 0.06)),
+    });
+  },
+
+  onStubTouchEnd: function () {
+    var state = this._stubTouch;
+    if (!state) return;
+    this._stubTouch = null;
+    if (this.data.view !== 'cover' || this.data.stubTorn) return;
+    if (!state.moved) {
+      this.setData({ stubDragging: false, stubRotate: 0, stubTx: 0, stubTy: 0 });
+      this.onOpenReport();
+      return;
+    }
+    if (state.torn) {
+      this._tearStub();
+      return;
+    }
+    this.setData({ stubDragging: false, stubRotate: 0, stubTx: 0, stubTy: 0 });
+  },
+
+  onStubTouchCancel: function () {
+    this._stubTouch = null;
+    if (this.data.view !== 'cover' || this.data.stubTorn) return;
+    this.setData({ stubDragging: false, stubRotate: 0, stubTx: 0, stubTy: 0 });
+  },
+
+  _tearStub: function () {
+    var self = this;
+    if (self.data.stubTorn) return;
+    self.setData({
+      stubTorn: true,
+      stubDragging: false,
+      stubTy: 140,
+      stubTx: 10,
+      stubOpacity: 0,
+    });
+    setTimeout(function () {
+      if (self._unloaded || self.data.view !== 'cover') return;
+      self.onOpenReport();
+    }, 240);
+  },
+
+  _resetStub: function () {
+    this.setData({
+      stubOrigin: '403px 0px',
+      stubRotate: 0,
+      stubTx: 0,
+      stubTy: 0,
+      stubOpacity: 1,
+      stubDragging: false,
+      stubTorn: false,
+    });
+  },
+
+  _cleanupPreviewPoster: function () {
+    var path = this._previewPosterPath;
+    this._previewPosterPath = '';
+    if (!path) return;
+    try { wx.getFileSystemManager().unlink({ filePath: path, fail: function () {} }); } catch (e) {}
+  },
+
+  _showPosterPrivacyGuideModal: function () {
+    var isDev = config.ENV === 'dev';
+    wx.showModal({
+      title: '无法保存到相册',
+      content: isDev
+        ? '小程序隐私保护指引尚未完成相册写入授权：请在微信公众平台「设置 → 服务内容声明 → 用户隐私保护指引」声明「相册（仅写入）权限」，同意隐私保护指引后重试。'
+        : '请先同意隐私保护指引并允许「保存到相册」后重试。',
+      showCancel: false,
+      confirmText: '知道了',
     });
   },
 
   onShareCertificate: function () {
     var self = this;
-    if (self.data.posterLoading) return;
-    self.setData({ posterLoading: true });
-    self.downloadServerPoster().then(function (tempFilePath) {
-      if (self._unloaded) return;
-      self.setData({ posterLoading: false });
-      self.saveToAlbum(tempFilePath);
-    }).catch(function (err) {
-      if (self._unloaded) return;
-      self.setData({ posterLoading: false });
-      wx.showToast({ title: (err && err.message) || '证书生成失败', icon: 'none' });
-    });
+    if (self._posterBusy || self.data.posterLoading || self.data.percentileLoading) return;
+    self._posterBusy = true;
+    self._cleanupPreviewPoster();
+    function start() {
+      self.setData({ posterLoading: true, posterError: '' });
+      self.downloadServerPoster().then(function (tempFilePath) {
+        self._posterBusy = false;
+        if (self._unloaded) return;
+        self.setData({ posterLoading: false });
+        self.saveToAlbum(tempFilePath);
+      }).catch(function (err) {
+        self._posterBusy = false;
+        if (self._unloaded) return;
+        var message = (err && err.message) || '证书生成遇到问题，请稍后重试';
+        self.setData({ posterLoading: false, posterError: message });
+        var seq = (self._posterErrorSeq || 0) + 1;
+        self._posterErrorSeq = seq;
+        setTimeout(function () {
+          if (self._unloaded || self._posterErrorSeq !== seq) return;
+          self.setData({ posterError: '' });
+        }, 6000);
+      });
+    }
+    // 保存到相册属于隐私接口：__usePrivacyCheck__ 开启时先完成隐私授权，避免直接 fail
+    if (wx.requirePrivacyAuthorize) {
+      wx.requirePrivacyAuthorize({
+        success: start,
+        fail: function (err) {
+          self._posterBusy = false;
+          if (self._unloaded) return;
+          var rawErr = /** @type {any} */ (err);
+          var errMsg = (rawErr && rawErr.errMsg) || '';
+          if ((rawErr && rawErr.errno === 112) || /privacy agreement|privacy permission|declared/i.test(errMsg)) {
+            self._showPosterPrivacyGuideModal();
+            return;
+          }
+          wx.showToast({ title: '需同意隐私保护指引后才能保存证书', icon: 'none' });
+        },
+      });
+      return;
+    }
+    start();
+  },
+
+  onPosterErrorClose: function () {
+    this._posterErrorSeq = (this._posterErrorSeq || 0) + 1;
+    this.setData({ posterError: '' });
   },
 
   onGift: function () {
@@ -1256,11 +1750,21 @@ definePage({
 
   onGiftStart: function () {
     this.setData({ showGift: false });
-    this.onRequestRetest();
+    // 与会员中心/派系页「开始测肤」一致：回首页后自动触发开始测肤流程（含隐私/订阅/次数校验）
+    try { wx.setStorageSync('mp_home_autostart', '1'); } catch (e) {}
+    wx.reLaunch({
+      url: '/pages/index/index',
+      fail: function () {
+        wx.showToast({ title: '暂时无法进入测肤，请重试', icon: 'none' });
+      },
+    });
   },
 
   downloadServerPoster: function () {
     var self = this;
+    if (!self.data.sessionId) {
+      return Promise.reject(new Error('报告信息缺失，无法生成证书'));
+    }
     var url = config.ADVISORY_BASE_URL.replace(/\/+$/, '') + '/api/advisor/reports/' +
       encodeURIComponent(self.data.sessionId) + '/poster';
     var requestEpoch = auth.getSessionEpoch ? auth.getSessionEpoch() : null;
@@ -1292,23 +1796,40 @@ definePage({
           ),
           data: (function () {
             var user = auth.getUser ? auth.getUser() || {} : {};
+            var computed = self._computed || {};
             return {
               variant: 'qr',
               gender: self._gender === 'male' ? 'male' : 'female',
-              persona: self.data.personaKey || undefined,
-              nickname: user.nickname || undefined,
+              persona: computed.personaKey || self.data.personaKey || undefined,
+              nickname: user.name || user.nickname || undefined,
             };
           })(),
           success: function (res) {
             if (res.statusCode === 401) {
-              var authErr = new Error('登录已过期');
+              var authErr = new Error('登录状态已失效，请重新登录后重试');
               authErr.statusCode = 401;
               authErr.needRefresh = true;
               reject(authErr);
               return;
             }
+            if (res.statusCode === 403) {
+              reject(new Error('页面状态已失效，请刷新后重试'));
+              return;
+            }
+            if (res.statusCode === 404) {
+              reject(new Error('报告不存在或已失效，无法生成证书'));
+              return;
+            }
+            if (res.statusCode === 429) {
+              reject(new Error('操作过于频繁，请稍后再试'));
+              return;
+            }
             if (res.statusCode < 200 || res.statusCode >= 300 || !res.data) {
-              reject(new Error('服务端海报生成失败'));
+              reject(new Error('证书生成遇到问题，请稍后重试'));
+              return;
+            }
+            if (!isJpegArrayBuffer(res.data)) {
+              reject(new Error('证书图片异常，请稍后重试'));
               return;
             }
             var filePath = wx.env.USER_DATA_PATH + '/cert-poster-' + Date.now() + '.jpg';
@@ -1323,7 +1844,7 @@ definePage({
               reject(new Error('海报保存失败'));
             }
           },
-          fail: function () { reject(new Error('海报生成失败，请检查网络')); },
+          fail: function () { reject(new Error('网络异常，证书生成失败，请稍后重试')); },
         });
       });
     }
@@ -1352,15 +1873,33 @@ definePage({
       success: function () {
         cleanup();
         analytics.track('poster_save', {}, self.data.sessionId);
+        analytics.track('result_share', { method: 'image' }, self.data.sessionId);
         wx.showToast({ title: '已保存到相册', icon: 'success' });
       },
       fail: function (err) {
-        var errMsg = (err && err.errMsg) || '';
+        var rawErr = /** @type {any} */ (err);
+        var errMsg = (rawErr && rawErr.errMsg) || '';
+        var errno = rawErr && rawErr.errno;
+        if (errMsg && errMsg.indexOf('cancel') === -1) {
+          console.warn('[ResultPoster] saveImageToPhotosAlbum failed:', errMsg, errno || 0);
+        }
         if (errMsg.indexOf('cancel') > -1) {
           cleanup();
           return;
         }
+        // 隐私授权/隐私指引未声明相册（仅写入）权限（errno 112 或 privacy 相关报错）
+        if (
+          errno === 112 ||
+          errMsg.indexOf('privacy agreement') > -1 ||
+          errMsg.indexOf('privacy permission') > -1 ||
+          errMsg.indexOf('declared in the privacy') > -1
+        ) {
+          cleanup();
+          self._showPosterPrivacyGuideModal();
+          return;
+        }
         if (errMsg.indexOf('auth') > -1 || errMsg.indexOf('deny') > -1 || errMsg.indexOf('permission') > -1) {
+          cleanup();
           wx.showModal({
             title: '需要相册权限',
             content: '请开启「保存到相册」权限后重试',
@@ -1371,8 +1910,30 @@ definePage({
           });
           return;
         }
-        cleanup();
-        wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+        // 其他失败（部分环境/机型不支持直接写入相册、文件异常等）：提供预览兜底，避免只能“保存失败”
+        wx.showModal({
+          title: '保存失败',
+          content: /not support|not found|invalid file|file system/i.test(errMsg)
+            ? '当前环境暂不支持直接保存到相册，是否预览证书图片后长按保存？'
+            : '未能保存到相册，是否预览证书图片后长按保存？',
+          confirmText: '预览证书',
+          cancelText: '取消',
+          success: function (res) {
+            if (res.confirm) {
+              self._previewPosterPath = tempFilePath;
+              wx.previewImage({
+                current: tempFilePath,
+                urls: [tempFilePath],
+                fail: function () {
+                  self._cleanupPreviewPoster();
+                  wx.showToast({ title: '证书预览失败，请稍后重试', icon: 'none' });
+                },
+              });
+              return;
+            }
+            cleanup();
+          },
+        });
       },
     });
   },
@@ -1381,13 +1942,94 @@ definePage({
   // 报告 Tab
   // --------------------------------------------------------------------------
 
+  onPageScroll: function (e) {
+    var scrollTop = (e && e.scrollTop) || 0;
+    this._pageScrollTop = scrollTop;
+    if (this.data.view !== 'report') return;
+    var patch = {};
+    var visible = scrollTop > 300;
+    if (visible !== this.data.backTopVisible) patch.backTopVisible = visible;
+    if (typeof this._tabsStuckAt === 'number') {
+      var stuck = scrollTop >= this._tabsStuckAt - 0.5;
+      if (stuck !== this.data.isStuck) patch.isStuck = stuck;
+    }
+    if (patch.backTopVisible !== undefined || patch.isStuck !== undefined) this.setData(patch);
+  },
+
+  onScrollToTop: function () {
+    wx.pageScrollTo({ scrollTop: 0, duration: 300 });
+  },
+
+  _measureTabsStuckAt: function () {
+    var self = this;
+    if (self.data.view !== 'report') return;
+    var query = wx.createSelectorQuery().in(self);
+    query.select('.rs-rh').boundingClientRect();
+    query.selectViewport().scrollOffset();
+    query.exec(function (res) {
+      var rect = res && res[0];
+      var offset = res && res[1];
+      if (!rect) return;
+      var scrollTop = (offset && Number(offset.scrollTop)) || 0;
+      self._tabsStuckAt = (Number(rect.top) || 0) + scrollTop + (Number(rect.height) || 0) + 8 - self.data.contentTop;
+      var current = self._pageScrollTop || 0;
+      var stuck = current >= self._tabsStuckAt - 0.5;
+      var visible = current > 300;
+      if (stuck !== self.data.isStuck || visible !== self.data.backTopVisible) {
+        self.setData({ isStuck: stuck, backTopVisible: visible });
+      }
+    });
+  },
+
+  _switchTab: function (id) {
+    var self = this;
+    if (!id || id === self.data.activeTab) return;
+    var tabs = self.data.tabs || [];
+    var label = tabLabelFor(tabs, id);
+    if (!label) return;
+    if (!self._tabScrollPositions) self._tabScrollPositions = {};
+    self._tabScrollPositions[self.data.activeTab] = self._pageScrollTop || 0;
+    var targetTop = self._tabScrollPositions[id] || 0;
+    rememberTab(self.data.sessionId, id);
+    var patch = {
+      activeTab: id,
+      panelTitle: label,
+      isStuck: false,
+    };
+    if (id !== 'conclusion') patch.safetyOpen = false;
+    self.setData(patch, function () {
+      self._pageScrollTop = targetTop;
+      wx.pageScrollTo({ scrollTop: targetTop, duration: 0 });
+      self._measureTabsStuckAt();
+      if (id === 'evidence') self.enterEvidence();
+    });
+  },
+
   onTabChange: function (e) {
     var id = e.currentTarget.dataset.id;
-    if (!id || id === this.data.activeTab) return;
+    this._switchTab(id);
+  },
+
+  enterEvidence: function () {
     var self = this;
-    self.setData({ activeTab: id }, function () {
-      if (id === 'evidence') self.initRadar();
-    });
+    var computed = self._computed;
+    if (!computed) return;
+    if (!self._autoExpandedDim) {
+      self._autoExpandedDim = true;
+      var scored = (computed.dimensionRows || []).filter(function (row) {
+        return typeof row.score === 'number';
+      });
+      var expandKey = self.data.expandedDim;
+      if (scored.length > 0) {
+        var lowest = scored.slice().sort(function (a, b) { return a.score - b.score; })[0];
+        if (lowest) expandKey = lowest.key;
+      }
+      if (expandKey !== self.data.expandedDim) {
+        self.setData({ expandedDim: expandKey }, function () { self.initRadar(); });
+        return;
+      }
+    }
+    self.initRadar();
   },
 
   initRadar: function () {
@@ -1408,69 +2050,212 @@ definePage({
           width: Number(width) || RADAR_SIZE,
           height: Number(height) || RADAR_SIZE,
         };
-        var size = Math.min(width || RADAR_SIZE, height || RADAR_SIZE) || RADAR_SIZE;
         var win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
         var points = radar.drawRadar(
           node,
-          size,
+          width || RADAR_SIZE,
+          height || RADAR_SIZE,
           win.pixelRatio || 2,
           self._computed.radarData,
-          self._computed.overallScore
+          self.data.expandedDim
         );
         self._radarPoints = Array.isArray(points) ? points : [];
       });
   },
 
+  scrollToDimRow: function (key) {
+    var self = this;
+    if (!key) return;
+    wx.createSelectorQuery().in(self)
+      .select('#dim-row-' + key)
+      .boundingClientRect()
+      .selectViewport()
+      .scrollOffset()
+      .exec(function (res) {
+        var rect = res && res[0];
+        var offset = res && res[1];
+        if (!rect) return;
+        var win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+        var winH = (win && win.windowHeight) || 667;
+        var scrollTop = (offset && Number(offset.scrollTop)) || 0;
+        var target = rect.top + scrollTop - winH / 2 + rect.height / 2;
+        wx.pageScrollTo({ scrollTop: target < 0 ? 0 : target, duration: 200 });
+      });
+  },
+
   onRadarTap: function (e) {
     if (!this._radarPoints || !this._radarPoints.length) return;
+    var self = this;
     var touch = e && e.touches && e.touches[0];
     var detail = (e && e.detail) || {};
-    var x = 0;
-    var y = 0;
-    if (touch && typeof touch.x === 'number') {
-      x = touch.x;
-      y = touch.y;
-    } else if (touch && typeof touch.pageX === 'number') {
-      x = touch.pageX - ((this._radarRect && this._radarRect.left) || 0);
-      y = touch.pageY - ((this._radarRect && this._radarRect.top) || 0);
-    } else if (typeof detail.x === 'number') {
-      x = detail.x - ((this._radarRect && this._radarRect.left) || 0);
-      y = detail.y - ((this._radarRect && this._radarRect.top) || 0);
-    } else {
-      return;
+    var candidates = [];
+    // 画布触摸事件可能直接给画布局部坐标 x/y
+    if (touch && typeof touch.x === 'number' && typeof touch.y === 'number') {
+      candidates.push({ x: touch.x, y: touch.y });
     }
-    var nearest = null;
-    var bestDist = 28;
-    for (var i = 0; i < this._radarPoints.length; i++) {
-      var point = this._radarPoints[i];
-      if (!point) continue;
-      var dx = x - point.x;
-      var dy = y - point.y;
-      var dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= bestDist) {
-        bestDist = dist;
-        nearest = point;
-      }
-    }
-    if (!nearest) return;
-    var radarData = (this._computed && this._computed.radarData) || [];
-    var item = radarData[nearest.index];
-    if (!item || !item.key) return;
-    this.setData({ expandedDim: this.data.expandedDim === item.key ? '' : item.key });
+    wx.createSelectorQuery().in(self)
+      .select('#radarCanvas')
+      .boundingClientRect()
+      .selectViewport()
+      .scrollOffset()
+      .exec(function (res) {
+        if (self._unloaded || self.data.activeTab !== 'evidence') return;
+        var rect = res && res[0];
+        var offset = res && res[1];
+        if (!rect) return;
+        var scrollTop = (offset && Number(offset.scrollTop)) || 0;
+        if (touch) {
+          if (typeof touch.clientX === 'number' && typeof touch.clientY === 'number') {
+            candidates.push({ x: touch.clientX - rect.left, y: touch.clientY - rect.top });
+          }
+          if (typeof touch.pageX === 'number' && typeof touch.pageY === 'number') {
+            candidates.push({ x: touch.pageX - rect.left, y: touch.pageY - (rect.top + scrollTop) });
+          }
+        }
+        if (typeof detail.x === 'number' && typeof detail.y === 'number') {
+          // tap detail 的坐标系在不同基础库/机型上可能是画布局部、页面或视口坐标，各口径都尝试匹配
+          candidates.push({ x: detail.x, y: detail.y });
+          candidates.push({ x: detail.x - rect.left, y: detail.y - (rect.top + scrollTop) });
+          candidates.push({ x: detail.x - rect.left, y: detail.y - rect.top });
+        }
+        var nearest = null;
+        var bestDist = 20;
+        for (var c = 0; c < candidates.length; c++) {
+          var cand = candidates[c];
+          for (var i = 0; i < self._radarPoints.length; i++) {
+            var point = self._radarPoints[i];
+            if (!point) continue;
+            var dx = cand.x - point.x;
+            var dy = cand.y - point.y;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= bestDist) {
+              bestDist = dist;
+              nearest = point;
+            }
+          }
+        }
+        if (!nearest) return;
+        var radarData = (self._computed && self._computed.radarData) || [];
+        var item = radarData[nearest.index];
+        if (!item || !item.key) return;
+        var nextKey = self.data.expandedDim === item.key ? '' : item.key;
+        self.setData({ expandedDim: nextKey }, function () {
+          if (self.data.activeTab === 'evidence') self.initRadar();
+          if (nextKey) self.scrollToDimRow(nextKey);
+        });
+      });
   },
 
   onToggleDimension: function (e) {
     var key = e.currentTarget.dataset.key;
-    this.setData({ expandedDim: this.data.expandedDim === key ? '' : key });
+    var self = this;
+    var nextKey = self.data.expandedDim === key ? '' : key;
+    self.setData({ expandedDim: nextKey }, function () {
+      if (self.data.activeTab === 'evidence') self.initRadar();
+    });
   },
 
   onToggleIssue: function (e) {
     var index = Number(e.currentTarget.dataset.index);
-    this.setData({ expandedIssue: this.data.expandedIssue === index ? -1 : index });
+    if (this.data.expandedIssue === index) {
+      this.setData({ expandedIssue: -1 });
+      return;
+    }
+    this.setData({ expandedIssue: index, issueDetailTab: 'plan' });
+  },
+
+  onIssueDetailTab: function (e) {
+    var tab = e.currentTarget.dataset.tab;
+    if (!tab) return;
+    this.setData({ issueDetailTab: tab });
+  },
+
+  onToggleSummary: function (e) {
+    var key = e.currentTarget.dataset.key;
+    if (!key) return;
+    var current = this.data.summaryExpanded || { overview: false, topIssue: false, nextStep: false };
+    var patch = {};
+    patch['summaryExpanded.' + key] = !current[key];
+    this.setData(patch);
+  },
+
+  onDismissValidation: function () {
+    var self = this;
+    var sessionId = this.data.sessionId;
+    this.setData({ validationDismissed: true }, function () {
+      self._measureTabsStuckAt();
+    });
+    if (!sessionId) return;
+    try { wx.setStorageSync(VALIDATION_DISMISS_PREFIX + sessionId, true); } catch (e) {}
   },
 
   onToggleSafety: function () {
     this.setData({ safetyOpen: !this.data.safetyOpen });
+  },
+
+  // 底部弹层支持沿标题栏下滑关闭（与 H5 ResponsiveDialog 手势一致）
+  onSheetTouchStart: function (e) {
+    var sheet = e.currentTarget.dataset.sheet;
+    if (!sheet) return;
+    if (sheet === 'reason' && this.data.reasonSubmitting) return;
+    if (sheet === 'retest' && this._retesting) return;
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+    var now = Date.now();
+    this._sheetDrag = {
+      sheet: sheet,
+      startY: touch.clientY,
+      lastY: touch.clientY,
+      lastT: now,
+      velocity: 0,
+      dy: 0,
+      active: false,
+    };
+    this._sheetDragMoveAt = 0;
+  },
+
+  onSheetTouchMove: function (e) {
+    var drag = this._sheetDrag;
+    if (!drag) return;
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+    var now = Date.now();
+    var dt = Math.max(1, now - drag.lastT);
+    var instant = (touch.clientY - drag.lastY) / dt;
+    drag.velocity = drag.velocity * 0.55 + instant * 0.45;
+    drag.lastY = touch.clientY;
+    drag.lastT = now;
+    var dy = touch.clientY - drag.startY;
+    if (dy < 0) dy = 0;
+    if (!drag.active && dy > 4) drag.active = true;
+    drag.dy = dy;
+    if (!drag.active) return;
+    if (now - (this._sheetDragMoveAt || 0) < 16) return;
+    this._sheetDragMoveAt = now;
+    this.setData({ sheetDragY: Math.round(dy), sheetDragging: true });
+  },
+
+  onSheetTouchEnd: function () {
+    var drag = this._sheetDrag;
+    this._sheetDrag = null;
+    if (!drag) return;
+    var now = Date.now();
+    this.setData({ sheetDragY: 0, sheetDragging: false });
+    if (!drag.active) return;
+    var velocity = drag.velocity * 1000;
+    var recentMove = now - drag.lastT < 120;
+    var shouldClose = drag.dy >= 100 || (recentMove && velocity > 600 && drag.dy > 4);
+    if (!shouldClose) return;
+    if (drag.sheet === 'reason') this.onReasonCancel();
+    else if (drag.sheet === 'gift') this.onCloseGift();
+    else if (drag.sheet === 'gender') this.onGenderMismatchContinue();
+    else if (drag.sheet === 'retest') this.onRetestCancel();
+  },
+
+  onSheetTouchCancel: function () {
+    this._sheetDrag = null;
+    if (!this.data.sheetDragging && !this.data.sheetDragY) return;
+    this.setData({ sheetDragY: 0, sheetDragging: false });
   },
 
   onToggleUsage: function (e) {
@@ -1487,13 +2272,41 @@ definePage({
   },
 
   onViewAllProducts: function () {
-    var self = this;
-    self.setData({ activeTab: 'products' }, function () {
-      wx.pageScrollTo({ scrollTop: 0, duration: 0 });
-    });
+    this._switchTab('products');
   },
 
   onAddRetestReminder: function () {
+    var report = this.data.report || {};
+    var analyzedAt = report.analyzedAt || '';
+    var base = analyzedAt ? new Date(analyzedAt) : new Date();
+    if (isNaN(base.getTime())) base = new Date();
+    var target = new Date(base.getTime() + 28 * 24 * 60 * 60 * 1000);
+    var start = new Date(target.getFullYear(), target.getMonth(), target.getDate(), 10, 0, 0);
+    var focus = report.retestFocusText || '';
+    var descriptionLines = ['肌智派建议：同一光线、素颜拍摄，28 天后复测对比更可靠。'];
+    if (focus) descriptionLines.push('复测重点：' + focus + '。');
+    descriptionLines.push('本提醒由 AI 测肤报告生成，仅供日常护理参考，不构成医疗诊断。');
+    var description = descriptionLines.join('\n');
+    if (wx.addPhoneCalendar) {
+      var startTs = Math.floor(start.getTime() / 1000);
+      wx.addPhoneCalendar({
+        title: '肌智派复测提醒',
+        startTime: startTs,
+        endTime: startTs + 1800,
+        description: description,
+        alarm: true,
+        alarmOffset: 1800,
+        success: function () {
+          wx.showToast({ title: '已添加到日历', icon: 'success' });
+        },
+        fail: function (err) {
+          var msg = (err && err.errMsg) || '';
+          if (msg.indexOf('cancel') > -1 || msg.indexOf('deny') > -1) return;
+          wx.showToast({ title: '添加到日历失败，请稍后重试', icon: 'none' });
+        },
+      });
+      return;
+    }
     var retestTemplate = (config.SUBSCRIBE_TEMPLATES && config.SUBSCRIBE_TEMPLATES.RETEST_REMINDER) || '';
     subscribe.requestSubscription(function (res) {
       if (!res) {
@@ -1527,15 +2340,46 @@ definePage({
       if (String(products[i].id) === String(id)) { product = products[i]; break; }
     }
     if (!product) return;
+    analytics.track('product_click', {
+      productId: product.id,
+      productName: product.name,
+    }, this.data.sessionId);
     analytics.track('product_detail_open', {
       productId: product.id,
       productName: product.name,
     }, this.data.sessionId);
-    this.setData({ detailOpen: true, detailProduct: product });
+    this.setData({ detailOpen: true, detailProduct: product, detailImageIndex: 0 });
   },
 
   onCloseDetail: function () {
-    this.setData({ detailOpen: false, detailProduct: null });
+    this.setData({ detailOpen: false, detailProduct: null, detailImageIndex: 0 });
+  },
+
+  onDetailSwiperChange: function (e) {
+    var index = e && e.detail ? Number(e.detail.current) : 0;
+    if (!isNaN(index)) this.setData({ detailImageIndex: index });
+  },
+
+  onDetailPrevImage: function () {
+    var product = this.data.detailProduct;
+    if (!product || !product.galleryImages || product.galleryImages.length < 2) return;
+    var len = product.galleryImages.length;
+    var next = (this.data.detailImageIndex - 1 + len) % len;
+    this.setData({ detailImageIndex: next });
+  },
+
+  onDetailNextImage: function () {
+    var product = this.data.detailProduct;
+    if (!product || !product.galleryImages || product.galleryImages.length < 2) return;
+    var len = product.galleryImages.length;
+    var next = (this.data.detailImageIndex + 1) % len;
+    this.setData({ detailImageIndex: next });
+  },
+
+  onDetailSetImage: function (e) {
+    var index = Number(e.currentTarget.dataset.index);
+    if (isNaN(index)) return;
+    this.setData({ detailImageIndex: index });
   },
 
   onCopySearchKeyword: function () {
@@ -1553,9 +2397,14 @@ definePage({
   onBuyOption: function (e) {
     var dataset = e.currentTarget.dataset || {};
     var kind = dataset.kind;
+    var detail = this.data.detailProduct || {};
     analytics.track('purchase_click', {
       kind: kind,
       platform: dataset.platform,
+      platformKey: dataset.platformKey || '',
+      productId: detail.id,
+      productName: detail.name,
+      url: dataset.url || '',
     }, this.data.sessionId);
 
     if (kind === 'shop-short-link' || kind === 'mini-program-short-link') {
@@ -1642,7 +2491,7 @@ definePage({
     var self = this;
     if (!self.data.sessionId || self.data.feedbackPending) return;
     var opts = options || {};
-    self.setData({ feedbackPending: true });
+    self.setData({ feedbackPending: true, feedbackPendingVerdict: verdict });
     var data = { targetType: 'report', targetKey: 'report', verdict: verdict };
     if (note) data.note = note;
     request({
@@ -1652,7 +2501,7 @@ definePage({
       showError: false,
       data: data,
     }).then(function () {
-      var patch = { feedbackPending: false, feedbackVerdict: verdict };
+      var patch = { feedbackPending: false, feedbackPendingVerdict: '', feedbackVerdict: verdict };
       if (opts.openReason) {
         patch.reasonOpen = true;
         patch.reasonSelected = '';
@@ -1661,13 +2510,9 @@ definePage({
       self.setData(patch);
       self.persistFeedbackVerdict(verdict);
       analytics.track('feedback_submit', { targetType: 'report', verdict: verdict }, self.data.sessionId);
-      if (verdict === 'inaccurate' && !opts.openReason && !note) {
-        wx.showToast({ title: '感谢反馈', icon: 'success' });
-      } else if (verdict !== 'inaccurate') {
-        wx.showToast({ title: '感谢反馈', icon: 'success' });
-      }
+      wx.showToast({ title: '感谢反馈', icon: 'success' });
     }).catch(function (err) {
-      self.setData({ feedbackPending: false });
+      self.setData({ feedbackPending: false, feedbackPendingVerdict: '' });
       wx.showToast({ title: (err && err.message) || '提交失败，请稍后重试', icon: 'none' });
     });
   },
@@ -1742,7 +2587,12 @@ definePage({
   },
 
   onGoMembership: function () {
-    wx.switchTab({ url: '/pages/profile/profile' });
+    wx.navigateTo({
+      url: '/pages/membership/membership',
+      fail: function () {
+        wx.switchTab({ url: '/pages/profile/profile' });
+      },
+    });
   },
 
   onGoDiary: function () {
@@ -1869,6 +2719,7 @@ definePage({
 
   onUnload: function () {
     this._unloaded = true;
+    this._cleanupPreviewPoster();
   },
 
   onShareAppMessage: function () {

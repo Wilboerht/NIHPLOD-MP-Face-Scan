@@ -608,3 +608,138 @@
   font-size: 14px;
   color: var(--brand-ink-soft);
 }
+
+/* 服务确认与授权：全屏确认页 */
+.consent-screen {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 600;
+  display: flex;
+  flex-direction: column;
+  background: var(--brand-dialog);
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
+  box-sizing: border-box;
+}
+
+.consent-screen-top {
+  flex-shrink: 0;
+  background: var(--brand-dialog);
+  box-sizing: content-box;
+}
+
+.consent-screen-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+}
+
+.consent-screen-title {
+  max-width: calc(100% - 150px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-regular);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: 0.04em;
+  color: var(--brand-charcoal);
+}
+
+.consent-screen-scroll {
+  flex: 1;
+  width: 100%;
+  height: 0;
+  min-height: 0;
+}
+
+.consent-screen-content {
+  padding: 6px 24px 24px;
+  box-sizing: border-box;
+}
+
+.consent-screen-sub {
+  margin: 0 0 16px;
+  text-align: center;
+  font-family: var(--font-light);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--brand-ink-soft);
+}
+
+.consent-screen-content .consent-hero {
+  margin: 4px 0 18px;
+}
+
+.consent-screen-content .consent-hero-icon {
+  width: 44px;
+  height: 44px;
+}
+
+.consent-screen-content .consent-card {
+  margin-bottom: 12px;
+}
+
+.consent-screen-footer {
+  flex-shrink: 0;
+  padding: 12px 24px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(220, 216, 206, 0.6);
+  background: var(--brand-dialog);
+  box-sizing: border-box;
+}
+
+.consent-screen-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.consent-screen-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--brand-selected);
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.consent-screen-primary-disabled {
+  opacity: 0.55;
+}
+
+.consent-screen-primary-hover {
+  opacity: 0.85;
+}
+
+.consent-screen-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border: 1px solid rgba(220, 216, 206, 0.7);
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.6);
+  font-family: var(--font-regular);
+  font-size: 13.5px;
+  line-height: 1;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+  white-space: nowrap;
+}

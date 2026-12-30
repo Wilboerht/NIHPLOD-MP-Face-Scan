@@ -41,11 +41,12 @@ module.exports = {
   //   REPORT_READY    报告完成通知（公共模板库「检测报告生成提醒」：thing1=服务名称 / thing2=温馨提示 / time3=完结时间）
   //   RETEST_REMINDER 复测提醒（公共模板库「打卡提醒」：thing1=活动名称 / thing2=温馨提示 / time3=提醒时间；
   //                   与报告完成同一次授权弹窗一起勾选；发送侧：官网 cron 每日扫描「上次测肤满 28 天」用户）
-  // 当前仅启用「报告完成通知」与「定期复测提醒」两个核心服务通知；
+  //   ADVISOR_REPLY   人工顾问回复通知（需与主站 MP_ADVISOR_TEMPLATE_REPLY 配置同一模板才生效；留空跳过）
   // 生命周期回顾/产品建议/反馈邀请/换季推荐暂不启用，后续有运营计划再申请并补充模板。
   SUBSCRIBE_TEMPLATES: {
     REPORT_READY: 'BMlKM4BcD4loHeWmHiT1ktvK3sugpDQaQNm2cLAZocI',
     RETEST_REMINDER: 'eWR6LRZzF8sgcxkxCbqgHbtWVnbBlfzpSi8lVLQ6tZ8',
+    ADVISOR_REPLY: '',
   },
 
   // 隐私协议版本：与子站当前 CONSENT_VERSION 保持一致

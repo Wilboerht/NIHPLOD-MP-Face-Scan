@@ -313,3 +313,5 @@
 .nt-hover {
   opacity: 0.82;
 }
+
+.nt-row-locked { opacity: 0.6; }

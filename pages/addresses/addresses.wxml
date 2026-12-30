@@ -145,10 +145,11 @@
               aria-role="button"
             >确认删除</view>
             <view
-              class="addr-mini-btn"
+              class="addr-mini-btn {{deleting ? 'addr-btn-disabled' : ''}}"
               bindtap="onDeleteCancel"
-              hover-class="addr-hover"
+              hover-class="{{deleting ? '' : 'addr-hover'}}"
               aria-role="button"
+              aria-disabled="{{deleting}}"
             >取消</view>
           </view>
           <view wx:else class="addr-card-actions">

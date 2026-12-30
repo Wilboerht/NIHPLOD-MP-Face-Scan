@@ -1,6 +1,6 @@
 <view class="pf-page">
   <site-header
-    mode="flow"
+    mode="profile"
     title="个人中心"
     show-exit="{{false}}"
     intercept-tab-nav="{{false}}"

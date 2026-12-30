@@ -2368,3 +2368,124 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+
+.ai-notice-link {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--brand-primary);
+  text-decoration: underline;
+}
+
+.expired-image-tip {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(220, 216, 206, 0.35);
+  font-family: var(--font-regular);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+}
+
+.msg-row.mine .expired-image-tip {
+  align-self: flex-end;
+}
+
+.csat-card {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid rgba(220, 216, 206, 0.45);
+  background: var(--brand-surface);
+  box-sizing: border-box;
+}
+
+.csat-title {
+  font-family: var(--font-medium);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--brand-charcoal);
+}
+
+.csat-stars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.csat-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(220, 216, 206, 0.85);
+  border-radius: 999px;
+  background: rgba(244, 241, 231, 0.6);
+  font-family: var(--font-regular);
+  font-size: 13px;
+  color: var(--brand-ink-soft);
+  box-sizing: border-box;
+}
+
+.csat-star.active {
+  border-color: var(--brand-charcoal);
+  background: var(--brand-charcoal);
+  color: #FFFFFF;
+}
+
+.csat-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 19px;
+  background: rgba(244, 241, 231, 0.78);
+  font-family: var(--font-regular);
+  font-size: 13px;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.csat-card .csat-submit {
+  width: 100%;
+  height: 40px;
+  line-height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  font-family: var(--font-medium);
+  font-size: 13px;
+  font-weight: 400;
+  color: #FFFFFF;
+  box-sizing: border-box;
+}
+
+.csat-card .csat-submit::after {
+  border: none;
+}
+
+.csat-card .csat-submit[disabled] {
+  opacity: 0.45;
+  color: #FFFFFF;
+}
+
+.advisor-consent-direct {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid rgba(220, 216, 206, 0.85);
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.7);
+  font-family: var(--font-medium);
+  font-size: 13px;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}

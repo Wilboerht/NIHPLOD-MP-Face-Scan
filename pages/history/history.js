@@ -99,10 +99,14 @@ definePage({
     totalPages: 1,
     hasMore: true,
     loadingMore: false,
+    loadMoreError: '',
   },
 
   onLoad: function () {
     this._loaded = false;
+    this._unloaded = false;
+    this._detailNavigating = false;
+    this._askNavigating = false;
     this._fetchSeq = 0;
     this._refreshing = false;
     var metrics = navMetrics.getNavMetrics();
@@ -135,14 +139,19 @@ definePage({
     if (this._loaded) this._needsRefresh = true;
   },
 
+  onUnload: function () {
+    this._unloaded = true;
+    this._fetchSeq += 1;
+  },
+
   fetchHistory: function (page, options) {
     var self = this;
     var isFirst = page === 1;
     var silent = !!(options && options.silent);
     var seq = ++self._fetchSeq;
     if (isFirst) self._refreshing = silent;
-    if (isFirst && !silent) self.setData({ loading: true, loadError: '', authExpired: false });
-    else if (!isFirst) self.setData({ loadingMore: true });
+    if (isFirst && !silent) self.setData({ loading: true, loadError: '', loadMoreError: '', authExpired: false });
+    else if (!isFirst) self.setData({ loadingMore: true, loadMoreError: '' });
 
     var url = '/api/advisor/history?page=' + page + '&limit=' + PAGE_SIZE + '&lite=1&view=1';
     if (!isFirst && self._lastCompletedAt) {
@@ -155,7 +164,7 @@ definePage({
       method: 'GET',
       showError: false,
     }).then(function (res) {
-      if (seq !== self._fetchSeq) return;
+      if (seq !== self._fetchSeq || self._unloaded) return;
       var items = (res.history || []).map(function (s) {
         var v = s.view || {};
         var ar = s.analysisResult || {};
@@ -238,6 +247,7 @@ definePage({
       self.setData({
         loading: false,
         loadingMore: false,
+        loadMoreError: '',
         loadError: '',
         authExpired: false,
         list: merged,
@@ -248,23 +258,33 @@ definePage({
         hasMore: total !== null ? merged.length < total : items.length >= PAGE_SIZE,
       });
     }).catch(function (err) {
-      if (seq !== self._fetchSeq) return;
+      if (seq !== self._fetchSeq || self._unloaded) return;
       self._refreshing = false;
       if (err && err.statusCode === 401) {
         self.setData({ loading: false, loadingMore: false, authExpired: true });
         return;
       }
-      self.setData({
-        loading: false,
-        loadingMore: false,
-        loadError: isFirst && !silent ? (err.message || '加载失败，请重试') : self.data.loadError,
-      });
+      var message = (err && err.message) || '加载失败，请重试';
+      if (isFirst && !silent) {
+        self.setData({ loading: false, loadingMore: false, loadError: message });
+        return;
+      }
+      if (isFirst && silent) {
+        self.setData({ loading: false, loadingMore: false });
+        if (!self.data.authExpired) wx.showToast({ title: '刷新失败，请稍后重试', icon: 'none' });
+        return;
+      }
+      self.setData({ loading: false, loadingMore: false, loadMoreError: message });
     });
   },
 
   onLoadMore: function () {
     if (this.data.loading || this.data.loadingMore || this._refreshing) return;
-    if (!this.data.hasMore || !this._lastCompletedAt) return;
+    if (!this.data.hasMore) return;
+    if (!this._lastCompletedAt) {
+      this.setData({ loadMoreError: '暂时无法加载更多，请稍后重试' });
+      return;
+    }
     this.fetchHistory(this.data.page + 1);
   },
 
@@ -285,8 +305,18 @@ definePage({
   },
 
   onItemTap: function (e) {
-    var sessionId = e.currentTarget.dataset.sessionId;
-    wx.navigateTo({ url: '/pages/result/result?sessionId=' + sessionId + '&view=report' });
+    var self = this;
+    if (this._detailNavigating || !e.currentTarget.dataset.sessionId) return;
+    this._detailNavigating = true;
+    wx.navigateTo({
+      url: '/pages/result/result?sessionId=' + e.currentTarget.dataset.sessionId + '&view=report',
+      fail: function () {
+        wx.showToast({ title: '打开报告失败，请重试', icon: 'none' });
+      },
+      complete: function () {
+        setTimeout(function () { self._detailNavigating = false; }, 300);
+      },
+    });
   },
 
   onBack: function () {
@@ -302,12 +332,24 @@ definePage({
   },
 
   onGoQuestionnaire: function () {
+    var self = this;
+    if (this._askNavigating) return;
     if (!getApp().hasPrivacyConsentForCurrentUser || !getApp().hasPrivacyConsentForCurrentUser()) {
       wx.reLaunch({ url: '/pages/index/index' });
       return;
     }
+    this._askNavigating = true;
     subscribe.requestSubscription(function () {
-      wx.navigateTo({ url: '/pages/questionnaire/questionnaire' });
+      if (self._unloaded) return;
+      wx.navigateTo({
+        url: '/pages/questionnaire/questionnaire',
+        fail: function () {
+          wx.showToast({ title: '暂时无法进入测试，请重试', icon: 'none' });
+        },
+        complete: function () {
+          setTimeout(function () { self._askNavigating = false; }, 300);
+        },
+      });
     });
   },
 

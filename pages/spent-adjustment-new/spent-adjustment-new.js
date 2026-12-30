@@ -53,6 +53,7 @@ definePage({
     assetBase: config.ADVISORY_BASE_URL,
     loading: true,
     sessionError: '',
+    checkError: false,
     pendingBlocked: false,
     channelOptions: CHANNEL_OPTIONS.map(function (o) { return o.label; }),
     channelIndex: 0,
@@ -73,30 +74,64 @@ definePage({
   },
 
   onLoad: function () {
+    this._unloaded = false;
+    this._checkedOnce = false;
+    this._checkSeq = 0;
+    this._redirectTimer = null;
     this.setData({ today: util.clientDateStr(new Date()) });
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    this._checkSeq += 1;
+    if (this._redirectTimer) {
+      clearTimeout(this._redirectTimer);
+      this._redirectTimer = null;
+    }
   },
 
   onShow: function () {
     if (!auth.isLoggedIn()) {
-      this.setData({ loading: false, sessionError: '请先登录后提交补录申请' });
+      this.setData({ loading: false, sessionError: '请先登录后提交补录申请', checkError: false });
       return;
     }
-    this.setData({ loading: false, sessionError: '' });
+    this.setData({ sessionError: '' });
+    this.checkPending({ silent: this._checkedOnce });
+  },
+
+  onRetryCheck: function () {
+    if (this.data.loading) return;
     this.checkPending();
   },
 
-  checkPending: function () {
+  checkPending: function (options) {
     var self = this;
+    var silent = !!(options && options.silent) && this._checkedOnce;
+    var seq = ++this._checkSeq;
+    if (!silent) this.setData({ loading: true, checkError: false });
     request({
       base: 'official',
       url: '/api/oauth/spent-adjustments',
       method: 'GET',
       showError: false,
     }).then(function (res) {
+      if (self._unloaded || seq !== self._checkSeq) return;
       var data = (res && res.data) || {};
       var blocked = typeof data.canSubmit === 'boolean' ? !data.canSubmit : false;
-      self.setData({ pendingBlocked: blocked });
-    }).catch(function () {});
+      self._checkedOnce = true;
+      if (self.data.saving) {
+        if (!silent) self.setData({ loading: false, checkError: false });
+        return;
+      }
+      self.setData({ loading: false, checkError: false, pendingBlocked: blocked });
+    }).catch(function () {
+      if (self._unloaded || seq !== self._checkSeq) return;
+      if (silent) {
+        if (!self.data.saving) wx.showToast({ title: '资格状态刷新失败，请稍后重试', icon: 'none' });
+        return;
+      }
+      self.setData({ loading: false, checkError: true });
+    });
   },
 
   onGoLogin: function () {
@@ -104,7 +139,13 @@ definePage({
   },
 
   onGoHistory: function () {
-    wx.redirectTo({ url: '/pages/spent-adjustments/spent-adjustments' });
+    if (this.data.saving || this.data.uploading) return;
+    wx.redirectTo({
+      url: '/pages/spent-adjustments/spent-adjustments',
+      fail: function () {
+        wx.showToast({ title: '页面跳转失败，请重试', icon: 'none' });
+      },
+    });
   },
 
   onChannelChange: function (e) {
@@ -159,31 +200,39 @@ definePage({
         if (!files.length) return;
         self.uploadFiles(files.map(function (f) { return f.tempFilePath; }).filter(Boolean));
       },
-      fail: function () {},
+      fail: function (err) {
+        var msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') !== -1) return;
+        wx.showToast({ title: '选择图片失败，请重试', icon: 'none' });
+      },
     });
   },
 
   uploadFiles: function (paths) {
     var self = this;
-    if (!paths.length) return;
+    if (!paths.length || self.data.uploading) return;
     self.setData({ uploading: true, error: '' });
     var images = self.data.images.slice();
     var index = 0;
     function next() {
+      if (self._unloaded) return;
       if (index >= paths.length) {
-        self.setData({ uploading: false, images: images });
+        self.setData({ uploading: false });
         return;
       }
       var path = paths[index++];
       uploadMod.uploadSpentProof(path).then(function (data) {
+        if (self._unloaded) return;
         var raw = data && typeof data.url === 'string' ? data.url : '';
         if (!raw) throw new Error('凭证上传失败，请重试');
         return secureImage.resolveSpentProofImage(raw).then(function (display) {
+          if (self._unloaded) return;
           images.push({ raw: raw, display: display || '', failed: !display });
           self.setData({ images: images.slice() });
           next();
         });
       }).catch(function (err) {
+        if (self._unloaded) return;
         self.setData({
           uploading: false,
           error: (err && err.message) || '凭证上传失败，请重试',
@@ -194,6 +243,7 @@ definePage({
   },
 
   onRemoveImage: function (e) {
+    if (this.data.uploading || this.data.saving) return;
     var index = Number(e.currentTarget.dataset.index);
     var images = this.data.images.slice();
     if (index >= 0 && index < images.length) {
@@ -210,7 +260,7 @@ definePage({
 
   onSubmit: function () {
     var self = this;
-    if (self.data.saving || self.data.uploading) return;
+    if (self.data.saving || self.data.uploading || self.data.loading || self.data.checkError) return;
     if (!auth.isLoggedIn()) {
       self.setData({ sessionError: '请先登录后提交补录申请' });
       return;
@@ -259,20 +309,52 @@ definePage({
       showError: false,
       data: payload,
     }).then(function (res) {
-      self.setData({ saving: false });
+      if (self._unloaded) return;
       if (res && res.success === false) {
-        throw new Error((res.error && res.error.message) || '提交失败，请稍后重试');
+        self.setData({
+          saving: false,
+          error: (res.error && res.error.message) || '提交失败，请稍后重试',
+        });
+        return;
       }
       clearRequestId(fingerprint);
       wx.showToast({ title: '申请已提交，等待审核', icon: 'success' });
-      setTimeout(function () {
-        wx.redirectTo({ url: '/pages/spent-adjustments/spent-adjustments' });
+      if (self._redirectTimer) clearTimeout(self._redirectTimer);
+      self._redirectTimer = setTimeout(function () {
+        self._redirectTimer = null;
+        if (self._unloaded) return;
+        wx.redirectTo({
+          url: '/pages/spent-adjustments/spent-adjustments',
+          fail: function () {
+            if (self._unloaded) return;
+            self.setData({ saving: false, error: '页面跳转失败，请重试' });
+          },
+        });
       }, 700);
     }).catch(function (err) {
+      if (self._unloaded) return;
+      var ambiguous = !!(err && (err.isNetworkError || err.statusCode === 0 ||
+        err.statusCode === undefined || err.statusCode >= 500));
       self.setData({
         saving: false,
         error: (err && err.message) || '提交失败，请稍后重试',
       });
+      if (ambiguous) {
+        wx.showModal({
+          title: '提交结果未知',
+          content: '网络异常，暂时无法确认是否提交成功。请先到录入历史确认结果，避免重复提交。',
+          confirmText: '查看记录',
+          cancelText: '知道了',
+          success: function (result) {
+            if (result.confirm) {
+              wx.redirectTo({
+                url: '/pages/spent-adjustments/spent-adjustments',
+                fail: function () {},
+              });
+            }
+          },
+        });
+      }
     });
   },
 });

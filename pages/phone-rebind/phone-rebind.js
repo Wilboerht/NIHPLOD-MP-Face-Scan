@@ -23,6 +23,8 @@ definePage({
 
   onLoad: function () {
     this._cdTimer = null;
+    this._reloginTimer = null;
+    this._unloaded = false;
     if (!auth.isLoggedIn()) {
       this.setData({ loading: false, notLoggedIn: true });
       return;
@@ -42,6 +44,7 @@ definePage({
   },
 
   onCancel: function () {
+    if (this.data.submitting) return;
     wx.navigateBack({
       delta: 1,
       fail: function () {
@@ -76,6 +79,10 @@ definePage({
     if (this._cdTimer) {
       clearInterval(this._cdTimer);
       this._cdTimer = null;
+    }
+    if (this._reloginTimer) {
+      clearTimeout(this._reloginTimer);
+      this._reloginTimer = null;
     }
   },
 
@@ -180,13 +187,15 @@ definePage({
       data: data,
       showError: false,
     }).then(function (res) {
-      self.setData({ submitting: false });
+      if (self._unloaded) return;
       if (res && res.success) {
-        account.relogin('手机号已更新，请重新登录');
-      } else {
-        account.toast((res && res.error && res.error.message) || '换绑失败，请重试');
+        self._reloginTimer = account.relogin('手机号已更新，请重新登录');
+        return;
       }
+      self.setData({ submitting: false });
+      account.toast((res && res.error && res.error.message) || '换绑失败，请重试');
     }).catch(function (err) {
+      if (self._unloaded) return;
       self.setData({ submitting: false });
       if (account.isInsufficientScope(err)) {
         account.toast('当前登录未获得换绑手机号权限，请退出后重新登录');

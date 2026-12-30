@@ -168,56 +168,60 @@
   </view>
 </ui-sheet>
 
-<ui-sheet
-  show="{{showConsentSheet}}"
-  title="服务确认与授权"
-  subtitle="面部照片与问卷仅用于本次 AI 测肤分析"
-  bind:close="onConsentClose"
->
-  <view class="consent-block">
-    <view class="consent-hero">
-      <image class="consent-hero-icon" src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png" mode="aspectFit" />
+<view wx:if="{{showConsentSheet}}" class="consent-screen">
+  <view class="consent-screen-top" style="padding-top: {{statusBarHeight}}px;">
+    <view class="consent-screen-bar">
+      <view class="consent-screen-title">服务确认与授权</view>
     </view>
-
-    <view class="consent-card" bindtap="onToggleConsentTerms" aria-role="checkbox" aria-checked="{{consentTerms}}">
-      <view class="consent-check {{consentTerms ? 'consent-check-on' : ''}}">
-        <image wx:if="{{consentTerms}}" class="consent-check-icon" src="{{assetBase}}/mp-assets/icons/check-white.png" mode="aspectFit" />
-      </view>
-      <view class="consent-body">
-        <view class="consent-title">年龄与条款确认</view>
-        <view class="consent-text">
-          根据相关法律法规，请确认您已年满 14 周岁，且已阅读并同意我们的
-          <text class="consent-link" catchtap="onOpenPrivacy">隐私政策</text>
-          与
-          <text class="consent-link" catchtap="onOpenTerms">服务条款</text>。
-        </view>
-      </view>
-    </view>
-
-    <view class="consent-card" bindtap="onToggleConsentSensitive" aria-role="checkbox" aria-checked="{{consentSensitive}}">
-      <view class="consent-check {{consentSensitive ? 'consent-check-on' : ''}}">
-        <image wx:if="{{consentSensitive}}" class="consent-check-icon" src="{{assetBase}}/mp-assets/icons/check-white.png" mode="aspectFit" />
-      </view>
-      <view class="consent-body">
-        <view class="consent-title">敏感信息处理授权</view>
-        <view class="consent-text">
-          我单独同意处理我的面部照片、肤质与健康状况，并用于第三方 AI 服务（DeepSeek/Qwen）分析。我理解此类信息属于敏感个人信息；如拒绝，将无法使用 AI 测肤，但不影响其他服务。
-        </view>
-      </view>
-    </view>
-
-    <view
-      class="consent-cta {{consentTerms && consentSensitive ? '' : 'consent-cta-disabled'}}"
-      bindtap="onConsentConfirm"
-      hover-class="consent-cta-hover"
-      aria-role="button"
-      aria-disabled="{{!(consentTerms && consentSensitive)}}"
-    >
-      <text>开始测试</text>
-      <view class="consent-cta-arrow">
-        <image class="consent-cta-arrow-img" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
-      </view>
-    </view>
-    <view class="consent-cancel" bindtap="onConsentClose" hover-class="chip-hover" aria-role="button">暂不测试</view>
   </view>
-</ui-sheet>
+
+  <scroll-view scroll-y class="consent-screen-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="consent-screen-content">
+      <view class="consent-screen-sub">面部照片与问卷仅用于本次 AI 测肤分析</view>
+
+      <view class="consent-hero">
+        <image class="consent-hero-icon" src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png" mode="aspectFit" />
+      </view>
+
+      <view class="consent-card" bindtap="onToggleConsentTerms" aria-role="checkbox" aria-checked="{{consentTerms}}">
+        <view class="consent-check {{consentTerms ? 'consent-check-on' : ''}}">
+          <image wx:if="{{consentTerms}}" class="consent-check-icon" src="{{assetBase}}/mp-assets/icons/check-white.png" mode="aspectFit" />
+        </view>
+        <view class="consent-body">
+          <view class="consent-title">年龄与条款确认</view>
+          <view class="consent-text">
+            根据相关法律法规，请确认您已年满 14 周岁，且已阅读并同意我们的
+            <text class="consent-link" catchtap="onOpenPrivacy">隐私政策</text>
+            与
+            <text class="consent-link" catchtap="onOpenTerms">服务条款</text>。
+          </view>
+        </view>
+      </view>
+
+      <view class="consent-card" bindtap="onToggleConsentSensitive" aria-role="checkbox" aria-checked="{{consentSensitive}}">
+        <view class="consent-check {{consentSensitive ? 'consent-check-on' : ''}}">
+          <image wx:if="{{consentSensitive}}" class="consent-check-icon" src="{{assetBase}}/mp-assets/icons/check-white.png" mode="aspectFit" />
+        </view>
+        <view class="consent-body">
+          <view class="consent-title">敏感信息处理授权</view>
+          <view class="consent-text">
+            我单独同意处理我的面部照片、肤质与健康状况，并用于第三方 AI 服务（DeepSeek/Qwen）分析。我理解此类信息属于敏感个人信息；如拒绝，将无法使用 AI 测肤，但不影响其他服务。
+          </view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view class="consent-screen-footer">
+    <view class="consent-screen-actions">
+      <view
+        class="consent-screen-primary {{consentTerms && consentSensitive ? '' : 'consent-screen-primary-disabled'}}"
+        bindtap="onConsentConfirm"
+        hover-class="{{consentTerms && consentSensitive ? 'consent-screen-primary-hover' : 'none'}}"
+        aria-role="button"
+        aria-disabled="{{!(consentTerms && consentSensitive)}}"
+      >开始测试</view>
+      <view class="consent-screen-cancel" bindtap="onConsentClose" hover-class="chip-hover" aria-role="button">暂不测试</view>
+    </view>
+  </view>
+</view>

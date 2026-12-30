@@ -209,6 +209,25 @@ function baseSession() {
   assert(analyzingPage.errorActionFor({ statusCode: 429 }) === 'retry', 'rate limit error routed to retry');
   assert(analyzingPage.errorActionFor({ statusCode: 403 }) === 'home', 'forbidden error routed home');
   assert(analyzingPage.errorActionFor(null, 'FACE_REQUIRED') === 'retake', 'face error routed to retake');
+  assert(analyzingPage.errorActionFor({ isFacePending: true }) === 'retry', 'face pending error routed to retry');
+
+  // 图片 data URL 长度边界：服务端 1.5M 上限包含 data URL 前缀，超限先压缩
+  const originalGetFs = wx.getFileSystemManager;
+  const originalCompressImage = wx.compressImage;
+  wx.getFileSystemManager = () => ({
+    unlink: () => {},
+    readFile: (opts) => {
+      if (opts.filePath === '/tmp/huge.jpg') opts.success({ data: 'A'.repeat(1499990) });
+      else if (opts.filePath === '/tmp/compressed.jpg') opts.success({ data: 'AAAA' });
+      else if (opts.fail) opts.fail();
+    },
+  });
+  wx.compressImage = (opts) => opts.success({ tempFilePath: '/tmp/compressed.jpg' });
+  const hugeDataUrl = await analyzingPage.readImageAsBase64('/tmp/huge.jpg');
+  assert(hugeDataUrl === 'data:image/jpeg;base64,AAAA', 'data url prefix counted in image size limit');
+  wx.getFileSystemManager = originalGetFs;
+  if (originalCompressImage) wx.compressImage = originalCompressImage;
+  else delete wx.compressImage;
 
   // 百分位兜底与密码规则
   const lowPct = percentileUtil.fallbackPercentileForScore(60);
@@ -261,6 +280,12 @@ function baseSession() {
   if (questionnairePage._advanceTimer) clearTimeout(questionnairePage._advanceTimer);
   questionnairePage._advanceTimer = null;
   questionnairePage._advancing = false;
+
+  // 从拍照页返回问卷（退出拍照/重拍）后需能再次完成问卷进入下一步
+  questionnairePage._finishing = true;
+  questionnairePage.data.limitBlocked = false;
+  questionnairePage.onShow();
+  assert(questionnairePage._finishing === false, 'questionnaire resets finishing flag on show');
 
   // ReportView 文本清洗与 key
   resetStorage(); baseSession();
@@ -626,6 +651,32 @@ function baseSession() {
     'same-user epoch change clears transient loading'
   );
   assert(advisorPage._pendingHandoffAt === 0, 'same-user epoch change clears handoff marker');
+
+  // 欢迎语 SYSTEM 消息不作为聊天消息展示，空会话用于触发欢迎卡片
+  const welcomeMsg = advisorPage.mapMessage.call({}, {
+    id: 'sys-welcome',
+    senderType: 'SYSTEM',
+    content: '您好，我是您的专属护肤顾问。可以告诉我您的肤质、当前诉求，或直接问我护肤和产品搭配问题。',
+    createdAt: '2026-12-11T10:00:00.000Z',
+  });
+  assert(welcomeMsg.isWelcomeMessage === true, 'advisor marks welcome system message');
+  const mergedWelcome = advisorPage.mergeMessages.call({ data: { messages: [] }, _failedPayloads: {} }, [welcomeMsg]);
+  assert(mergedWelcome.length === 0, 'advisor hides welcome system message');
+
+  // 过期图片：附件已清理时展示“已清理”提示，不显示 [图片] 占位气泡
+  const expiredImage = advisorPage.mapMessage.call({}, {
+    id: 'm-expired',
+    senderType: 'USER',
+    clientMessageId: 'c_expired',
+    content: '[图片]',
+    attachments: [],
+    attachmentsExpired: true,
+    createdAt: '2026-12-11T10:02:00.000Z',
+  });
+  assert(
+    expiredImage.attachmentsExpired === true && expiredImage.showText === false,
+    'advisor marks expired image without placeholder bubble'
+  );
 
   // 积分商城展示映射与响应解包
   assert(pointsUi.unwrap({ success: true, data: { available: 10 } }).available === 10, 'points unwrap data envelope');

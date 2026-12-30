@@ -1,6 +1,81 @@
 var config = require('../../config.js');
 var navMetrics = require('../../utils/nav-metrics.js');
 
+// 「探索更多」菜单项定义（单一定义源，各页面通过 mode 只决定顺序/取舍）
+var MENU_ITEMS = {
+  gift: {
+    key: 'gift',
+    label: '测肤分享赢好礼',
+    description: '分享测肤海报，赢取专属好礼',
+    icon: 'gift-bronze',
+    tintBg: '#F5F0E7',
+    badge: '有礼',
+  },
+  retest: {
+    key: 'retest',
+    label: '重新测试',
+    description: '',
+    icon: 'rotate-ccw',
+    tintBg: '#E8EFE5',
+  },
+  account: {
+    key: 'account',
+    label: '我的账户',
+    description: '',
+    icon: 'circle-user-round',
+    tintBg: '#DCE4EE',
+  },
+  diary: {
+    key: 'diary',
+    label: '护肤档案',
+    description: '每日打卡、肌肤趋势与测肤记录',
+    icon: 'notebook-pen-ink',
+    tintBg: '#E7EDF0',
+  },
+  vip: {
+    key: 'vip',
+    label: '会员中心',
+    description: '等级权益、积分商城与专属顾问',
+    icon: 'crown',
+    tintBg: '#F5F0E7',
+  },
+  factions: {
+    key: 'factions',
+    label: '了解肌智派',
+    description: '认识肤质派系与护肤理念',
+    icon: 'sparkles-azure',
+    tintBg: '#DCE4EE',
+  },
+  faq: {
+    key: 'faq',
+    label: '常见问题',
+    description: '测肤、账户与积分兑换说明',
+    icon: 'circle-help',
+    tintBg: '#DCE4EE',
+  },
+  home: {
+    key: 'home',
+    label: '返回首页',
+    description: '',
+    icon: 'house',
+    tintBg: '#E7EDF0',
+  },
+};
+
+// 各页面菜单排序（按当前页面主任务优先；当前页入口不展示；返回类操作置底）
+var MENU_ORDER = {
+  // 首页：活动置顶，其次高频档案/会员，科普与帮助靠后
+  home: ['gift', 'diary', 'vip', 'factions', 'faq'],
+  // 结果页：复测与历史对比优先，账户/帮助靠后，返回首页置底
+  report: ['retest', 'diary', 'account', 'faq', 'home'],
+  // 档案页：隐藏当前页「护肤档案」，会员中心前置
+  diary: ['vip', 'factions', 'faq'],
+  // 顾问页：会员权益优先
+  flow: ['vip', 'factions', 'diary', 'faq'],
+  // 我的：页面内已有会员中心入口，菜单弱化会员，隐藏当前账户入口
+  profile: ['factions', 'faq', 'diary'],
+};
+
 Component({
   options: {
     addGlobalClass: true,
@@ -58,67 +133,10 @@ Component({
   methods: {
     syncMenuItems: function () {
       var mode = this.properties.mode;
-      var isReport = mode === 'report';
-      var isHome = mode === 'home';
-      var items = isReport
-        ? [
-            {
-              key: 'account',
-              label: '我的账户',
-              description: '个人资料与会员权益',
-              icon: 'circle-user-round',
-              tintBg: '#DCE4EE',
-            },
-            {
-              key: 'retest',
-              label: '重新测试',
-              description: '重新开始一次测肤',
-              icon: 'rotate-ccw',
-              tintBg: '#E8EFE5',
-            },
-          ]
-        : (isHome
-            ? [
-                {
-                  key: 'gift',
-                  label: '测肤分享赢好礼',
-                  description: '分享测肤海报，赢取专属好礼',
-                  icon: 'gift-bronze',
-                  tintBg: '#F5F0E7',
-                  badge: '有礼',
-                },
-              ]
-            : []
-          ).concat([
-            {
-              key: 'factions',
-              label: '了解肌智派',
-              description: '认识肤质派系与护肤理念',
-              icon: 'sparkles-azure',
-              tintBg: '#DCE4EE',
-            },
-            {
-              key: 'diary',
-              label: '护肤档案',
-              description: '每日打卡、肌肤趋势与测肤记录',
-              icon: 'notebook-pen-ink',
-              tintBg: '#E7EDF0',
-            },
-            {
-              key: 'vip',
-              label: '会员中心',
-              description: '等级权益、积分商城与专属顾问',
-              icon: 'crown',
-              tintBg: '#F5F0E7',
-            },
-            {
-              key: 'faq',
-              label: '常见问题',
-              description: '测肤、账户与积分兑换说明',
-              icon: 'circle-help',
-              tintBg: '#DCE4EE',
-            },
-          ]);
+      var order = MENU_ORDER[mode] || MENU_ORDER.flow;
+      var items = order.map(function (key) {
+        return Object.assign({}, MENU_ITEMS[key]);
+      });
       this.setData({ menuItems: items });
     },
 
@@ -171,12 +189,13 @@ Component({
       var key = e.currentTarget.dataset.key;
       this.closeMenu();
       if (key === 'gift') this.triggerEvent('gift');
+      else if (key === 'home') this.onReturnHome();
       else if (key === 'diary') this.openTab('diary');
       else if (key === 'vip') this.openTab('vip');
       else if (key === 'account') this.openTab('profile');
       else if (key === 'retest') this.triggerEvent('retest');
       else if (key === 'faq') wx.navigateTo({ url: '/pages/faq/faq' });
-      else if (key === 'factions' || key === 'skin-types') wx.navigateTo({ url: '/pages/skin-types/skin-types' });
+      else if (key === 'factions') wx.navigateTo({ url: '/pages/skin-types/skin-types' });
     },
 
     onReturnHome: function () {
@@ -198,6 +217,16 @@ Component({
     onOpenTerms: function () {
       this.closeMenu();
       wx.navigateTo({ url: '/pages/legal/legal?type=terms' });
+    },
+
+    onOpenOfficial: function () {
+      this.closeMenu();
+      wx.setClipboardData({
+        data: 'https://nihplod.cn',
+        success: function () {
+          wx.showToast({ title: '已复制官网地址', icon: 'none' });
+        },
+      });
     },
   },
 });

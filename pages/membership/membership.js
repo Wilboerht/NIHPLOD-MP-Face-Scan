@@ -241,10 +241,14 @@ definePage({
     expandedLevelKey: '',
     showChannelTip: false,
     channelTipText: CHANNEL_TIP_TEXT,
+    aiRefreshing: false,
   },
 
   onLoad: function () {
     this._loaded = false;
+    this._unloaded = false;
+    this._loadSeq = 0;
+    this._aiSeq = 0;
   },
 
   onShow: function () {
@@ -258,13 +262,14 @@ definePage({
 
   loadAll: function (showLoading) {
     var self = this;
+    var seq = ++this._loadSeq;
     if (showLoading) self.setData({ loading: true, error: '' });
     return Promise.all([
       request({ base: 'official', url: '/api/oauth/membership', method: 'GET', showError: false }),
       request({ base: 'official', url: '/api/oauth/points', method: 'GET', showError: false }).catch(function () { return null; }),
       request({ base: 'advisory', url: '/api/advisor/test-limit', method: 'GET', showError: false }).catch(function () { return null; }),
     ]).then(function (results) {
-      if (self._unloaded) return;
+      if (self._unloaded || seq !== self._loadSeq) return;
       var assetBase = config.ADVISORY_BASE_URL;
       var raw = unwrapMembership(results[0]);
       if (!raw || !raw.currentLevel) throw new Error('会员信息暂不可用');
@@ -317,8 +322,11 @@ definePage({
         expandedLevelKey: expandedLevelKey,
       });
     }).catch(function (err) {
-      if (self._unloaded) return;
-      if (self.data.membership) return;
+      if (self._unloaded || seq !== self._loadSeq) return;
+      if (self.data.membership) {
+        wx.showToast({ title: '刷新失败，当前展示为缓存数据', icon: 'none', duration: 2000 });
+        return;
+      }
       self.setData({
         loading: false,
         error: (err && err.message) || '会员信息加载失败，请稍后重试',
@@ -327,6 +335,7 @@ definePage({
   },
 
   onRetry: function () {
+    if (this.data.loading) return;
     this.loadAll(true);
   },
 
@@ -367,18 +376,36 @@ definePage({
 
   onRefreshAi: function () {
     var self = this;
-    request({ base: 'advisory', url: '/api/advisor/test-limit', method: 'GET', showError: false }).then(function (data) {
+    if (this.data.aiRefreshing) return;
+    var seq = ++this._aiSeq;
+    this.setData({ aiRefreshing: true });
+    request({
+      base: 'advisory',
+      url: '/api/advisor/test-limit',
+      method: 'GET',
+      showError: false,
+      timeout: 15000,
+    }).then(function (data) {
+      if (self._unloaded || seq !== self._aiSeq) return;
       var ai = buildAiState(data, self.data.levelName);
       ai.currentLevelName = self.data.levelName;
-      self.setData({ ai: ai });
+      self.setData({ ai: ai, aiRefreshing: false });
+      wx.showToast({ title: '已刷新', icon: 'none', duration: 1200 });
     }).catch(function () {
+      if (self._unloaded || seq !== self._aiSeq) return;
+      self.setData({ aiRefreshing: false });
       wx.showToast({ title: '测肤用量暂时无法获取', icon: 'none' });
     });
   },
 
   onStartTest: function () {
     try { wx.setStorageSync('mp_home_autostart', '1'); } catch (e) {}
-    wx.reLaunch({ url: '/pages/index/index' });
+    wx.reLaunch({
+      url: '/pages/index/index',
+      fail: function () {
+        wx.showToast({ title: '暂时无法进入测肤，请重试', icon: 'none' });
+      },
+    });
   },
 
   onOpenMall: function () {
@@ -399,5 +426,7 @@ definePage({
 
   onUnload: function () {
     this._unloaded = true;
+    this._loadSeq += 1;
+    this._aiSeq += 1;
   },
 });

@@ -1,12 +1,13 @@
 <flow-chrome
   show-exit="{{!error}}"
+  exit-disabled="{{leaving}}"
   intercept-tab-nav="{{true}}"
   bind:exit="onExitRequest"
   bind:tabnav="onHeaderTabNav"
 >
-  <scroll-view wx:if="{{!error}}" scroll-y class="an-scroll">
+  <scroll-view wx:if="{{!error}}" scroll-y class="an-scroll" enhanced show-scrollbar="{{false}}">
     <view class="an-inner">
-      <view class="an-pair">
+      <view class="an-pair {{pairAnimClass}}">
         <view class="an-row">
           <view class="an-figure" style="{{first.figureStyle}}">
             <view class="an-glow" style="{{first.glowStyle}}"></view>
@@ -19,7 +20,7 @@
           </view>
           <view class="an-copy">
             <view class="an-name-row">
-              <image class="an-name-icon" src="{{first.iconUrl}}" />
+              <image class="an-name-icon" src="{{first.iconUrl}}" mode="aspectFit" />
               <text class="an-name font-medium">{{first.name}}</text>
             </view>
             <view class="an-desc font-light">
@@ -31,7 +32,7 @@
         <view class="an-row">
           <view class="an-copy">
             <view class="an-name-row">
-              <image class="an-name-icon" src="{{second.iconUrl}}" />
+              <image class="an-name-icon" src="{{second.iconUrl}}" mode="aspectFit" />
               <text class="an-name font-medium">{{second.name}}</text>
             </view>
             <view class="an-desc font-light">
@@ -63,12 +64,14 @@
             <image
               class="an-factions-arrow"
               src="{{assetBase}}/mp-assets/icons/chevron-right.png"
+              mode="aspectFit"
             />
           </view>
           <view wx:if="{{showElapsed}}" class="an-elapsed">
             <image
               class="an-elapsed-icon"
               src="{{assetBase}}/mp-assets/icons/clock-ink.png"
+              mode="aspectFit"
             />
             <text class="font-light">已等待 {{elapsedSeconds}} 秒</text>
           </view>
@@ -84,10 +87,19 @@
         </view>
 
         <view class="an-status-row">
-          <view class="an-status-text" aria-live="polite">{{statusText}}</view>
+          <view class="an-status-main">
+            <view class="an-status-text" aria-live="polite">{{statusText}}</view>
+            <view wx:if="{{queueText}}" class="an-queue-text">
+              <image
+                class="an-queue-icon"
+                src="{{assetBase}}/mp-assets/icons/clock-bronze.png"
+                mode="aspectFit"
+              />
+              <text>{{queueText}}</text>
+            </view>
+          </view>
           <text class="an-percent">{{percentText}}</text>
         </view>
-        <view wx:if="{{queueText}}" class="an-queue-text">{{queueText}}</view>
       </view>
     </view>
   </scroll-view>
@@ -97,56 +109,176 @@
       <view class="flow-state">
         <image
           class="flow-state-icon"
-          src="{{assetBase}}/mp-assets/icons/circle-alert-bronze.png"
+          src="{{assetBase}}/mp-assets/icons/{{errorIcon}}.png"
+          mode="aspectFit"
         />
-        <view class="flow-state-title">{{errorTitle || '分析未完成'}}</view>
+        <view class="flow-state-title">{{errorTitle}}</view>
         <view class="flow-state-message">{{error}}</view>
         <view class="flow-actions">
-          <view
-            wx:if="{{errorAction === 'retry'}}"
-            class="flow-action"
-            bindtap="onRetry"
-            hover-class="flow-action-hover"
-            aria-role="button"
-          >
-            <text class="flow-action-label">重试分析</text>
-            <view class="flow-action-arrow">
-              <image
-                class="flow-action-arrow-img"
-                src="{{assetBase}}/mp-assets/icons/refresh-cw.png"
-              />
+          <block wx:if="{{errorAction === 'retry'}}">
+            <view
+              class="flow-action"
+              bindtap="onRetry"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">重试分析</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/refresh-cw.png"
+                  mode="aspectFit"
+                />
+              </view>
             </view>
-          </view>
-          <view
-            wx:if="{{errorAction === 'home' || errorAction === 'reconsent'}}"
-            class="flow-action"
-            bindtap="onBackHome"
-            hover-class="flow-action-hover"
-            aria-role="button"
-          >
-            <text class="flow-action-label">{{errorAction === 'reconsent' ? '返回首页重新授权' : '返回首页'}}</text>
-            <view class="flow-action-arrow">
-              <image
-                class="flow-action-arrow-img"
-                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
-              />
+            <view
+              class="flow-action"
+              bindtap="onRetrySecondary"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">{{retrySecondaryLabel}}</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
             </view>
-          </view>
-          <view
-            wx:if="{{errorAction === 'retry' || errorAction === 'retake'}}"
-            class="flow-action"
-            bindtap="onRetryCapture"
-            hover-class="flow-action-hover"
-            aria-role="button"
-          >
-            <text class="flow-action-label">{{errorAction === 'retry' ? '重新拍摄' : '返回重拍'}}</text>
-            <view class="flow-action-arrow">
-              <image
-                class="flow-action-arrow-img"
-                src="{{assetBase}}/mp-assets/icons/arrow-right.png"
-              />
+          </block>
+          <block wx:elif="{{errorAction === 'retake'}}">
+            <view
+              class="flow-action"
+              bindtap="onRetryCapture"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">重新拍摄</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/refresh-cw.png"
+                  mode="aspectFit"
+                />
+              </view>
             </view>
-          </view>
+            <view
+              class="flow-action"
+              bindtap="onBackHome"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">返回首页</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
+            </view>
+          </block>
+          <block wx:elif="{{errorAction === 'questions'}}">
+            <view
+              class="flow-action"
+              bindtap="onRetryQuestions"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">重新填写问卷</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
+            </view>
+          </block>
+          <block wx:elif="{{errorAction === 'diary'}}">
+            <view
+              class="flow-action"
+              bindtap="onGoDiaryArchive"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">查看测肤记录</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
+            </view>
+          </block>
+          <block wx:elif="{{errorAction === 'login'}}">
+            <view
+              class="flow-action"
+              bindtap="onGoLogin"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">登录 / 注册</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
+            </view>
+            <view
+              class="flow-action"
+              bindtap="onBackHome"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">返回首页</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
+            </view>
+          </block>
+          <block wx:elif="{{errorAction === 'reconsent'}}">
+            <view
+              class="flow-action"
+              bindtap="onBackHome"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">返回首页重新授权</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
+            </view>
+          </block>
+          <block wx:else>
+            <view
+              class="flow-action"
+              bindtap="onBackHome"
+              hover-class="flow-action-hover"
+              aria-role="button"
+            >
+              <text class="flow-action-label">返回首页</text>
+              <view class="flow-action-arrow">
+                <image
+                  class="flow-action-arrow-img"
+                  src="{{assetBase}}/mp-assets/icons/arrow-right.png"
+                  mode="aspectFit"
+                />
+              </view>
+            </view>
+          </block>
         </view>
       </view>
     </view>
@@ -168,19 +300,190 @@
   </view>
 </ui-dialog>
 
-<ui-dialog
-  show="{{showFactionsSheet}}"
-  title="了解 8 大肌肤派系"
-  bind:close="onCloseFactions"
-  close-button="{{true}}"
->
-  <view class="an-faction-list">
-    <view wx:for="{{factions}}" wx:key="key" class="an-faction-item">
-      <image class="an-faction-icon" src="{{item.iconUrl}}" />
-      <view class="an-faction-text">
-        <view class="an-faction-name font-medium">{{item.name}}</view>
-        <view class="an-faction-desc font-light">{{item.desc1}}{{item.desc2}}</view>
+<!-- ================= 派系速览列表弹层 ================= -->
+<view wx:if="{{showFactionsSheet}}" class="an-sheet-mask" bindtap="onCloseFactions" catchtouchmove="noop">
+  <view
+    class="an-sheet an-factions-sheet {{sheetDragging ? 'an-sheet-dragging' : ''}}"
+    style="transform: translateY({{sheetDragY}}px);"
+    catchtap="noop"
+  >
+    <view
+      class="an-sheet-head an-sheet-head-desc"
+      data-sheet="factions"
+      bindtouchstart="onSheetTouchStart"
+      catchtouchmove="onSheetTouchMove"
+      bindtouchend="onSheetTouchEnd"
+      bindtouchcancel="onSheetTouchCancel"
+    >
+      <view class="an-sheet-head-row">
+        <view class="an-sheet-title">派系速览</view>
+        <view
+          class="an-sheet-close"
+          catchtouchstart="noop"
+          bindtap="onCloseFactions"
+          hover-class="an-close-hover"
+          aria-role="button"
+          aria-label="关闭"
+        >
+          <image class="an-sheet-close-img" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="an-sheet-desc">肌因觉醒 智成一派</view>
+    </view>
+    <view class="an-sheet-body an-factions-body">
+      <view class="an-faction-list">
+        <view
+          wx:for="{{factions}}"
+          wx:key="ipKey"
+          class="an-faction-item"
+          data-key="{{item.ipKey}}"
+          bindtap="onOpenFaction"
+          hover-class="an-faction-hover"
+          aria-role="button"
+          aria-label="{{item.typeName}}（查看详情）"
+        >
+          <view class="an-avatar">
+            <view class="an-avatar-halo" style="{{item.haloStyle}};background-color:{{item.accent}};"></view>
+            <image
+              class="an-avatar-img"
+              style="{{item.avatarStyle}}"
+              src="{{item.avatarUrl}}"
+              mode="widthFix"
+            />
+          </view>
+          <view class="an-faction-main">
+            <view class="an-faction-title">
+              <image class="an-faction-icon" src="{{item.iconUrl}}" mode="aspectFit" />
+              <text class="an-faction-name">{{item.typeName}}</text>
+            </view>
+            <view class="an-faction-desc">{{item.persona}}</view>
+          </view>
+          <view class="an-faction-arrow">
+            <image class="an-faction-arrow-img" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
+          </view>
+        </view>
       </view>
     </view>
   </view>
-</ui-dialog>
+</view>
+
+<!-- ================= 派系详情弹层 ================= -->
+<view wx:if="{{factionDetail}}" class="an-detail-mask" bindtap="onCloseFactionDetail" catchtouchmove="noop">
+  <view
+    class="an-sheet an-faction-detail-sheet {{sheetDragging ? 'an-sheet-dragging' : ''}}"
+    style="transform: translateY({{sheetDragY}}px);"
+    catchtap="noop"
+  >
+    <view
+      class="an-sheet-head an-detail-head"
+      data-sheet="factionDetail"
+      bindtouchstart="onSheetTouchStart"
+      catchtouchmove="onSheetTouchMove"
+      bindtouchend="onSheetTouchEnd"
+      bindtouchcancel="onSheetTouchCancel"
+    >
+      <view class="an-sheet-head-row">
+        <view class="an-detail-title">
+          <image class="an-detail-title-icon" src="{{factionDetail.iconUrl}}" mode="aspectFit" />
+          <text class="an-detail-title-text">{{factionDetail.typeName}}</text>
+        </view>
+        <view
+          class="an-sheet-close"
+          catchtouchstart="noop"
+          bindtap="onCloseFactionDetail"
+          hover-class="an-close-hover"
+          aria-role="button"
+          aria-label="关闭"
+        >
+          <image class="an-sheet-close-img" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+    <view class="an-sheet-body an-detail-body">
+      <view class="an-detail-content">
+        <view class="an-detail-portrait">
+          <view class="an-detail-frame">
+            <view
+              class="an-avatar-halo"
+              style="{{factionDetail.portraitHaloStyle}};background-color:{{factionDetail.accent}};"
+            ></view>
+            <image
+              class="an-detail-portrait-img"
+              style="{{factionDetail.portraitImageStyle}}"
+              src="{{factionDetail.avatarUrl}}"
+              mode="widthFix"
+            />
+          </view>
+        </view>
+        <view class="an-detail-intro">{{factionDetail.intro}}</view>
+
+        <view class="an-detail-sections">
+          <view wx:if="{{factionDetail.advantages.length}}" class="an-detail-section">
+            <view class="an-detail-sectiontitle">
+              <view class="an-detail-bar" style="background-color: {{factionDetail.accent}};"></view>
+              <text class="an-detail-sectiontitle-text">{{factionDetail.advantagesTitle || '优势高光'}}</text>
+            </view>
+            <view class="an-detail-list">
+              <view wx:for="{{factionDetail.advantages}}" wx:key="key" class="an-detail-row">
+                <view class="an-detail-badge" style="{{item.badgeStyle}}">{{item.indexText}}</view>
+                <view class="an-detail-rowmain">
+                  <view class="an-detail-rowtitle">{{item.title}}</view>
+                  <view class="an-detail-rowtext">{{item.content}}</view>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <view wx:if="{{factionDetail.morning || factionDetail.night}}" class="an-detail-section">
+            <view class="an-detail-sectiontitle">
+              <view class="an-detail-bar" style="background-color: {{factionDetail.accent}};"></view>
+              <text class="an-detail-sectiontitle-text">{{factionDetail.dailyTitle || '我们建议的护肤日常'}}</text>
+            </view>
+            <view class="an-detail-daily">
+              <view wx:if="{{factionDetail.morning}}" class="an-daily-row">
+                <view class="an-daily-icon">
+                  <image class="an-daily-icon-img" src="{{assetBase}}/mp-assets/icons/sun-bronze.png" mode="aspectFit" />
+                </view>
+                <view class="an-daily-text">{{factionDetail.morning}}</view>
+              </view>
+              <view wx:if="{{factionDetail.night}}" class="an-daily-row">
+                <view class="an-daily-icon">
+                  <image class="an-daily-icon-img" src="{{assetBase}}/mp-assets/icons/moon-bronze.png" mode="aspectFit" />
+                </view>
+                <view class="an-daily-text">{{factionDetail.night}}</view>
+              </view>
+            </view>
+            <view wx:if="{{factionDetail.dailyNote}}" class="an-daily-note">{{factionDetail.dailyNote}}</view>
+          </view>
+
+          <view wx:if="{{factionDetail.formulaTitle || factionDetail.formulaTags.length}}" class="an-detail-section">
+            <view class="an-detail-sectiontitle">
+              <view class="an-detail-bar" style="background-color: {{factionDetail.accent}};"></view>
+              <text class="an-detail-sectiontitle-text">{{factionDetail.formulaTitle || factionDetail.typeName + '的精准护肤公式'}}</text>
+            </view>
+            <view wx:if="{{factionDetail.formulaTags.length}}" class="an-formula-tags">
+              <text
+                wx:for="{{factionDetail.formulaTags}}"
+                wx:key="*this"
+                class="an-formula-tag"
+              >{{item}}</text>
+            </view>
+            <view wx:if="{{factionDetail.suggestions.length}}" class="an-detail-list">
+              <view wx:for="{{factionDetail.suggestions}}" wx:key="key" class="an-detail-row">
+                <view class="an-detail-badge" style="{{item.badgeStyle}}">{{item.indexText}}</view>
+                <view class="an-detail-rowmain">
+                  <view class="an-detail-rowtitle">{{item.title}}</view>
+                  <view class="an-detail-rowtext">{{item.content}}</view>
+                </view>
+              </view>
+            </view>
+            <view wx:if="{{factionDetail.onlyOneSet}}" class="an-onlyset">
+              <view class="an-onlyset-label">参考护理组合</view>
+              <view class="an-onlyset-text">{{factionDetail.onlyOneSet}}</view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

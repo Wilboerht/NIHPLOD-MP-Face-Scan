@@ -32,6 +32,7 @@ definePage({
   },
 
   onLoad: function () {
+    this._unloaded = false;
     this._saving = false;
     this._deleting = false;
     if (!auth.isLoggedIn()) {
@@ -48,6 +49,11 @@ definePage({
     this.load();
   },
 
+  onUnload: function () {
+    this._unloaded = true;
+    if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
+  },
+
   onGoLogin: function () {
     wx.navigateTo({ url: '/pages/login/login' });
   },
@@ -61,10 +67,12 @@ definePage({
       method: 'GET',
       showError: false,
     }).then(function (res) {
+      if (self._unloaded) return;
       var raw = res && res.data && res.data.addresses;
       var list = Array.isArray(raw) ? raw : [];
       self.setData({ loading: false, loadError: false, loadErrorNeedConsent: false, list: list });
     }).catch(function (err) {
+      if (self._unloaded) return;
       var message = '地址加载失败，请检查网络后重试';
       if (account.isConsentRequired(err)) {
         message = '请先在首页同意隐私政策与服务条款后再使用地址簿';
@@ -143,6 +151,7 @@ definePage({
   },
 
   onFormCancel: function () {
+    if (this.data.saving) return;
     this.resetForm();
     this.leaveForm();
   },
@@ -224,6 +233,7 @@ definePage({
       data: body,
       showError: false,
     }).then(function (res) {
+      if (self._unloaded) return;
       self._saving = false;
       self.setData({ saving: false });
       if (res && res.success) {
@@ -238,14 +248,15 @@ definePage({
         account.toast((res && res.error && res.error.message) || '保存失败，请稍后重试');
       }
     }).catch(function (err) {
+      if (self._unloaded) return;
       self._saving = false;
       self.setData({ saving: false });
       if (account.isConsentRequired(err)) {
-        account.toast('请先在首页同意隐私政策与服务条款');
+        account.toast('请先回首页同意隐私政策与服务条款');
         return;
       }
       if (account.isInsufficientScope(err)) {
-        account.toast('当前登录未获得地址管理权限，请退出后重新登录');
+        account.relogin('当前登录未获得地址管理权限，请重新登录');
         return;
       }
       account.toast((err && err.message) || '网络异常，保存失败，请稍后重试');
@@ -257,10 +268,12 @@ definePage({
   // --------------------------------------------------------------------------
 
   onDeleteTap: function (e) {
+    if (this.data.deleting) return;
     this.setData({ confirmingDeleteId: e.currentTarget.dataset.id });
   },
 
   onDeleteCancel: function () {
+    if (this.data.deleting) return;
     this.setData({ confirmingDeleteId: '' });
   },
 
@@ -276,6 +289,7 @@ definePage({
       method: 'DELETE',
       showError: false,
     }).then(function (res) {
+      if (self._unloaded) return;
       self._deleting = false;
       self.setData({ deleting: false, confirmingDeleteId: '' });
       if (res && res.success) {
@@ -286,10 +300,15 @@ definePage({
         account.toast((res && res.error && res.error.message) || '删除失败，请稍后重试');
       }
     }).catch(function (err) {
+      if (self._unloaded) return;
       self._deleting = false;
       self.setData({ deleting: false });
+      if (account.isConsentRequired(err)) {
+        account.toast('请先回首页同意隐私政策与服务条款');
+        return;
+      }
       if (account.isInsufficientScope(err)) {
-        account.toast('当前登录未获得地址管理权限，请退出后重新登录');
+        account.relogin('当前登录未获得地址管理权限，请重新登录');
         return;
       }
       account.toast((err && err.message) || '网络异常，删除失败，请稍后重试');

@@ -218,6 +218,9 @@ definePage({
   onShow: function () {
     if (this._completed) {
       this.resetFlow();
+      var faceError = '';
+      try { faceError = wx.getStorageSync(config.STORAGE_KEYS.FACE_ERROR) || ''; } catch (e) {}
+      this.setData({ previousFaceError: typeof faceError === 'string' ? faceError : '' });
     }
     if (this.data.phase === 'camera') {
       wx.setKeepScreenOn({ keepScreenOn: true, fail: function () {} });
@@ -402,17 +405,17 @@ definePage({
       });
       return;
     }
-    if (this._capturing || this._exitNavigating) return;
+    if (this._capturing || this._captureLocked || this._exitNavigating) return;
     this.openExitConfirm('questions');
   },
 
   onExitHome: function () {
-    if (this._exitNavigating) return;
+    if (this._capturing || this._captureLocked || this._exitNavigating) return;
     this.openExitConfirm('home');
   },
 
   onHeaderTabNav: function (e) {
-    if (this._exitNavigating) return;
+    if (this._capturing || this._captureLocked || this._exitNavigating) return;
     var tab = (e && e.detail && e.detail.tab) || 'profile';
     this.openExitConfirm(tab === 'diary' ? 'diary' : 'profile');
   },
@@ -424,24 +427,29 @@ definePage({
   onExitConfirm: function () {
     if (this._exitNavigating) return;
     this._exitNavigating = true;
+    var self = this;
     this.stopFrameLoop();
     this.deleteTempPhotos();
     try { wx.removeStorageSync(config.STORAGE_KEYS.FACE_IMAGE_PATH); } catch (e) {}
     try { wx.removeStorageSync(config.STORAGE_KEYS.FACE_IMAGE_SIDE_PATHS); } catch (e) {}
     this.setData({ showExitConfirm: false });
     var target = this.data.exitTarget;
+    var resetExit = function () {
+      self._exitNavigating = false;
+      wx.showToast({ title: '页面跳转失败，请重试', icon: 'none' });
+    };
     if (target === 'questions') {
       wx.navigateBack({
         fail: function () {
-          wx.reLaunch({ url: '/pages/questionnaire/questionnaire' });
+          wx.reLaunch({ url: '/pages/questionnaire/questionnaire', fail: resetExit });
         },
       });
     } else if (target === 'diary') {
-      wx.switchTab({ url: '/pages/archive/archive' });
+      wx.switchTab({ url: '/pages/archive/archive', fail: resetExit });
     } else if (target === 'profile') {
-      wx.switchTab({ url: '/pages/profile/profile' });
+      wx.switchTab({ url: '/pages/profile/profile', fail: resetExit });
     } else {
-      wx.reLaunch({ url: '/pages/index/index' });
+      wx.reLaunch({ url: '/pages/index/index', fail: resetExit });
     }
   },
 

@@ -25,6 +25,19 @@ definePage({
     aiNotice: '',
     showAiNotice: false,
     actionLoading: false,
+    revokingLegal: false,
+    revokingAi: false,
+    aiLoadError: false,
+  },
+
+  onLoad: function () {
+    this._unloaded = false;
+    this._loadSeq = 0;
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    this._loadSeq += 1;
   },
 
   onShow: function () {
@@ -38,11 +51,14 @@ definePage({
 
   load: function () {
     var self = this;
+    var seq = ++this._loadSeq;
     self.setData({ loading: true, error: '' });
     var user = auth.getUser() || {};
     Promise.all([self.fetchLegalStatus(), self.fetchAiConsent()]).then(function (results) {
+      if (self._unloaded || seq !== self._loadSeq) return;
       var legal = results[0] || {};
       var ai = results[1] || null;
+      var aiLoadError = !!(ai && ai.__failed);
       var missing = Array.isArray(legal.missing) ? legal.missing : [];
       var labels = missing.map(function (doc) {
         if (doc === 'PRIVACY') return '隐私政策';
@@ -61,8 +77,10 @@ definePage({
         aiVersion: (ai && ai.version) || '',
         aiGrantedAtText: ai && ai.grantedAt ? util.formatTime(ai.grantedAt) : '',
         aiNotice: (ai && ai.notice) || '',
+        aiLoadError: aiLoadError,
       });
     }).catch(function (err) {
+      if (self._unloaded || seq !== self._loadSeq) return;
       self.setData({ loading: false, error: (err && err.message) || '加载失败，请稍后重试' });
     });
   },
@@ -87,19 +105,22 @@ definePage({
     }).then(function (res) {
       return (res && res.data) || null;
     }).catch(function () {
-      return null;
+      return { __failed: true };
     });
   },
 
   onRetry: function () {
+    if (this.data.loading) return;
     this.load();
   },
 
   onOpenPrivacy: function () {
+    if (this.data.actionLoading) return;
     wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
   },
 
   onOpenTerms: function () {
+    if (this.data.actionLoading) return;
     wx.navigateTo({ url: '/pages/legal/legal?type=terms' });
   },
 
@@ -108,14 +129,17 @@ definePage({
   },
 
   onGoReconsent: function () {
+    if (this.data.actionLoading) return;
     wx.reLaunch({ url: '/pages/index/index' });
   },
 
   onGoLogin: function () {
+    if (this.data.actionLoading) return;
     wx.navigateTo({ url: '/pages/login/login' });
   },
 
   onGoAdvisor: function () {
+    if (this.data.actionLoading) return;
     wx.switchTab({ url: '/pages/advisor/advisor' });
   },
 
@@ -129,7 +153,7 @@ definePage({
       confirmColor: '#b84b47',
       success: function (result) {
         if (!result.confirm) return;
-        self.setData({ actionLoading: true });
+        self.setData({ actionLoading: true, revokingLegal: true });
         request({
           base: 'official',
           url: '/api/oauth/consent?document=ALL',
@@ -137,12 +161,14 @@ definePage({
           showError: false,
           timeout: 30000,
         }).then(function () {
+          if (self._unloaded) return;
           try { wx.removeStorageSync(config.STORAGE_KEYS.PRIVACY_AGREED); } catch (e) {}
-          self.setData({ actionLoading: false });
+          self.setData({ actionLoading: false, revokingLegal: false });
           wx.showToast({ title: '已撤回，可回首页重新同意', icon: 'none', duration: 2500 });
           self.load();
         }).catch(function (err) {
-          self.setData({ actionLoading: false });
+          if (self._unloaded) return;
+          self.setData({ actionLoading: false, revokingLegal: false });
           var code = err && err.data && err.data.error && err.data.error.code;
           if (code === 'SUBSITE_SYNC_FAILED') {
             // 主站同意已撤回、数据服务同步失败：本地同步失效并引导重试
@@ -175,7 +201,7 @@ definePage({
       confirmColor: '#b84b47',
       success: function (result) {
         if (!result.confirm) return;
-        self.setData({ actionLoading: true });
+        self.setData({ actionLoading: true, revokingAi: true });
         request({
           base: 'official',
           url: '/api/advisor/consent',
@@ -183,11 +209,13 @@ definePage({
           showError: false,
           timeout: 30000,
         }).then(function () {
-          self.setData({ actionLoading: false });
+          if (self._unloaded) return;
+          self.setData({ actionLoading: false, revokingAi: false });
           wx.showToast({ title: '已撤回 AI 处理同意', icon: 'none' });
           self.load();
         }).catch(function (err) {
-          self.setData({ actionLoading: false });
+          if (self._unloaded) return;
+          self.setData({ actionLoading: false, revokingAi: false });
           wx.showToast({
             title: (err && err.message) || '撤回失败，请重试',
             icon: 'none',

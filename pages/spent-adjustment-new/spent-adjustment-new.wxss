@@ -395,3 +395,5 @@
 .sn-hover {
   opacity: 0.82;
 }
+
+.sn-proof-delete-disabled { opacity: 0.35; pointer-events: none; }

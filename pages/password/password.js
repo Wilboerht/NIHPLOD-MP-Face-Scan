@@ -9,6 +9,7 @@ definePage({
   data: {
     loading: true,
     notLoggedIn: false,
+    loadError: false,
     hasPassword: null,
     mode: 'change', // change（修改）| set（短信验证码设置）
     oldPassword: '',
@@ -23,6 +24,7 @@ definePage({
 
   onLoad: function () {
     this._cdTimer = null;
+    this._reloginTimer = null;
     this._unloaded = false;
     if (!auth.isLoggedIn()) {
       this.setData({ loading: false, notLoggedIn: true });
@@ -38,11 +40,19 @@ definePage({
     this.loadProfile();
   },
 
+  onRetryLoad: function () {
+    if (this.data.loading) return;
+    this.setData({ loading: true, loadError: false });
+    this.loadProfile();
+  },
+
   onGoPasswordReset: function () {
+    if (this.data.submitting) return;
     wx.navigateTo({ url: '/pages/password-reset/password-reset' });
   },
 
   onCancel: function () {
+    if (this.data.submitting) return;
     wx.navigateBack({
       delta: 1,
       fail: function () {
@@ -61,13 +71,13 @@ definePage({
       if (self._unloaded) return;
       self.setData({
         loading: false,
+        loadError: false,
         hasPassword: p.hasPassword,
         mode: p.hasPassword === false ? 'set' : 'change',
       });
     }).catch(function () {
       if (self._unloaded) return;
-      // 拉取失败按「修改」起步，靠 PASSWORD_NOT_SET 兜底切换（对齐 H5）
-      self.setData({ loading: false });
+      self.setData({ loading: false, loadError: true });
     });
   },
 
@@ -76,6 +86,10 @@ definePage({
     if (this._cdTimer) {
       clearInterval(this._cdTimer);
       this._cdTimer = null;
+    }
+    if (this._reloginTimer) {
+      clearTimeout(this._reloginTimer);
+      this._reloginTimer = null;
     }
   },
 
@@ -106,7 +120,7 @@ definePage({
   // 设置密码验证码：发送到当前账号手机号（主站按 token 解析，无需传参）
   onSendCode: function () {
     var self = this;
-    if (this.data.sending || this.data.countdown > 0) return;
+    if (this.data.sending || this.data.submitting || this.data.countdown > 0) return;
     this.setData({ sending: true });
     request({
       base: 'official',
@@ -194,13 +208,15 @@ definePage({
     reqOptions.showError = false;
 
     request(reqOptions).then(function (res) {
-      self.setData({ submitting: false });
+      if (self._unloaded) return;
       if (res && res.success) {
-        account.relogin('密码已更新，请重新登录');
-      } else {
-        self.handleBizError(res && res.error && res.error.code, res && res.error && res.error.message);
+        self._reloginTimer = account.relogin('密码已更新，请重新登录');
+        return;
       }
+      self.setData({ submitting: false });
+      self.handleBizError(res && res.error && res.error.code, res && res.error && res.error.message);
     }).catch(function (err) {
+      if (self._unloaded) return;
       self.setData({ submitting: false });
       if (account.isInsufficientScope(err)) {
         account.toast('当前登录未获得密码管理权限，请退出后重新登录；仍失败请联系客服');

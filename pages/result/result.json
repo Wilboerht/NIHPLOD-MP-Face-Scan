@@ -2,7 +2,6 @@
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",
   "usingComponents": {
-    "site-header": "/components/site-header/site-header",
-    "ui-dialog": "/components/ui-dialog/ui-dialog"
+    "site-header": "/components/site-header/site-header"
   }
 }

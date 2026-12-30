@@ -75,7 +75,7 @@ function relogin(message) {
   var auth = require('./auth.js');
   auth.clearSession();
   if (message) wx.showToast({ title: message, icon: 'none', duration: 2500 });
-  setTimeout(function () {
+  return setTimeout(function () {
     wx.reLaunch({ url: '/pages/login/login' });
   }, 600);
 }

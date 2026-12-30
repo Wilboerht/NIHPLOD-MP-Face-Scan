@@ -107,14 +107,24 @@ definePage({
     unavailableText: '',
     dirty: false,
     saving: false,
+    subscribing: false,
   },
 
   onLoad: function () {
+    this._unloaded = false;
+    this._loadSeq = 0;
+    this._subscribeAttempted = false;
+    this._lastSubscribeResult = null;
     this.load();
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
   },
 
   load: function () {
     var self = this;
+    var seq = ++this._loadSeq;
     self.setData({ loading: true, error: '', saveError: '' });
     request({
       base: 'advisory',
@@ -122,12 +132,15 @@ definePage({
       method: 'GET',
       showError: false,
     }).then(function (res) {
+      if (self._unloaded || seq !== self._loadSeq) return;
       if (!res || res.success === false || !Array.isArray(res.preferences)) {
         throw new Error('通知偏好加载失败，请稍后重试');
       }
       var preferences = mapPreferences(res.preferences);
       var grouped = buildGroups(preferences);
       self._subscribePendingTopics = [];
+      self._subscribeAttempted = false;
+      self._lastSubscribeResult = null;
       self.setData({
         loading: false,
         error: '',
@@ -137,6 +150,7 @@ definePage({
         dirty: false,
       });
     }).catch(function (err) {
+      if (self._unloaded || seq !== self._loadSeq) return;
       self.setData({
         loading: false,
         error: (err && err.message) || '通知偏好加载失败，请稍后重试',
@@ -158,13 +172,15 @@ definePage({
   },
 
   applyPreference: function (topic, enabled) {
-    if (!topic) return;
+    if (!topic || this.data.saving) return;
     var target = this.data.preferences.filter(function (item) { return item.topic === topic; })[0];
     if (target && target.available === false) {
       wx.showToast({ title: target.description || '该通知渠道暂未开通', icon: 'none' });
       return;
     }
     this._subscribePendingTopics = [];
+    this._subscribeAttempted = false;
+    this._lastSubscribeResult = null;
     var preferences = this.data.preferences.map(function (item) {
       return item.topic === topic ? Object.assign({}, item, { enabled: enabled }) : item;
     });
@@ -178,11 +194,18 @@ definePage({
 
   onSave: function () {
     var self = this;
-    if (self.data.saving || !self.data.dirty) return;
+    if (self.data.saving || self.data.subscribing || !self.data.dirty) return;
     self.setData({ saving: true, saveError: '' });
     var topics = enabledAvailableTopics(self.data.preferences);
+    if (self._subscribeAttempted) {
+      self.persistPreferences(self._lastSubscribeResult, topics);
+      return;
+    }
+    self._subscribeAttempted = true;
     // 必须在本次点击调用栈内触发订阅授权，再保存偏好
     subscribe.requestSubscriptionForTopics(topics, function (result) {
+      if (self._unloaded) return;
+      self._lastSubscribeResult = result;
       self.persistPreferences(result, topics);
     });
   },
@@ -199,11 +222,14 @@ definePage({
       showError: false,
       data: { preferences: payload },
     }).then(function (res) {
+      if (self._unloaded) return;
       if (!res || res.success === false || !Array.isArray(res.preferences)) {
         throw new Error('通知偏好保存失败，请稍后重试');
       }
       var preferences = mapPreferences(res.preferences);
       var grouped = buildGroups(preferences);
+      self._subscribeAttempted = false;
+      self._lastSubscribeResult = null;
       self.setData({
         preferences: preferences,
         groups: grouped.groups,
@@ -217,6 +243,7 @@ definePage({
       var feedback = describeSubscription(subscribeResult, topics);
       wx.showToast({ title: feedback.title, icon: feedback.icon, duration: 2500 });
     }).catch(function (err) {
+      if (self._unloaded) return;
       self.setData({
         saving: false,
         saveError: (err && err.message) || '通知偏好保存失败，请稍后重试',
@@ -226,6 +253,7 @@ definePage({
 
   onResubscribe: function () {
     var self = this;
+    if (this.data.saving || this.data.subscribing) return;
     var enabled = enabledAvailableTopics(self.data.preferences);
     if (enabled.length === 0) {
       wx.showToast({ title: '请先开启需要微信授权的通知', icon: 'none' });
@@ -235,7 +263,10 @@ definePage({
       return enabled.indexOf(topic) !== -1;
     });
     if (pending.length === 0) pending = enabled.slice();
+    this.setData({ subscribing: true });
     subscribe.requestSubscriptionForTopics(pending, function (result) {
+      if (self._unloaded) return;
+      self.setData({ subscribing: false });
       var summary = subscribe.summarizeSubscriptionResult(result, pending);
       self._subscribePendingTopics = summary.failed ? pending.slice() : summary.unrequested.slice();
       if (summary.requested.length === 0) {

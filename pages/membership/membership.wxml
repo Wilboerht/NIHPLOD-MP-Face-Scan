@@ -210,9 +210,9 @@
                   <view class="mb-ai-sub">当前等级 · {{levelName}}</view>
                 </view>
               </view>
-              <view class="mb-ai-refresh" bindtap="onRefreshAi" hover-class="mb-hover" aria-role="button">
+              <view class="mb-ai-refresh" bindtap="onRefreshAi" hover-class="{{aiRefreshing ? 'none' : 'mb-hover'}}" aria-role="button" aria-disabled="{{aiRefreshing}}">
                 <image class="mb-ai-refresh-icon" src="{{assetBase}}/mp-assets/icons/refresh-cw-charcoal.png" mode="aspectFit" />
-                <text>刷新</text>
+                <text>{{aiRefreshing ? '刷新中...' : '刷新'}}</text>
               </view>
             </view>
 

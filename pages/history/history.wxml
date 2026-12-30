@@ -91,6 +91,7 @@
       </view>
 
       <view wx:if="{{loadingMore}}" class="hist-more">加载中...</view>
+      <view wx:elif="{{loadMoreError}}" class="hist-more hist-more-btn" bindtap="onLoadMore" hover-class="hist-button-hover" aria-role="button">{{loadMoreError}}，点击重试</view>
       <view wx:elif="{{hasMore}}" class="hist-more hist-more-btn" bindtap="onLoadMore" hover-class="hist-button-hover" aria-role="button">加载更多</view>
       <view wx:else class="hist-more">没有更多了</view>
     </block>

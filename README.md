@@ -151,16 +151,19 @@
 - **找回密码 / 通知设置**：子站需部署 `/api/account/password-reset`、
   `/api/account/password-reset/send-code`（公共接口、IP 限流）与 `/api/account/notifications`
   （支持小程序 Bearer）；子站需先于小程序发布。
-- **订阅消息**：`config.js` 中 `SUBSCRIBE_TEMPLATES` 的两个模板需已在小程序后台启用，
+- **订阅消息**：`config.js` 中 `SUBSCRIBE_TEMPLATES` 的模板需已在小程序后台启用，
   且官网 `.env.production` 需配置 `MP_SKIN_TEMPLATE_REPORT_READY`、
-  `MP_SKIN_TEMPLATE_RETEST_REMINDER`（与 `config.js` 一致）及 `MP_ADVISOR_CHAT_PAGE=pages/advisor/advisor`；
-  未配置时用户授权订阅后收不到任何推送（`MP_ADVISOR_TEMPLATE_REPLY` 为人工回复模板，按需配置）。
+  `MP_SKIN_TEMPLATE_RETEST_REMINDER`、`MP_ADVISOR_TEMPLATE_REPLY`（与 `config.js` 的
+  `ADVISOR_REPLY` 填同一模板 ID）及 `MP_ADVISOR_CHAT_PAGE=pages/advisor/advisor`；
+  未配置的模板会自动跳过订阅请求，用户授权后收不到对应推送。
 - **状态变更 Webhook**：主站 `SSO_STATUS_CHANGE_WEBHOOK_URLS` 指向
   `https://smart.nihplod.cn/api/auth/status-webhook` 时，两端需配置相同的 `SSO_WEBHOOK_SECRET`，
   否则封禁/注销状态不会同步到子站。
 - **隐私版本**：`config.js` 的 `PRIVACY_VERSION` 必须与子站 `CONSENT_VERSION` 兼容。
 - **顾问图片**：主站需配置私有图片存储（私有 OSS 或 `ALLOW_LOCAL_CHAT_MEDIA_STORAGE=true`）；
   微信后台隐私保护指引需声明「选中的照片或视频信息」用途；`uploadFile` 域名需包含 `https://nihplod.cn`。
+- **保存证书到相册**：微信公众平台「设置 → 服务内容声明 → 用户隐私保护指引」需声明「相册（仅写入）权限」；
+  否则 `wx.saveImageToPhotosAlbum` 会因隐私授权失败返回错误（开发者工具/真机均可能报错，结果页会提示先同意隐私指引）。
 - **AI 同意版本**：主站 `ADVISOR_AI_CONSENT_VERSION` 已升级（图片会发送给第三方 AI）；发布后存量用户需重新确认一次。
 - **同意撤回链路**：主站需先部署 `DELETE /api/oauth/consent` 与顾问接口，子站需部署
   `/api/internal/user-data/consent`；否则“隐私与授权”页的撤回会因同步失败提示重试。

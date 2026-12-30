@@ -50,6 +50,7 @@ definePage({
     queueDismissed: false,
     limitBlocked: false,
     limitRequireLogin: false,
+    limitRetryable: false,
     limitTitle: '',
     limitMessage: '',
     phase: 'gender',
@@ -79,6 +80,9 @@ definePage({
     }
     try { auth.ensureFlowOwnerForCurrentUser(); } catch (e) {}
     this._unloaded = false;
+    this._finishing = false;
+    this._loginOpening = false;
+    this._deferredAdvance = null;
     this._advancing = false;
     this._advanceTimer = null;
     this._genderConfirmed = false;
@@ -132,7 +136,20 @@ definePage({
   },
 
   onShow: function () {
+    // 从拍照页返回问卷（退出拍照/重拍）时可再次完成问卷进入下一步
+    this._finishing = false;
+    this._advancing = false;
+    this._deferredAdvance = null;
     if (this.data.limitBlocked && this.data.limitRequireLogin && auth.isLoggedIn()) {
+      this.setData({
+        limitChecked: false,
+        limitBlocked: false,
+        limitRequireLogin: false,
+        limitRetryable: false,
+        limitTitle: '',
+        limitMessage: '',
+      });
+      this.updateEntryLoading();
       this.checkLimit();
     }
   },
@@ -292,6 +309,7 @@ definePage({
       url: '/api/advisor/test-limit',
       method: 'GET',
       showError: false,
+      timeout: 15000,
     }).then(function (data) {
       if (self._unloaded) return;
       if (!data || data.canTest) {
@@ -299,6 +317,7 @@ definePage({
           limitChecked: true,
           limitBlocked: false,
           limitRequireLogin: false,
+          limitRetryable: false,
           limitTitle: '',
           limitMessage: '',
         });
@@ -310,7 +329,8 @@ definePage({
           limitChecked: true,
           limitBlocked: true,
           limitRequireLogin: false,
-          limitTitle: '测肤功能已被限制',
+          limitRetryable: false,
+          limitTitle: '账号已被限制使用',
           limitMessage: data.error || data.message || '账号已被限制使用测肤功能，请联系客服',
         });
         self.updateEntryLoading();
@@ -321,9 +341,10 @@ definePage({
         limitChecked: true,
         limitBlocked: true,
         limitRequireLogin: requireLogin,
+        limitRetryable: false,
         limitTitle: requireLogin
-          ? '测肤需登录后使用'
-          : (data.quotaPeriod === 'lifetime' ? '测肤次数已用完' : '今日次数已用完'),
+          ? '请先登录后使用'
+          : (data.quotaPeriod === 'lifetime' ? '测肤次数已用完' : '今日测试次数已用完'),
         limitMessage: data.error || data.message || '今日测试次数已用完，请明天再试。',
       });
       self.updateEntryLoading();
@@ -331,13 +352,28 @@ definePage({
       if (self._unloaded) return;
       self.setData({
         limitChecked: true,
-        limitBlocked: false,
+        limitBlocked: true,
         limitRequireLogin: false,
-        limitTitle: '',
-        limitMessage: '',
+        limitRetryable: true,
+        limitTitle: '资格检查失败',
+        limitMessage: '网络异常，暂时无法确认测肤资格，请检查网络后重试。',
       });
       self.updateEntryLoading();
     });
+  },
+
+  onRetryLimit: function () {
+    if (this.data.entryLoading) return;
+    this.setData({
+      limitChecked: false,
+      limitBlocked: false,
+      limitRequireLogin: false,
+      limitRetryable: false,
+      limitTitle: '',
+      limitMessage: '',
+    });
+    this.updateEntryLoading();
+    this.checkLimit();
   },
 
   refreshVisible: function (index) {
@@ -424,7 +460,12 @@ definePage({
     self._advanceTimer = setTimeout(function () {
       self._advanceTimer = null;
       self._advancing = false;
-      self.next();
+      var runNext = function () { self.next(); };
+      if (self.data.showExitConfirm) {
+        self._deferredAdvance = runNext;
+        return;
+      }
+      runNext();
     }, 280);
   },
 
@@ -455,7 +496,12 @@ definePage({
       this._advanceTimer = setTimeout(function () {
         self._advanceTimer = null;
         self._advancing = false;
-        self.commitMultiDraft(draft);
+        var runCommit = function () { self.commitMultiDraft(draft); };
+        if (self.data.showExitConfirm) {
+          self._deferredAdvance = runCommit;
+          return;
+        }
+        runCommit();
       }, 280);
       return;
     }
@@ -487,7 +533,12 @@ definePage({
     self._advanceTimer = setTimeout(function () {
       self._advanceTimer = null;
       self._advancing = false;
-      self.commitMultiDraft(draft);
+      var runCommit = function () { self.commitMultiDraft(draft); };
+      if (self.data.showExitConfirm) {
+        self._deferredAdvance = runCommit;
+        return;
+      }
+      runCommit();
     }, 120);
   },
 
@@ -564,13 +615,29 @@ definePage({
   },
 
   doFinish: function () {
+    var self = this;
+    if (this._finishing || this._unloaded) return;
+    this._finishing = true;
+    this._deferredAdvance = null;
     this.persistAnswers();
     analytics.track('questionnaire_complete', {
       fieldCount: Object.keys(this.data.answers || {}).length,
     });
     var freeRetry = false;
     try { freeRetry = wx.getStorageSync(config.STORAGE_KEYS.FREE_RETRY) === 'true'; } catch (e) {}
-    wx.navigateTo({ url: freeRetry ? '/pages/analyzing/analyzing' : '/pages/capture/capture' });
+    wx.showLoading({ title: '正在进入', mask: true });
+    wx.navigateTo({
+      url: freeRetry ? '/pages/analyzing/analyzing' : '/pages/capture/capture',
+      success: function () {
+        wx.hideLoading();
+      },
+      fail: function () {
+        wx.hideLoading();
+        self._finishing = false;
+        if (self._unloaded) return;
+        wx.showToast({ title: '暂时无法进入，请重试', icon: 'none', duration: 2500 });
+      },
+    });
   },
 
   onQualityCancel: function () {
@@ -600,26 +667,68 @@ definePage({
 
   onExitCancel: function () {
     this.setData({ showExitConfirm: false });
+    var deferred = this._deferredAdvance;
+    this._deferredAdvance = null;
+    if (deferred) deferred();
   },
 
   onExitConfirm: function () {
+    if (this._advanceTimer) {
+      clearTimeout(this._advanceTimer);
+      this._advanceTimer = null;
+    }
+    this._advanceTimer = null;
+    this._advancing = false;
+    this._deferredAdvance = null;
     this.setData({ showExitConfirm: false });
-    wx.reLaunch({ url: '/pages/index/index' });
+    wx.reLaunch({
+      url: '/pages/index/index',
+      fail: function () {
+        wx.showToast({ title: '返回首页失败，请重试', icon: 'none' });
+      },
+    });
   },
 
   onHeaderTabNav: function (e) {
+    if (this._advanceTimer) {
+      clearTimeout(this._advanceTimer);
+      this._advanceTimer = null;
+    }
+    this._advancing = false;
+    this._deferredAdvance = null;
     this.persistAnswers();
     var tab = (e && e.detail && e.detail.tab) || 'profile';
     wx.switchTab({
       url: tab === 'diary' ? '/pages/archive/archive' : '/pages/profile/profile',
+      fail: function () {
+        wx.showToast({ title: '页面跳转失败，请重试', icon: 'none' });
+      },
     });
   },
 
   onGoLogin: function () {
-    wx.navigateTo({ url: '/pages/login/login' });
+    var self = this;
+    if (this._loginOpening) return;
+    this._loginOpening = true;
+    wx.navigateTo({
+      url: '/pages/login/login',
+      complete: function () {
+        setTimeout(function () { self._loginOpening = false; }, 300);
+      },
+    });
   },
 
   onBackHome: function () {
-    wx.reLaunch({ url: '/pages/index/index' });
+    if (this._advanceTimer) {
+      clearTimeout(this._advanceTimer);
+      this._advanceTimer = null;
+    }
+    this._deferredAdvance = null;
+    wx.reLaunch({
+      url: '/pages/index/index',
+      fail: function () {
+        wx.showToast({ title: '返回首页失败，请重试', icon: 'none' });
+      },
+    });
   },
 });

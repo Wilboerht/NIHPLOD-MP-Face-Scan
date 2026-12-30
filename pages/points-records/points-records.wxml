@@ -78,7 +78,10 @@
     <view class="prc-spinner prc-spinner-sm"></view>
     <text>正在加载兑换详情...</text>
   </view>
-  <view wx:elif="{{detailError}}" class="prc-detail-state prc-detail-error">{{detailError}}</view>
+  <view wx:elif="{{detailError}}" class="prc-detail-state prc-detail-error">
+    <text>{{detailError}}</text>
+    <view class="prc-copy-btn" bindtap="onRetryDetail" hover-class="prc-hover" aria-role="button">重试</view>
+  </view>
   <block wx:elif="{{detail}}">
     <view class="prc-detail-card">
       <view class="prc-detail-top">
@@ -160,7 +163,10 @@
           </view>
         </view>
       </view>
-      <view wx:elif="{{trackingMessage}}" class="prc-logistics-state">{{trackingMessage}}</view>
+      <view wx:elif="{{trackingMessage}}" class="prc-logistics-state">
+        <text>{{trackingMessage}}</text>
+        <view wx:if="{{trackingFailed}}" class="prc-copy-btn" bindtap="onRetryTracking" hover-class="prc-hover" aria-role="button">重试</view>
+      </view>
       <view wx:else class="prc-logistics-state">物流轨迹暂不可用</view>
     </view>
   </block>

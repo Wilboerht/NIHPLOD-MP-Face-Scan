@@ -24,9 +24,16 @@
         <view class="advisor-consent-section">
           <view class="advisor-consent-heading">{{humanAdvisor ? '人工服务说明' : '会员权益说明'}}</view>
           <view class="advisor-consent-paras">
-            <view wx:if="{{humanAdvisor}}" class="advisor-consent-para">钻石卡专属：人工服务时间为{{humanServiceLabel}}；如需人工服务，可在同意后于对话页联系人工顾问。</view>
+            <view wx:if="{{humanAdvisor}}" class="advisor-consent-para">钻石卡专属：人工服务时间为{{humanServiceLabel}}；可直接转人工顾问，也可同意后使用 AI 顾问。</view>
             <view wx:else class="advisor-consent-para">当前等级仅提供 AI 顾问服务；人工专属护肤顾问为钻石卡权益（{{humanServiceLabel}}）。</view>
           </view>
+          <view
+            wx:if="{{humanAdvisor}}"
+            class="advisor-consent-direct"
+            bindtap="onDirectHandoff"
+            hover-class="tap-hover"
+            aria-role="button"
+          >不开启 AI，直接转人工顾问</view>
         </view>
         <view wx:if="{{consentVersion}}" class="advisor-consent-meta">说明版本：{{consentVersion}}</view>
       </view>
@@ -127,6 +134,7 @@
     >
       <view class="chat-hint">
         顾问建议仅供护肤参考，不构成医疗诊断。如有严重过敏或皮肤问题，请及时就医。
+        <text wx:if="{{consentNotice && !consentRequired}}" class="ai-notice-link" bindtap="onOpenConsentPage" hover-class="tap-hover" aria-role="button">查看 AI 处理说明</text>
       </view>
 
       <view wx:if="{{hasMoreHistory}}" class="load-earlier">
@@ -197,13 +205,14 @@
                 </view>
               </block>
               <view
-                wx:else
+                wx:elif="{{item.showText}}"
                 class="bubble {{item.isUser ? 'user-bubble' : item.senderType === 'ADMIN' ? 'admin-bubble' : 'ai-bubble'}}"
                 data-id="{{item.id}}"
                 bindlongpress="onCopyMessage"
               >
                 <text class="bubble-text">{{item.content}}</text>
               </view>
+              <view wx:if="{{item.attachmentsExpired && !item.isImage}}" class="expired-image-tip">图片已按隐私政策清理</view>
               <block wx:if="{{item.hasProducts && (item.senderType === 'ADMIN' || !consentRequired)}}">
                 <view class="msg-product-list">
                   <view
@@ -235,7 +244,7 @@
               </view>
               <view wx:elif="{{item.failed || item.aiFailed}}" class="retry-line {{item.isUser ? 'retry-line-right' : ''}}">
                 <text class="retry-text">{{item.aiFailed ? 'AI 暂时无法回复' : '发送失败'}}</text>
-                <text class="retry-action" catchtap="onRetry" data-client-message-id="{{item.clientMessageId}}" aria-role="button" aria-label="重试发送该消息">重试</text>
+                <text wx:if="{{!item.noRetry}}" class="retry-action" catchtap="onRetry" data-client-message-id="{{item.clientMessageId}}" aria-role="button" aria-label="重试发送该消息">重试</text>
               </view>
             </view>
           </block>
@@ -275,6 +284,36 @@
       <view class="jump-latest-arrow"></view>
       <text>{{jumpLatestCount > 0 ? jumpLatestCount + ' 条新消息' : '回到最新'}}</text>
     </view>
+    </view>
+
+    <view wx:if="{{status === 'CLOSED' && csat && csat.pending}}" class="csat-card">
+      <view class="csat-title">本次服务已结束，请为本次咨询评分</view>
+      <view class="csat-stars">
+        <view
+          wx:for="{{[1,2,3,4,5]}}"
+          wx:key="*this"
+          class="csat-star {{csatRating >= item ? 'active' : ''}}"
+          data-rating="{{item}}"
+          bindtap="onCsatRate"
+          hover-class="tap-hover"
+          aria-role="button"
+          aria-label="{{item}} 分"
+        >{{item}}</view>
+      </view>
+      <input
+        class="csat-input"
+        value="{{csatComment}}"
+        bindinput="onCsatCommentInput"
+        placeholder="补充评价（选填，最多 200 字）"
+        placeholder-style="color: rgba(79, 107, 122, 0.5);"
+        maxlength="200"
+      />
+      <button
+        class="btn-primary csat-submit"
+        bindtap="onCsatSubmit"
+        disabled="{{!csatRating || csatSubmitting}}"
+        loading="{{csatSubmitting}}"
+      >{{csatSubmitting ? '提交中...' : '提交评价'}}</button>
     </view>
 
     <view wx:if="{{offline}}" class="offline-banner">网络不可用，消息可能发送失败</view>
@@ -330,10 +369,11 @@
       </view>
       <view class="composer-inner">
         <view
-          class="image-btn {{sending || consentRequired || (pendingImage && pendingImage.uploading) ? 'disabled' : ''}}"
+          class="image-btn {{sending || consentRequired || choosingImage || (pendingImage && pendingImage.uploading) ? 'disabled' : ''}}"
           bindtap="onChooseImage"
-          hover-class="tap-hover"
+          hover-class="{{sending || consentRequired || choosingImage || (pendingImage && pendingImage.uploading) ? 'none' : 'tap-hover'}}"
           aria-role="button"
+          aria-disabled="{{sending || consentRequired || choosingImage || (pendingImage && pendingImage.uploading)}}"
           aria-label="发送图片"
         >
           <image class="image-btn-icon" src="{{assetBase}}/mp-assets/icons/plus-ink.png" mode="aspectFit" />
@@ -341,7 +381,7 @@
         <textarea
           class="composer-input"
           value="{{input}}"
-          placeholder="{{consentRequired ? (humanAdvisor ? '可输入「转人工」或同意说明' : '请先同意 AI 处理说明') : '说说您的肤质、诉求或问题'}}"
+          placeholder="说说您的肤质、诉求或问题"
           maxlength="4000"
           auto-height
           adjust-position

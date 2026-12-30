@@ -44,7 +44,7 @@
           bindtap="onRevokeLegal"
           disabled="{{actionLoading}}"
           hover-class="consent-revoke-hover"
-        >撤回隐私政策与服务条款同意</button>
+        >{{revokingLegal ? '撤回中...' : '撤回隐私政策与服务条款同意'}}</button>
       </view>
       <view class="consent-action" wx:else>
         <view class="hint">撤回或版本更新后需重新同意；未同意时测肤与顾问功能不可用。</view>
@@ -55,6 +55,12 @@
     <block wx:if="{{aiVisible}}">
       <view class="section-title">护肤顾问 AI 处理</view>
       <view class="card">
+        <view wx:if="{{aiLoadError}}" class="row">
+          <view class="row-label">授权状态加载失败</view>
+          <view class="row-value">
+            <text class="link" bindtap="onRetry" aria-role="button">重试</text>
+          </view>
+        </view>
         <view class="row">
           <view class="row-label">当前状态</view>
           <view class="row-value {{aiGranted ? 'granted' : 'warn'}}">
@@ -94,7 +100,7 @@
             bindtap="onRevokeAi"
             disabled="{{actionLoading}}"
             hover-class="consent-revoke-hover"
-          >撤回 AI 处理同意</button>
+          >{{revokingAi ? '撤回中...' : '撤回 AI 处理同意'}}</button>
           <button wx:else class="btn-primary consent-primary" bindtap="onGoAdvisor">去顾问页开启</button>
         </view>
       </view>

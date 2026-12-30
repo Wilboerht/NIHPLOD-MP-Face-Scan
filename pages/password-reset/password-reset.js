@@ -18,12 +18,19 @@ definePage({
 
   onLoad: function () {
     this._timer = null;
+    this._reloginTimer = null;
+    this._unloaded = false;
   },
 
   onUnload: function () {
+    this._unloaded = true;
     if (this._timer) {
       clearInterval(this._timer);
       this._timer = null;
+    }
+    if (this._reloginTimer) {
+      clearTimeout(this._reloginTimer);
+      this._reloginTimer = null;
     }
   },
 
@@ -67,7 +74,7 @@ definePage({
 
   onSendCode: function () {
     var self = this;
-    if (self.data.sendingCode || self.data.countdown > 0) return;
+    if (self.data.sendingCode || self.data.submitting || self.data.countdown > 0) return;
     var phone = self.data.phone;
     if (!/^1[3-9]\d{9}$/.test(phone)) {
       self.setData({ error: '请输入正确的手机号' });
@@ -82,13 +89,15 @@ definePage({
       showError: false,
       data: { phone: phone },
     }).then(function (res) {
-      self.setData({ sendingCode: false });
+      if (self._unloaded) return;
       if (res && res.success === false) {
         throw new Error((res.error && res.error.message) || '验证码发送失败');
       }
+      self.setData({ sendingCode: false });
       self.startCountdown();
       wx.showToast({ title: '验证码已发送', icon: 'none' });
     }).catch(function (err) {
+      if (self._unloaded) return;
       self.setData({
         sendingCode: false,
         error: (err && err.message) || '验证码发送失败，请稍后重试',
@@ -134,21 +143,26 @@ definePage({
         confirmPassword: confirmPassword,
       },
     }).then(function (res) {
+      if (self._unloaded) return;
       if (res && res.success === false) {
         throw new Error((res.error && res.error.message) || '密码重置失败');
       }
-      self.setData({ submitting: false });
       wx.showToast({ title: '密码已重置，请重新登录', icon: 'none', duration: 2000 });
       var wasLoggedIn = auth.isLoggedIn();
-      setTimeout(function () {
-        if (wasLoggedIn) {
-          auth.clearSession();
-          wx.reLaunch({ url: '/pages/login/login' });
-        } else {
-          wx.reLaunch({ url: '/pages/login/login' });
-        }
-      }, 900);
+      self._reloginTimer = setTimeout(function () {
+        self._reloginTimer = null;
+        if (wasLoggedIn) auth.clearSession();
+        wx.reLaunch({
+          url: '/pages/login/login',
+          fail: function () {
+            if (self._unloaded) return;
+            self.setData({ submitting: false });
+            wx.showToast({ title: '返回登录页失败，请重试', icon: 'none' });
+          },
+        });
+      }, 700);
     }).catch(function (err) {
+      if (self._unloaded) return;
       self.setData({
         submitting: false,
         error: (err && err.message) || '密码重置失败，请稍后重试',

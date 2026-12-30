@@ -9,6 +9,17 @@
       <view class="sn-state-btn" bindtap="onGoLogin" hover-class="sn-hover" aria-role="button">去登录</view>
     </view>
 
+    <view wx:elif="{{loading}}" class="sn-state-card">
+      <view class="sn-spinner"></view>
+      <view class="sn-state-text">正在确认提交资格...</view>
+    </view>
+
+    <view wx:elif="{{checkError}}" class="sn-state-card">
+      <view class="sn-state-title">资格校验失败</view>
+      <view class="sn-state-text">网络异常，暂时无法确认是否可以提交，请重试。</view>
+      <view class="sn-state-btn" bindtap="onRetryCheck" hover-class="sn-hover" aria-role="button">重新检查</view>
+    </view>
+
     <view wx:elif="{{pendingBlocked}}" class="sn-state-card">
       <view class="sn-state-icon">
         <image class="sn-state-icon-img" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" />
@@ -124,7 +135,7 @@
                 <image class="sn-proof-img" src="{{item.display}}" mode="aspectFill" />
               </view>
               <view wx:else class="sn-proof-media sn-proof-private">{{item.failed ? '暂不可预览' : '已上传'}}</view>
-              <view class="sn-proof-delete" data-index="{{index}}" catchtap="onRemoveImage" hover-class="sn-hover" aria-role="button" aria-label="删除凭证">
+              <view class="sn-proof-delete {{uploading ? 'sn-proof-delete-disabled' : ''}}" data-index="{{index}}" catchtap="onRemoveImage" hover-class="{{uploading ? '' : 'sn-hover'}}" aria-role="button" aria-disabled="{{uploading}}" aria-label="删除凭证">
                 <image class="sn-proof-delete-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
               </view>
             </view>
