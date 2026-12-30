@@ -12,6 +12,12 @@ var PHONE_CONTENT_HEIGHT_RATIO = 0.81;
 var CONTENT_SAFE_RATIO = 0.92;
 var CONTENT_CENTER_OFFSET_RATIO = 0.01;
 
+var GIFT_STEPS = [
+  { num: '01', title: '登录完成测肤', desc: '获取您的肌智派测肤结果及所属派系形象海报' },
+  { num: '02', title: '分享肌智派形象海报', desc: '发布海报并 @NIHPLOD' },
+  { num: '03', title: '赢取好礼', desc: '参与活动即可获得抽奖机会' },
+];
+
 definePage({
   data: {
     assetBase: config.ADVISORY_BASE_URL,
@@ -24,6 +30,9 @@ definePage({
     consentTerms: false,
     consentSensitive: false,
     showGiftSheet: false,
+    giftSteps: GIFT_STEPS,
+    giftSheetDragY: 0,
+    giftSheetDragging: false,
     heroReady: false,
     heroLeft: 0,
     heroTop: 0,
@@ -37,6 +46,7 @@ definePage({
     this._startRunId = 0;
     this._pageVisible = true;
     this._startAfterLogin = false;
+    this._giftSheetDrag = null;
     this._privacyOwnerId = undefined;
     var metrics = navMetrics.getNavMetrics();
     this.setData({
@@ -423,18 +433,88 @@ definePage({
 
   onOpenGift: function () {
     this.hideTabBar();
-    this.setData({ showGiftSheet: true });
+    this._giftSheetDrag = null;
+    this.setData({
+      showGiftSheet: true,
+      giftSheetDragY: 0,
+      giftSheetDragging: false,
+    });
   },
 
   onGiftClose: function () {
+    this._giftSheetDrag = null;
     this.showTabBar();
-    this.setData({ showGiftSheet: false });
+    this.setData({
+      showGiftSheet: false,
+      giftSheetDragY: 0,
+      giftSheetDragging: false,
+    });
   },
 
   onGiftStart: function () {
-    this.setData({ showGiftSheet: false });
+    this._giftSheetDrag = null;
+    this.setData({
+      showGiftSheet: false,
+      giftSheetDragY: 0,
+      giftSheetDragging: false,
+    });
     this._startFromGiftScreen = true;
     this.onStart();
+  },
+
+  onGiftSheetTouchStart: function (e) {
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+    var now = Date.now();
+    this._giftSheetDrag = {
+      startY: touch.clientY,
+      lastY: touch.clientY,
+      lastT: now,
+      velocity: 0,
+      dy: 0,
+      active: false,
+    };
+    this._giftSheetDragMoveAt = 0;
+  },
+
+  onGiftSheetTouchMove: function (e) {
+    var drag = this._giftSheetDrag;
+    if (!drag) return;
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+    var now = Date.now();
+    var dt = Math.max(1, now - drag.lastT);
+    var instant = (touch.clientY - drag.lastY) / dt;
+    drag.velocity = drag.velocity * 0.55 + instant * 0.45;
+    drag.lastY = touch.clientY;
+    drag.lastT = now;
+    var dy = touch.clientY - drag.startY;
+    if (dy < 0) dy = 0;
+    if (!drag.active && dy > 4) drag.active = true;
+    drag.dy = dy;
+    if (!drag.active) return;
+    if (now - (this._giftSheetDragMoveAt || 0) < 16) return;
+    this._giftSheetDragMoveAt = now;
+    this.setData({ giftSheetDragY: Math.round(dy), giftSheetDragging: true });
+  },
+
+  onGiftSheetTouchEnd: function () {
+    var drag = this._giftSheetDrag;
+    this._giftSheetDrag = null;
+    if (!drag) return;
+    var now = Date.now();
+    this.setData({ giftSheetDragY: 0, giftSheetDragging: false });
+    if (!drag.active) return;
+    var velocity = drag.velocity * 1000;
+    var recentMove = now - drag.lastT < 120;
+    var shouldClose = drag.dy >= 100 || (recentMove && velocity > 600 && drag.dy > 4);
+    if (shouldClose) this.onGiftClose();
+  },
+
+  onGiftSheetTouchCancel: function () {
+    this._giftSheetDrag = null;
+    if (!this.data.giftSheetDragging && !this.data.giftSheetDragY) return;
+    this.setData({ giftSheetDragY: 0, giftSheetDragging: false });
   },
 
   noop: function () {},

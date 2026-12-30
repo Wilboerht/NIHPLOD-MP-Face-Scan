@@ -87,7 +87,15 @@ function mapApplication(item) {
     reviewText: reviewText,
     undoText: item.undoReason ? '已撤销：' + item.undoReason : '',
     images: images.map(function (img, index) {
-      return { key: String(index), raw: img, display: proofDisplayUrl(img), loading: false, failed: false };
+      var display = proofDisplayUrl(img);
+      var needsPrivateLoad = !display && !!img;
+      return {
+        key: String(index),
+        raw: img,
+        display: display,
+        loading: needsPrivateLoad,
+        failed: false,
+      };
     }),
   };
 }
@@ -103,11 +111,16 @@ definePage({
     maxPending: 2,
     canSubmit: true,
     submitText: '申请补录',
-    tipExpanded: false,
     approvedTotalText: '0',
     historyPendingCount: 0,
     historyTotalCount: 0,
     expandedImages: '',
+  },
+
+  onLoad: function () {
+    this._unloaded = false;
+    this._loadSeq = 0;
+    this._navigating = false;
   },
 
   onShow: function () {
@@ -115,27 +128,32 @@ definePage({
       this.setData({ loading: false, notLoggedIn: true, rows: [] });
       return;
     }
+    var wasNotLoggedIn = this.data.notLoggedIn;
     this.setData({ notLoggedIn: false });
-    this.load();
+    this.load({ silent: !wasNotLoggedIn && this.data.rows.length > 0 });
   },
 
   onPullDownRefresh: function () {
-    this.load().then(function () {
+    this.load({ silent: this.data.rows.length > 0 }).then(function () {
       if (wx.stopPullDownRefresh) wx.stopPullDownRefresh();
     }).catch(function () {
       if (wx.stopPullDownRefresh) wx.stopPullDownRefresh();
     });
   },
 
-  load: function () {
+  load: function (options) {
     var self = this;
-    self.setData({ loading: true, error: '' });
+    var silent = !!(options && options.silent) && this.data.rows.length > 0;
+    var seq = ++this._loadSeq;
+    if (!silent) self.setData({ loading: true, error: '' });
+    else self.setData({ error: '' });
     return request({
       base: 'official',
       url: '/api/oauth/spent-adjustments',
       method: 'GET',
       showError: false,
     }).then(function (res) {
+      if (self._unloaded || seq !== self._loadSeq) return;
       var data = (res && res.data) || {};
       var rows = (Array.isArray(data.applications) ? data.applications : []).map(mapApplication);
       var pendingCount = typeof data.pendingCount === 'number' ? data.pendingCount : 0;
@@ -147,6 +165,7 @@ definePage({
       var historyPendingCount = rows.filter(function (row) { return row.status === 'PENDING'; }).length;
       self.setData({
         loading: false,
+        error: '',
         rows: rows,
         pendingCount: pendingCount,
         maxPending: maxPending,
@@ -160,6 +179,11 @@ definePage({
       });
       self.resolvePrivateImages();
     }).catch(function (err) {
+      if (self._unloaded || seq !== self._loadSeq) return;
+      if (silent) {
+        wx.showToast({ title: '刷新失败，请稍后重试', icon: 'none' });
+        return;
+      }
       self.setData({
         loading: false,
         error: (err && err.message) || '补录记录加载失败，请稍后重试',
@@ -167,28 +191,89 @@ definePage({
     });
   },
 
+  findRowIndexById: function (rowId) {
+    var rows = this.data.rows || [];
+    for (var i = 0; i < rows.length; i += 1) {
+      if (rows[i].id === rowId) return i;
+    }
+    return -1;
+  },
+
   resolvePrivateImages: function () {
     var self = this;
-    var rows = self.data.rows || [];
-    rows.forEach(function (row, rowIndex) {
+    var rows = this.data.rows || [];
+    rows.forEach(function (row) {
       (row.images || []).forEach(function (img, imgIndex) {
-        if (!img || img.display || !img.raw) return;
-        secureImage.resolveSpentProofImage(img.raw).then(function (filePath) {
-          var patch = {};
-          patch['rows.' + rowIndex + '.images.' + imgIndex + '.display'] = filePath || '';
-          patch['rows.' + rowIndex + '.images.' + imgIndex + '.failed'] = !filePath;
-          if (!self._unloaded) self.setData(patch);
-        });
+        if (!img || !img.loading || !img.raw) return;
+        self.loadProofImage(row.id, imgIndex, img.raw);
       });
     });
   },
 
-  onUnload: function () {
-    this._unloaded = true;
+  loadProofImage: function (rowId, imgIndex, raw) {
+    var self = this;
+    secureImage.resolveSpentProofImage(raw).then(function (filePath) {
+      if (self._unloaded) return;
+      var rowIndex = self.findRowIndexById(rowId);
+      if (rowIndex < 0) return;
+      var row = self.data.rows[rowIndex];
+      var img = row && row.images && row.images[imgIndex];
+      if (!img || img.raw !== raw) return;
+      var patch = {};
+      patch['rows.' + rowIndex + '.images.' + imgIndex + '.display'] = filePath || '';
+      patch['rows.' + rowIndex + '.images.' + imgIndex + '.failed'] = !filePath;
+      patch['rows.' + rowIndex + '.images.' + imgIndex + '.loading'] = false;
+      self.setData(patch);
+    }).catch(function () {
+      if (self._unloaded) return;
+      var rowIndex = self.findRowIndexById(rowId);
+      if (rowIndex < 0) return;
+      var row = self.data.rows[rowIndex];
+      var img = row && row.images && row.images[imgIndex];
+      if (!img || img.raw !== raw) return;
+      var patch = {};
+      patch['rows.' + rowIndex + '.images.' + imgIndex + '.failed'] = true;
+      patch['rows.' + rowIndex + '.images.' + imgIndex + '.loading'] = false;
+      self.setData(patch);
+    });
   },
 
-  toggleTips: function () {
-    this.setData({ tipExpanded: !this.data.tipExpanded });
+  retryProofImage: function (rowId, imgIndex) {
+    if (this._unloaded) return;
+    var rowIndex = this.findRowIndexById(rowId);
+    if (rowIndex < 0) return;
+    var row = this.data.rows[rowIndex];
+    var img = row && row.images && row.images[imgIndex];
+    if (!img || !img.raw || img.loading) return;
+    var patch = {};
+    patch['rows.' + rowIndex + '.images.' + imgIndex + '.loading'] = true;
+    patch['rows.' + rowIndex + '.images.' + imgIndex + '.failed'] = false;
+    patch['rows.' + rowIndex + '.images.' + imgIndex + '.display'] = '';
+    this.setData(patch);
+    this.loadProofImage(rowId, imgIndex, img.raw);
+  },
+
+  onProofImageTap: function (e) {
+    var dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    if (dataset.url) {
+      this.onPreviewImage(e);
+      return;
+    }
+    if (dataset.loading === true || dataset.loading === 'true') return;
+    var rowId = dataset.rowId;
+    var imgIndex = Number(dataset.imgIndex);
+    if (!rowId || !isFinite(imgIndex)) return;
+    var rowIndex = this.findRowIndexById(rowId);
+    if (rowIndex < 0) return;
+    var row = this.data.rows[rowIndex];
+    var img = row && row.images && row.images[imgIndex];
+    if (!img || img.loading) return;
+    this.retryProofImage(rowId, imgIndex);
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    this._loadSeq += 1;
   },
 
   onToggleImages: function (e) {
@@ -197,17 +282,48 @@ definePage({
   },
 
   onCreateNew: function () {
+    var self = this;
     if (!this.data.canSubmit) {
       wx.showToast({ title: '最多同时 ' + this.data.maxPending + ' 条待审核', icon: 'none' });
       return;
     }
-    wx.navigateTo({ url: '/pages/spent-adjustment-new/spent-adjustment-new' });
+    if (this._navigating) return;
+    this._navigating = true;
+    wx.navigateTo({
+      url: '/pages/spent-adjustment-new/spent-adjustment-new',
+      fail: function () {
+        wx.showToast({ title: '暂时无法进入，请重试', icon: 'none' });
+      },
+      complete: function () {
+        setTimeout(function () { self._navigating = false; }, 300);
+      },
+    });
   },
 
   onPreviewImage: function (e) {
     var url = e.currentTarget.dataset.url;
     if (!url) return;
-    wx.previewImage({ current: url, urls: [url] });
+    wx.previewImage({
+      current: url,
+      urls: [url],
+      fail: function () {
+        wx.showToast({ title: '预览失败，请稍后重试', icon: 'none' });
+      },
+    });
+  },
+
+  onCopyOrder: function (e) {
+    var orderNo = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.order) || '';
+    if (!orderNo) return;
+    wx.setClipboardData({
+      data: orderNo,
+      success: function () {
+        wx.showToast({ title: '订单号已复制', icon: 'none' });
+      },
+      fail: function () {
+        wx.showToast({ title: '复制失败，请重试', icon: 'none' });
+      },
+    });
   },
 
   onGoLogin: function () {

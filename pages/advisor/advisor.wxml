@@ -432,48 +432,122 @@
   </block>
   </block>
 
-  <ui-sheet
-    show="{{showProductSheet && !notLoggedIn && !membershipDenied && !legalConsentRequired && !loading && !error}}"
-    title="{{detailProduct.name || '产品详情'}}"
-    subtitle="{{detailProduct && detailProduct.category ? detailProduct.category : ''}}"
-    footer="{{detailProduct && detailProduct.purchaseLinks.length > 0}}"
-    bind:close="onCloseProductSheet"
+  <view
+    wx:if="{{showProductSheet && detailProduct && !notLoggedIn && !membershipDenied && !legalConsentRequired && !loading && !error}}"
+    class="ap-drawer-mask"
+    bindtap="onCloseProductSheet"
+    catchtouchmove="noop"
   >
-    <block wx:if="{{detailProduct}}">
-      <image wx:if="{{detailProduct.image}}" class="product-sheet-image" src="{{detailProduct.image}}" mode="aspectFill" lazy-load />
-      <view wx:if="{{detailProduct.priceText || detailProduct.capacity}}" class="product-sheet-price">{{detailProduct.priceText}}<text wx:if="{{detailProduct.capacity}}" class="product-sheet-capacity"> · {{detailProduct.capacity}}</text></view>
-      <view wx:if="{{detailProduct.reason}}" class="product-sheet-reason">{{detailProduct.reason}}</view>
-      <view wx:if="{{detailProduct.benefits.length}}" class="product-sheet-section">
-        <view class="product-sheet-title">主要功效</view>
-        <view class="product-sheet-tags">
-          <text wx:for="{{detailProduct.benefits}}" wx:for-item="benefit" wx:key="*this" class="product-sheet-tag">{{benefit}}</text>
+    <view class="ap-drawer" catchtap="noop">
+      <view class="ap-drawer-head">
+        <view class="ap-drawer-title">产品详情</view>
+        <view
+          class="ap-drawer-close"
+          bindtap="onCloseProductSheet"
+          hover-class="ap-close-hover"
+          aria-role="button"
+          aria-label="关闭"
+        >
+          <image class="ap-drawer-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
         </view>
       </view>
-      <view wx:if="{{detailProduct.description}}" class="product-sheet-section">
-        <view class="product-sheet-title">产品简介</view>
-        <text class="product-sheet-text" user-select>{{detailProduct.description}}</text>
-      </view>
-      <view wx:if="{{detailProduct.keyIngredients.length}}" class="product-sheet-section">
-        <view class="product-sheet-title">核心成分</view>
-        <view class="product-sheet-tags">
-          <text wx:for="{{detailProduct.keyIngredients}}" wx:for-item="ingredient" wx:key="*this" class="product-sheet-tag">{{ingredient}}</text>
+
+      <view class="ap-drawer-body">
+        <view class="ap-pd-media">
+          <swiper
+            wx:if="{{detailProduct.galleryImages.length > 1}}"
+            class="ap-pd-swiper"
+            current="{{detailImageIndex}}"
+            bindchange="onProductSwiperChange"
+            circular
+          >
+            <swiper-item wx:for="{{detailProduct.galleryImages}}" wx:key="*this" class="ap-pd-slide">
+              <image class="ap-pd-img" src="{{item}}" mode="aspectFill" />
+            </swiper-item>
+          </swiper>
+          <image
+            wx:elif="{{detailProduct.displayImage}}"
+            class="ap-pd-img"
+            src="{{detailProduct.displayImage}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="ap-pd-empty">
+            <text class="ap-pd-empty-text">暂无图片</text>
+          </view>
+
+          <block wx:if="{{detailProduct.galleryImages.length > 1}}">
+            <view class="ap-pd-nav ap-pd-nav-prev" catchtap="onProductPrevImage" hover-class="ap-hover" aria-role="button" aria-label="上一张图片">
+              <image class="ap-pd-nav-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
+            </view>
+            <view class="ap-pd-nav ap-pd-nav-next" catchtap="onProductNextImage" hover-class="ap-hover" aria-role="button" aria-label="下一张图片">
+              <image class="ap-pd-nav-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+            </view>
+            <view class="ap-pd-dots">
+              <view
+                wx:for="{{detailProduct.galleryImages}}"
+                wx:key="*this"
+                class="ap-pd-dot-hit"
+                data-index="{{index}}"
+                catchtap="onProductSetImage"
+                aria-role="button"
+                aria-label="第 {{index + 1}} 张图片"
+              >
+                <view class="ap-pd-dot {{detailImageIndex === index ? 'ap-pd-dot-on' : ''}}"></view>
+              </view>
+            </view>
+          </block>
+        </view>
+
+        <view class="ap-pd-info">
+          <view class="ap-pd-titlerow">
+            <view class="ap-pd-name">{{detailProduct.name}}</view>
+            <view wx:if="{{detailProduct.capacity}}" class="ap-pd-cap">{{detailProduct.capacity}}</view>
+          </view>
+          <view wx:if="{{detailProduct.metaText || detailProduct.dimensionLink}}" class="ap-pd-metarow">
+            <text wx:if="{{detailProduct.metaText}}" class="ap-pd-meta">{{detailProduct.metaText}}</text>
+            <view wx:if="{{detailProduct.dimensionLink}}" class="ap-pd-dim">
+              <text>针对 {{detailProduct.dimensionLink}}</text>
+              <text class="ap-pd-dim-num">{{detailProduct.dimensionScore}} 分</text>
+            </view>
+          </view>
+          <view class="ap-pd-price">{{detailProduct.drawerPriceText}}</view>
+
+          <view class="ap-pd-sections">
+            <view wx:for="{{detailProduct.detailSections}}" wx:key="key" class="ap-pd-section">
+              <view class="ap-pd-section-title">{{item.title}}</view>
+              <view class="ap-pd-section-text">{{item.text}}</view>
+              <view
+                wx:if="{{item.key === 'intro'}}"
+                class="ap-pd-xhs"
+                catchtap="onProductSearchKeyword"
+                hover-class="ap-hover"
+                aria-role="button"
+              >
+                <text>去小红书了解更多</text>
+                <image class="ap-pd-xhs-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
+              </view>
+            </view>
+            <view wx:if="{{detailProduct.buyOptions.length}}" class="ap-pd-section">
+              <view class="ap-pd-section-title">官方旗舰店</view>
+              <view class="ap-pd-buyrow">
+                <view
+                  wx:for="{{detailProduct.buyOptions}}"
+                  wx:key="platformKey"
+                  class="ap-pd-buy {{item.primary ? 'ap-pd-buy-primary' : ''}}"
+                  data-kind="{{item.kind}}"
+                  data-platform="{{item.platform}}"
+                  data-platform-key="{{item.platformKey}}"
+                  data-short-link="{{item.shortLink}}"
+                  data-url="{{item.url}}"
+                  bindtap="onProductBuyOption"
+                  hover-class="ap-hover"
+                  aria-role="button"
+                >{{item.label}}</view>
+              </view>
+            </view>
+          </view>
         </view>
       </view>
-      <view wx:if="{{detailProduct.howToUse}}" class="product-sheet-section">
-        <view class="product-sheet-title">使用方法</view>
-        <text class="product-sheet-text" user-select>{{detailProduct.howToUse}}</text>
-      </view>
-      <view class="product-sheet-disclaimer">产品信息仅供参考，价格、库存和活动以官方购买页面为准。</view>
-    </block>
-    <view slot="footer" wx:if="{{detailProduct && detailProduct.purchaseLinks.length}}">
-      <button
-        wx:for="{{detailProduct.purchaseLinks}}"
-        wx:for-item="purchase"
-        wx:key="platformKey"
-        class="btn-primary btn-block product-buy-btn"
-        data-platform-key="{{purchase.platformKey}}"
-        catchtap="onProductPurchase"
-      >{{purchase.platform || '查看购买'}}</button>
     </view>
-  </ui-sheet>
+  </view>
 </view>

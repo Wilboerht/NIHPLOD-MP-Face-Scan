@@ -48,6 +48,12 @@ function isWelcomeSystemMessage(senderType, content) {
 }
 
 var PRODUCT_PLATFORM_KEYS = ['wechat-shop', 'tmall', 'xiaohongshu', 'douyin'];
+var PRODUCT_PLATFORM_LABELS = {
+  'wechat-shop': '微信小店',
+  tmall: '天猫国际',
+  xiaohongshu: '小红书',
+  douyin: '抖音',
+};
 
 function isMiniProgramShortLink(value) {
   return typeof value === 'string' &&
@@ -59,6 +65,76 @@ function productImageUrl(value) {
   return /^https?:\/\//i.test(url) ? url : '';
 }
 
+function formatDrawerPrice(value) {
+  var raw = util.plainText(String(value === null || value === undefined ? '' : value))
+    .replace(/[¥￥,\s]/g, '')
+    .trim();
+  if (!raw) return '咨询价格';
+  var num = Number(raw);
+  if (isNaN(num) || num < 0) return '咨询价格';
+  var rounded = Math.round(num * 100) / 100;
+  var parts = String(rounded).split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return '¥ ' + parts.join('.');
+}
+
+function buildProductBuyOptions(links) {
+  var options = [];
+  (links || []).forEach(function (link) {
+    var platform = link.platform || PRODUCT_PLATFORM_LABELS[link.platformKey] || '官方商城';
+    if (link.platformKey === 'wechat-shop') {
+      if (link.miniProgramShortLink) {
+        options.push({
+          kind: 'shop-short-link',
+          platformKey: link.platformKey,
+          platform: platform,
+          label: '微信小店购买',
+          shortLink: link.miniProgramShortLink,
+          url: '',
+          primary: true,
+        });
+        return;
+      }
+      if (link.url) {
+        options.push({
+          kind: 'copy',
+          platformKey: link.platformKey,
+          platform: platform,
+          label: '复制微信小店链接',
+          shortLink: '',
+          url: link.url,
+          primary: false,
+        });
+      }
+      return;
+    }
+    if (link.miniProgramShortLink) {
+      options.push({
+        kind: 'mini-program-short-link',
+        platformKey: link.platformKey,
+        platform: platform,
+        label: '打开' + platform,
+        shortLink: link.miniProgramShortLink,
+        url: '',
+        primary: true,
+      });
+      return;
+    }
+    if (link.url) {
+      options.push({
+        kind: 'copy',
+        platformKey: link.platformKey,
+        platform: platform,
+        label: '复制' + platform + '链接',
+        shortLink: '',
+        url: link.url,
+        primary: false,
+      });
+    }
+  });
+  return options;
+}
+
 function normalizeProductCard(raw) {
   if (!raw || typeof raw !== 'object') return null;
   var id = typeof raw.id === 'string' ? raw.id.trim() : '';
@@ -66,6 +142,8 @@ function normalizeProductCard(raw) {
   var price = util.plainText(raw.price || '');
   if (!id || !name) return null;
   var image = productImageUrl(raw.image);
+  var category = util.plainText(raw.category || '');
+  var categoryText = category || '护肤';
   var benefits = Array.isArray(raw.benefits)
     ? raw.benefits.map(function (item) { return util.plainText(item); }).filter(Boolean).slice(0, 4)
     : [];
@@ -82,7 +160,7 @@ function normalizeProductCard(raw) {
         if (!url && !shortLink) return null;
         return {
           platformKey: link.platformKey,
-          platform: util.plainText(link.platform || ''),
+          platform: util.plainText(link.platform || '') || PRODUCT_PLATFORM_LABELS[link.platformKey] || '',
           url: url,
           miniProgramShortLink: shortLink,
         };
@@ -90,22 +168,79 @@ function normalizeProductCard(raw) {
     : [];
   var priceText = price ? (/^[¥￥]/.test(price) ? price : '¥' + price) : '';
   var priceMatch = /^[¥￥](.+)$/.exec(priceText);
+
+  var gallery = [];
+  if (image) gallery.push(image);
+  if (Array.isArray(raw.images)) {
+    raw.images.forEach(function (item) {
+      var url = productImageUrl(item);
+      if (url && gallery.indexOf(url) === -1) gallery.push(url);
+    });
+  }
+  var displayImage = image || gallery[0] || '';
+  var origin = raw.origin === null || raw.origin === undefined
+    ? ''
+    : util.plainText(String(raw.origin));
+  var benefitsText = benefits.join('、');
+  var keyIngredientsText = keyIngredients.join('、');
+  var providedDescription = util.plainText(raw.description || '').trim();
+  var introText = providedDescription;
+  if (!introText) {
+    var introParts = [name + '是一款' + categoryText + '类护肤产品'];
+    if (benefitsText) introParts.push('主打' + benefitsText);
+    if (keyIngredients.length > 0) introParts.push('核心成分包含' + keyIngredientsText);
+    introText = introParts.join('，') + '。';
+  }
+  var ingredientsText = raw.ingredients !== undefined && raw.ingredients !== null
+    ? util.plainText(raw.ingredients)
+    : keyIngredientsText;
+  var usageText = util.plainText(raw.howToUse || '');
+  var reasonText = util.plainText(raw.reason || '');
+  var metaParts = [categoryText];
+  if (origin) metaParts.push('产地 ' + origin);
+  var detailSections = [];
+  if (reasonText) detailSections.push({ key: 'reason', title: '推荐理由', text: reasonText });
+  if (introText) detailSections.push({ key: 'intro', title: '产品简介', text: introText });
+  if (benefitsText) detailSections.push({ key: 'benefits', title: '主要功效', text: benefitsText });
+  if (ingredientsText) detailSections.push({ key: 'ingredients', title: '主要成分', text: ingredientsText });
+  if (usageText) detailSections.push({ key: 'usage', title: '使用方法', text: usageText });
+
+  var dimensionName = '';
+  var dimensionScore = '';
+  if (raw.dimensionLink && typeof raw.dimensionLink === 'object') {
+    dimensionName = util.plainText(String(raw.dimensionLink.dimension || ''));
+    if (typeof raw.dimensionLink.score === 'number') dimensionScore = raw.dimensionLink.score;
+  } else if (typeof raw.dimensionLink === 'string') {
+    dimensionName = util.plainText(raw.dimensionLink);
+  }
+
   return {
     id: id,
     name: name,
-    category: util.plainText(raw.category || ''),
+    category: category,
     price: price,
     priceText: priceText,
     priceCurrency: priceMatch ? '¥' : '',
     priceAmount: priceMatch ? priceMatch[1] : priceText,
     capacity: util.plainText(raw.capacity || ''),
     image: image,
+    images: gallery,
+    displayImage: displayImage,
+    galleryImages: gallery,
+    origin: origin,
+    metaText: metaParts.join(' · '),
     benefits: benefits,
     keyIngredients: keyIngredients,
-    description: util.plainText(raw.description || ''),
-    howToUse: util.plainText(raw.howToUse || ''),
-    reason: util.plainText(raw.reason || ''),
+    description: providedDescription,
+    howToUse: usageText,
+    reason: reasonText,
     purchaseLinks: purchaseLinks,
+    buyOptions: buildProductBuyOptions(purchaseLinks),
+    detailSections: detailSections,
+    dimensionLink: dimensionName,
+    dimensionScore: dimensionScore,
+    drawerPriceText: formatDrawerPrice(raw.price),
+    searchKeyword: 'NIHPLOD ' + categoryText,
   };
 }
 
@@ -346,6 +481,7 @@ definePage({
     loadingEarlier: false,
     showProductSheet: false,
     detailProduct: null,
+    detailImageIndex: 0,
     showJumpLatest: false,
     jumpLatestCount: 0,
     offline: false,
@@ -1758,7 +1894,11 @@ definePage({
     });
     if (!product) return;
     this.hideTabBar();
-    this.setData({ showProductSheet: true, detailProduct: product });
+    this.setData({
+      showProductSheet: true,
+      detailProduct: product,
+      detailImageIndex: 0,
+    });
     analytics.track('product_detail_open', {
       productId: product.id,
       source: 'advisor_chat',
@@ -1766,29 +1906,76 @@ definePage({
   },
 
   onCloseProductSheet: function () {
-    this.setData({ showProductSheet: false, detailProduct: null });
+    this.setData({
+      showProductSheet: false,
+      detailProduct: null,
+      detailImageIndex: 0,
+    });
     this.syncConsentChrome();
   },
 
-  onProductPurchase: function (event) {
+  onProductSwiperChange: function (event) {
+    var index = event && event.detail ? Number(event.detail.current) : 0;
+    if (!isNaN(index)) this.setData({ detailImageIndex: index });
+  },
+
+  onProductPrevImage: function () {
+    var product = this.data.detailProduct;
+    if (!product || !product.galleryImages || product.galleryImages.length < 2) return;
+    var len = product.galleryImages.length;
+    this.setData({ detailImageIndex: (this.data.detailImageIndex - 1 + len) % len });
+  },
+
+  onProductNextImage: function () {
+    var product = this.data.detailProduct;
+    if (!product || !product.galleryImages || product.galleryImages.length < 2) return;
+    var len = product.galleryImages.length;
+    this.setData({ detailImageIndex: (this.data.detailImageIndex + 1) % len });
+  },
+
+  onProductSetImage: function (event) {
+    var index = Number(event.currentTarget.dataset.index);
+    if (isNaN(index)) return;
+    this.setData({ detailImageIndex: index });
+  },
+
+  onProductSearchKeyword: function () {
+    var product = this.data.detailProduct;
+    var keyword = product && product.searchKeyword;
+    if (!keyword) return;
+    wx.setClipboardData({
+      data: keyword,
+      success: function () {
+        wx.showToast({ title: '已复制搜索词，请到小红书搜索', icon: 'none' });
+      },
+    });
+  },
+
+  onProductBuyOption: function (event) {
     var dataset = event && event.currentTarget && event.currentTarget.dataset
       ? event.currentTarget.dataset
       : {};
-    var platformKey = dataset.platformKey || '';
-    var product = this.data.detailProduct;
-    var link = product && (product.purchaseLinks || []).find(function (item) {
-      return item.platformKey === platformKey;
-    });
-    if (!link) return;
-    if (isMiniProgramShortLink(link.miniProgramShortLink)) {
+    var kind = dataset.kind || '';
+    var product = this.data.detailProduct || {};
+    analytics.track('purchase_click', {
+      kind: kind,
+      platform: dataset.platform || '',
+      platformKey: dataset.platformKey || '',
+      productId: product.id || '',
+      productName: product.name || '',
+      url: dataset.url || '',
+    }, this._reportSessionId);
+    if (kind === 'shop-short-link' || kind === 'mini-program-short-link') {
+      var shortLink = dataset.shortLink || '';
+      if (!shortLink) return;
       wx.navigateToMiniProgram({
-        shortLink: link.miniProgramShortLink,
+        shortLink: shortLink,
         fail: function () {
           wx.setClipboardData({
-            data: link.miniProgramShortLink,
+            data: shortLink,
             success: function () {
               wx.showToast({
-                title: '已复制' + (link.platform || '小程序') + '短链，请在微信中打开',
+                title: '已复制' + (dataset.platform || '小程序') + '短链，请在微信中打开',
                 icon: 'none',
               });
             },
@@ -1797,11 +1984,16 @@ definePage({
       });
       return;
     }
-    if (link.url && /^https?:\/\//i.test(link.url)) {
+    if (kind === 'copy') {
+      var url = dataset.url || '';
+      if (!url) return;
       wx.setClipboardData({
-        data: link.url,
+        data: url,
         success: function () {
-          wx.showToast({ title: '购买链接已复制', icon: 'none' });
+          wx.showToast({
+            title: '链接已复制，请到' + (dataset.platform || '对应 App') + '查看',
+            icon: 'none',
+          });
         },
       });
     }

@@ -41,7 +41,6 @@
           </view>
           <view class="sa-empty-title">暂无录入记录</view>
           <view class="sa-empty-desc">提交订单号与消费凭证后，可在这里查看审核进度与入账结果</view>
-          <view class="sa-empty-btn" bindtap="onCreateNew" hover-class="sa-hover" aria-role="button">录入消费</view>
         </view>
 
         <view wx:else class="sa-list">
@@ -50,17 +49,31 @@
               <view class="sa-status sa-status-{{item.status}}">
                 <text>{{item.statusLabel}}</text>
               </view>
-              <text class="sa-item-date">{{item.dateText}}</text>
+              <text wx:if="{{item.dateText}}" class="sa-item-date">提交 {{item.dateText}}</text>
             </view>
 
-            <view class="sa-item-order">{{item.orderNo}}</view>
+            <view class="sa-item-order-row">
+              <text class="sa-item-order-label">订单号</text>
+              <text class="sa-item-order">{{item.orderNo || '—'}}</text>
+              <view
+                wx:if="{{item.orderNo}}"
+                class="sa-order-copy"
+                data-order="{{item.orderNo}}"
+                catchtap="onCopyOrder"
+                hover-class="sa-copy-hover"
+                aria-role="button"
+                aria-label="复制订单号"
+              >
+                <image class="sa-order-copy-icon" src="{{assetBase}}/mp-assets/icons/clipboard-check.png" mode="aspectFit" />
+              </view>
+            </view>
 
             <view class="sa-item-meta">
               <text>{{item.channelLabel}}</text>
-              <text wx:if="{{item.amountText}}" class="sa-meta-dot">·</text>
+              <view wx:if="{{item.amountText}}" class="sa-meta-dot" aria-hidden="true"></view>
               <text wx:if="{{item.amountText}}" class="sa-meta-num">申报 {{item.amountText}}</text>
-              <text wx:if="{{item.purchasedAtText}}" class="sa-meta-dot">·</text>
-              <text wx:if="{{item.purchasedAtText}}" class="sa-meta-num">{{item.purchasedAtText}}</text>
+              <view wx:if="{{item.purchasedAtText}}" class="sa-meta-dot" aria-hidden="true"></view>
+              <text wx:if="{{item.purchasedAtText}}" class="sa-meta-num">购买 {{item.purchasedAtText}}</text>
             </view>
 
             <view wx:if="{{item.dealerName}}" class="sa-item-dealer">经销商：{{item.dealerName}}</view>
@@ -85,15 +98,26 @@
               <view
                 wx:for="{{item.images}}"
                 wx:for-item="img"
+                wx:for-index="imgIndex"
                 wx:key="key"
                 class="sa-item-img"
                 data-url="{{img.display}}"
-                bindtap="onPreviewImage"
-                hover-class="sa-hover"
+                data-row-id="{{item.id}}"
+                data-img-index="{{imgIndex}}"
+                data-loading="{{img.loading}}"
+                bindtap="onProofImageTap"
+                hover-class="{{img.display ? 'sa-hover' : 'none'}}"
                 aria-role="button"
+                aria-label="{{img.display ? '预览凭证图片' : (img.failed ? '凭证图片加载失败，点击重试' : '凭证图片加载中')}}"
               >
                 <image wx:if="{{img.display}}" class="sa-item-img-el" src="{{img.display}}" mode="aspectFill" />
-                <text wx:else class="sa-item-img-placeholder">{{img.failed ? '暂不可预览' : '已上传'}}</text>
+                <view wx:elif="{{img.loading}}" class="sa-item-img-loading">
+                  <view class="sa-img-spinner"></view>
+                </view>
+                <view wx:else class="sa-item-img-failed">
+                  <text>加载失败</text>
+                  <text class="sa-item-img-retry">点击重试</text>
+                </view>
               </view>
             </view>
 
