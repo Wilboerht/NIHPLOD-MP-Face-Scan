@@ -111,44 +111,74 @@
   </view>
 
   <block wx:else>
-    <view wx:if="{{humanAdvisor}}" class="advisor-human-bar">
-      <view class="advisor-human-state">
-        <view class="advisor-human-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
-        <view class="advisor-human-info">
-          <text class="advisor-human-title">{{statusLabel}}</text>
-          <view class="advisor-human-desc-line">
-            <text class="advisor-human-desc">{{humanStatusDesc}}</text>
-            <text
-              wx:if="{{canSubscribeReply && (status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE')}}"
-              class="advisor-human-subscribe"
-              catchtap="onSubscribeReply"
-              hover-class="tap-hover"
-              aria-role="button"
-            >开启提醒</text>
-          </view>
+    <view
+      wx:if="{{humanAdvisor && !humanPanelOpen}}"
+      class="advisor-edge-tab {{status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'HUMAN_ACTIVE' ? 'is-human' : ''}}"
+      style="top: {{headerHeight + 104}}px;"
+      bindtap="onToggleHumanPanel"
+      hover-class="advisor-edge-tab-hover"
+      aria-role="button"
+      aria-label="人工顾问服务，点击展开"
+    >
+      <view class="advisor-human-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
+      <text class="advisor-edge-label">{{status === 'HUMAN_REQUESTED' ? '排队中' : status === 'HUMAN_ACTIVE' ? '人工中' : handoffButtonLabel}}</text>
+    </view>
+
+    <view
+      wx:if="{{humanPanelOpen}}"
+      class="advisor-panel-mask"
+      style="top: {{headerHeight}}px;"
+      bindtap="onCloseHumanPanel"
+      catchtouchmove="noop"
+    ></view>
+    <view
+      wx:if="{{humanPanelOpen}}"
+      class="advisor-human-panel"
+      style="top: {{headerHeight + 58}}px;"
+      catchtap="noop"
+    >
+      <view class="advisor-panel-head">
+        <view class="advisor-panel-title-wrap">
+          <view class="advisor-human-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
+          <text class="advisor-panel-title">{{statusLabel}}</text>
         </view>
+        <view
+          class="advisor-panel-close"
+          bindtap="onCloseHumanPanel"
+          hover-class="tap-hover"
+          aria-role="button"
+          aria-label="收起"
+        >×</view>
       </view>
+      <view class="advisor-panel-desc">{{humanStatusDesc}}</view>
+      <view
+        wx:if="{{canSubscribeReply && (status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE')}}"
+        class="advisor-panel-subscribe"
+        catchtap="onSubscribeReply"
+        hover-class="tap-hover"
+        aria-role="button"
+      >开启人工回复提醒</view>
       <button
         wx:if="{{status === 'AI_ACTIVE' || status === 'CLOSED'}}"
-        class="advisor-handoff-btn"
-        bindtap="onHandoff"
+        class="advisor-panel-action"
+        bindtap="onPanelHandoff"
+        hover-class="advisor-panel-action-hover"
         disabled="{{handoffLoading}}"
-        hover-class="tap-hover"
       >{{handoffLoading ? '处理中' : handoffButtonLabel}}</button>
-      <view
+      <button
         wx:elif="{{status === 'HUMAN_REQUESTED'}}"
-        class="advisor-human-action"
-        catchtap="onCancelHandoff"
-        hover-class="tap-hover"
-        aria-role="button"
-      >{{handoffLoading ? '取消中' : '取消转人工'}}</view>
-      <view
+        class="advisor-panel-action advisor-panel-action-ghost"
+        bindtap="onPanelCancelHandoff"
+        hover-class="advisor-panel-action-hover"
+        disabled="{{handoffLoading}}"
+      >{{handoffLoading ? '取消中' : '取消转人工'}}</button>
+      <button
         wx:elif="{{status === 'HUMAN_ACTIVE'}}"
-        class="advisor-human-action"
-        catchtap="onReturnToAi"
-        hover-class="tap-hover"
-        aria-role="button"
-      >{{handoffLoading ? '处理中' : '返回 AI 顾问'}}</view>
+        class="advisor-panel-action advisor-panel-action-ghost"
+        bindtap="onPanelReturnToAi"
+        hover-class="advisor-panel-action-hover"
+        disabled="{{handoffLoading}}"
+      >{{handoffLoading ? '处理中' : '返回 AI 顾问'}}</button>
     </view>
 
     <view class="chat-body">

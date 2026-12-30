@@ -11,7 +11,7 @@
   <view class="lg-main lg-main-center">
     <view class="lg-header">
       <view class="lg-title">账户登录</view>
-      <view class="lg-desc">登录后同步测肤报告、护肤档案与会员权益</view>
+      <view class="lg-desc">首次登录将自动创建账号</view>
     </view>
 
     <block wx:if="{{loginMode === 'code'}}">
@@ -53,7 +53,16 @@
       </view>
     </block>
 
-    <view class="lg-agreement {{loginMode === 'wechat' ? 'lg-agreement-first' : ''}} {{agreementError ? 'lg-agreement-error' : ''}}">
+    <button
+      wx:if="{{loginMode === 'wechat'}}"
+      class="lg-login-btn lg-login-btn-wechat"
+      loading="{{loading}}"
+      disabled="{{loading}}"
+      bindtap="onWechatLogin"
+      hover-class="lg-btn-hover"
+    >{{loading ? '登录中...' : '微信一键登录'}}</button>
+
+    <view class="lg-agreement {{agreementError ? 'lg-agreement-error' : ''}}">
       <view
         class="lg-agree-hit"
         bindtap="onToggleAgree"
@@ -88,14 +97,6 @@
       bindtap="onSubmit"
       hover-class="lg-btn-hover"
     >{{loading ? '登录中...' : '登录'}}</button>
-    <button
-      wx:else
-      class="lg-login-btn"
-      loading="{{loading}}"
-      disabled="{{loading}}"
-      bindtap="onWechatLogin"
-      hover-class="lg-btn-hover"
-    >{{loading ? '登录中...' : '微信一键登录'}}</button>
 
     <view class="lg-method-row">
       <view
@@ -121,8 +122,6 @@
         <text>微信一键登录</text>
       </view>
     </view>
-
-    <view class="lg-footnote">首次登录将自动创建账号</view>
   </view>
 
   <view class="lg-copyright">© {{year}} NIHPLOD. All Rights Reserved.</view>

@@ -491,6 +491,7 @@ definePage({
     humanServiceLabel: '工作日 10:30–18:00',
     humanServiceNextOpenLabel: '',
     humanStatusDesc: '',
+    humanPanelOpen: false,
     canSubscribeReply: false,
     handoffButtonLabel: '转人工',
     scrollIntoView: '',
@@ -688,6 +689,7 @@ definePage({
       humanServiceLabel: '工作日 10:30–18:00',
       humanServiceNextOpenLabel: '',
       humanStatusDesc: '',
+      humanPanelOpen: false,
       handoffButtonLabel: '转人工',
       scrollIntoView: '',
       hasReportContext: !!this._reportSessionId,
@@ -778,6 +780,7 @@ definePage({
       humanServiceLabel: '工作日 10:30–18:00',
       humanServiceNextOpenLabel: '',
       humanStatusDesc: '',
+      humanPanelOpen: false,
       handoffButtonLabel: '转人工',
       consentRequired: false,
       consentFullscreen: false,
@@ -921,6 +924,7 @@ definePage({
 
   onHide: function () {
     this._visible = false;
+    if (this.data.humanPanelOpen) this.setData({ humanPanelOpen: false });
     this.stopPolling();
     this.showTabBar();
   },
@@ -1189,6 +1193,10 @@ definePage({
         ? 0
         : (incomingCount > 0 ? this.data.jumpLatestCount + incomingCount : this.data.jumpLatestCount),
       legalConsentRequired: false,
+      // 状态切换/进入全屏同意/失去人工权益时收起人工面板
+      ...(this.data.humanPanelOpen && (status !== previousStatus || nextConsentRequired || !humanAdvisor)
+        ? { humanPanelOpen: false }
+        : {}),
       // 人工接待不经过 AI，不要求 AI 处理同意，也不禁用输入框
       consentRequired: nextConsentRequired,
       ...(nextConsentRequired
@@ -1351,6 +1359,7 @@ definePage({
         membershipDenied: true,
         loading: false,
         error: '',
+        humanPanelOpen: false,
         membershipLevel: level,
         membershipLabel: MEMBERSHIP_LABELS[level] || level,
         showProductSheet: false,
@@ -1365,6 +1374,7 @@ definePage({
         legalConsentRequired: true,
         loading: false,
         error: '',
+        humanPanelOpen: false,
         showProductSheet: false,
         detailProduct: null,
       });
@@ -1391,6 +1401,7 @@ definePage({
         consentNoticeHash: consentError.noticeHash || this.data.consentNoticeHash || '',
         loading: false,
         error: '',
+        humanPanelOpen: false,
       });
       this.syncConsentChrome();
       return;
@@ -2513,6 +2524,33 @@ definePage({
     } catch (e) {
       finish();
     }
+  },
+
+  onToggleHumanPanel: function () {
+    if (!this.data.humanAdvisor) return;
+    this.setData({ humanPanelOpen: !this.data.humanPanelOpen });
+  },
+
+  onCloseHumanPanel: function () {
+    if (this.data.humanPanelOpen) this.setData({ humanPanelOpen: false });
+  },
+
+  onPanelHandoff: function () {
+    if (this.data.handoffLoading) return;
+    this.setData({ humanPanelOpen: false });
+    this.onHandoff();
+  },
+
+  onPanelCancelHandoff: function () {
+    if (this.data.handoffLoading) return;
+    this.setData({ humanPanelOpen: false });
+    this.onCancelHandoff();
+  },
+
+  onPanelReturnToAi: function () {
+    if (this.data.handoffLoading) return;
+    this.setData({ humanPanelOpen: false });
+    this.onReturnToAi();
   },
 
   onSubscribeReply: function () {

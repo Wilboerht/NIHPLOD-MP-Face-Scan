@@ -3468,3 +3468,215 @@
   background: transparent;
   box-shadow: none;
 }
+
+/* 贴边人工顾问入口 + 展开卡片 */
+.advisor-edge-tab {
+  position: fixed;
+  right: 0;
+  z-index: 360;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 42px;
+  padding: 8px 6px 8px 8px;
+  border: 1px solid rgba(220, 216, 206, 0.65);
+  border-right: none;
+  border-radius: 14px 0 0 14px;
+  background: rgba(251, 248, 241, 0.96);
+  box-shadow: 0 4px 14px rgba(23, 62, 85, 0.12);
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.advisor-edge-tab.is-waiting {
+  border-color: rgba(217, 169, 94, 0.45);
+}
+
+.advisor-edge-tab.is-human {
+  border-color: var(--brand-charcoal);
+  background: var(--brand-charcoal);
+  box-shadow: 0 4px 16px rgba(23, 62, 85, 0.2);
+}
+
+.advisor-edge-tab.is-human .advisor-edge-label {
+  color: #FFFFFF;
+}
+
+.advisor-edge-tab.is-human .advisor-human-dot {
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+}
+
+.advisor-edge-tab-hover {
+  transform: translateX(-2px);
+}
+
+.advisor-edge-label {
+  font-family: var(--font-medium);
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--brand-ink-soft);
+  white-space: nowrap;
+}
+
+.advisor-panel-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 350;
+  background: rgba(23, 62, 85, 0.14);
+}
+
+.advisor-human-panel {
+  position: fixed;
+  right: 10px;
+  z-index: 361;
+  width: 284px;
+  max-width: calc(100vw - 20px);
+  padding: 12px;
+  border: 1px solid rgba(220, 216, 206, 0.65);
+  border-radius: 16px;
+  background: var(--brand-surface);
+  box-shadow: 0 10px 30px rgba(23, 62, 85, 0.16);
+  box-sizing: border-box;
+  animation: advisor-panel-in 0.18s ease both;
+}
+
+@keyframes advisor-panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.advisor-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.advisor-panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.advisor-panel-title {
+  font-family: var(--font-medium);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--brand-charcoal);
+}
+
+.advisor-panel-close {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -4px -4px 0;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--brand-ink-soft);
+}
+
+.advisor-panel-desc {
+  margin-top: 6px;
+  font-family: var(--font-light);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--brand-ink-soft);
+}
+
+.advisor-panel-subscribe {
+  display: inline-block;
+  margin-top: 8px;
+  font-family: var(--font-medium);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--brand-primary);
+  text-decoration: underline;
+}
+
+.advisor-panel-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 38px;
+  line-height: 1;
+  margin: 10px 0 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--brand-charcoal);
+  font-family: var(--font-medium);
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #FFFFFF;
+  box-sizing: border-box;
+}
+
+.advisor-panel-action::after {
+  border: none;
+}
+
+.advisor-panel-action-ghost {
+  border: 1px solid rgba(220, 216, 206, 0.85);
+  background: rgba(245, 240, 231, 0.55);
+  color: var(--brand-charcoal);
+}
+
+.advisor-panel-action[disabled] {
+  opacity: 0.5;
+}
+
+/* 人工入口与面板细节打磨：触控尺寸、次要入口与遮罩动效 */
+.advisor-edge-tab {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 7px 10px 9px;
+  gap: 4px;
+}
+
+.advisor-edge-label {
+  font-size: 10px;
+}
+
+.advisor-panel-mask {
+  animation: advisor-mask-in 0.18s ease both;
+}
+
+@keyframes advisor-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.advisor-panel-close {
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px 0;
+  font-size: 20px;
+}
+
+.advisor-panel-subscribe {
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: rgba(201, 168, 108, 0.14);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.advisor-panel-action {
+  height: 44px;
+  font-size: 13px;
+}
+
+.advisor-panel-action-hover {
+  opacity: 0.88;
+}
