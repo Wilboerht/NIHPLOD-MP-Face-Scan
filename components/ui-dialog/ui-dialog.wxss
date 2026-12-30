@@ -207,3 +207,14 @@
   padding: 8px 24px calc(16px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
+
+/* 键盘弹起：内容区在剩余高度内滚动，底部操作区保持紧贴键盘上方 */
+.ud-sheet-keyboard .ud-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.ud-sheet-keyboard .ud-footer {
+  padding-bottom: 12px;
+}

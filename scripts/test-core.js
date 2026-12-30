@@ -58,6 +58,7 @@ const K = config.STORAGE_KEYS;
 const auth = require(path.join(ROOT, 'utils/auth.js'));
 const util = require(path.join(ROOT, 'utils/util.js'));
 const reportView = require(path.join(ROOT, 'utils/report-view.js'));
+const keyboardUtil = require(path.join(ROOT, 'utils/keyboard.js'));
 require(path.join(ROOT, 'app.js'));
 require(path.join(ROOT, 'pages/analyzing/analyzing.js'));
 const analyzingPage = capturedPage;
@@ -702,6 +703,17 @@ function baseSession() {
   assert(htmlGift.descriptionText === '舒缓修护' && pointsUi.stripHtml('<p>A <b>B</b></p>') === 'A B', 'gift description strip html');
   const ledgerRowWithNote = pointsUi.mapLedgerRow({ id: 'l2', type: 'CHECKIN', amount: 3, note: '连续打卡第3天', createdAt: '2026-12-01T00:00:00.000Z' });
   assert(ledgerRowWithNote.displayLabel === '打卡奖励（连续打卡第3天）' && /^\d{4}-\d{2}-\d{2}$/.test(ledgerRowWithNote.dateOnly), 'ledger display label');
+
+  const originalGetWindowInfo = wx.getWindowInfo;
+  wx.getWindowInfo = () => ({ screenHeight: 852, windowHeight: 852 });
+  assert(keyboardUtil.getKeyboardLift(0) === 0, 'keyboard lift hidden is 0');
+  assert(keyboardUtil.getKeyboardLift(336) === 336, 'keyboard lift full screen equals keyboard height');
+  wx.getWindowInfo = () => ({ screenHeight: 852, windowHeight: 769 });
+  assert(keyboardUtil.getKeyboardLift(336) === 253, 'keyboard lift subtracts native tabBar gap');
+  assert(keyboardUtil.getKeyboardLift(60) === 0, 'keyboard lift never negative');
+  wx.getWindowInfo = () => ({ screenHeight: 852, windowHeight: 516 });
+  assert(keyboardUtil.getKeyboardLift(336) === 0, 'keyboard lift subtracts resized window height');
+  wx.getWindowInfo = originalGetWindowInfo;
 
   if (failures > 0) {
     console.error(`\n${failures} test(s) failed`);

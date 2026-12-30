@@ -59,6 +59,7 @@
     title="{{selected.productName}}"
     dismissible="{{!submitting}}"
     footer="{{true}}"
+    keyboard-offset="{{keyboardOffset}}"
     bind:close="closeForm"
   >
     <block wx:if="{{selected}}">
@@ -147,7 +148,12 @@
           class="pf-note"
           value="{{note}}"
           maxlength="200"
+          fixed
+          adjust-position="{{false}}"
+          show-confirm-bar="{{false}}"
           bindinput="onNote"
+          bindblur="onNoteBlur"
+          bindkeyboardheightchange="onNoteKeyboardHeightChange"
           placeholder="写下使用后的真实感受"
           placeholder-class="pf-note-placeholder"
         />

@@ -3049,6 +3049,12 @@
   color: var(--brand-ink-soft);
 }
 
+.rs-fb-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .rs-fb-pills {
   margin-left: auto;
   display: flex;
@@ -3094,6 +3100,12 @@
   border: 2px solid rgba(23, 62, 85, 0.2);
   border-top-color: var(--brand-charcoal);
   animation: flow-spin 0.8s linear infinite;
+}
+
+.rs-fb-spinner-sm {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
 }
 
 /* ---------------- 复测计划 ---------------- */
@@ -3750,6 +3762,10 @@
   padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
   border-top: 1px solid rgba(220, 216, 206, 0.7);
   box-sizing: border-box;
+}
+
+.rs-sheet-keyboard .rs-sheet-footer {
+  padding-bottom: 12px;
 }
 
 .rs-sheet-actions {

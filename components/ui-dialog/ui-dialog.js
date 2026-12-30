@@ -15,6 +15,8 @@ Component({
     footer: { type: Boolean, value: false },
     footerCols: { type: String, value: '2' },
     closeButton: { type: Boolean, value: true },
+    // 键盘弹起时需要抬升的高度（px）：底部弹层整体上移并压缩最大高度，避免输入区被键盘遮挡
+    keyboardOffset: { type: Number, value: 0 },
   },
 
   data: {

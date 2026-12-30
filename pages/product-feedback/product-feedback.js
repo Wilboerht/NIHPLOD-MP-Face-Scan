@@ -4,6 +4,7 @@ var auth = require('../../utils/auth.js');
 var util = require('../../utils/util.js');
 var analytics = require('../../utils/analytics.js');
 var navMetrics = require('../../utils/nav-metrics.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var SKIN_FEEL_OPTIONS = [
@@ -43,6 +44,7 @@ definePage({
       { value: 'no', label: '暂不' },
     ],
     note: '',
+    keyboardOffset: 0,
     submitting: false,
   },
 
@@ -134,12 +136,13 @@ definePage({
       effect: '',
       repurchase: null,
       note: '',
+      keyboardOffset: 0,
     });
   },
 
   closeForm: function () {
     if (this.data.submitting) return;
-    this.setData({ formOpen: false, selected: null });
+    this.setData({ formOpen: false, selected: null, keyboardOffset: 0 });
   },
 
   onRating: function (e) {
@@ -163,6 +166,18 @@ definePage({
 
   onNote: function (e) {
     this.setData({ note: (e.detail.value || '').slice(0, 200) });
+  },
+
+  // 补充说明输入时手动让弹层避开键盘：页面留在键盘下方继续绘制，半透明键盘不透出黑色底层
+  onNoteKeyboardHeightChange: function (event) {
+    var height = event && event.detail ? Number(event.detail.height) || 0 : 0;
+    var offset = keyboardUtil.getKeyboardLift(height);
+    if (offset === this.data.keyboardOffset) return;
+    this.setData({ keyboardOffset: offset });
+  },
+
+  onNoteBlur: function () {
+    if (this.data.keyboardOffset) this.setData({ keyboardOffset: 0 });
   },
 
   submit: function () {
@@ -197,7 +212,7 @@ definePage({
         productId: selected.productId,
         rating: self.data.rating,
       }, selected.sessionId);
-      self.setData({ items: items, submitting: false, formOpen: false, selected: null });
+      self.setData({ items: items, submitting: false, formOpen: false, selected: null, keyboardOffset: 0 });
       wx.showToast({ title: '感谢反馈，已记录你的使用感受', icon: 'none' });
     }).catch(function (err) {
       self.setData({ submitting: false });

@@ -13,6 +13,8 @@ Component({
     closeOnMask: { type: Boolean, value: true },
     footer: { type: Boolean, value: false },
     borderless: { type: Boolean, value: false },
+    // 键盘弹起时需要抬升的高度（px）：弹层整体上移并压缩最大高度，避免输入区被键盘遮挡
+    keyboardOffset: { type: Number, value: 0 },
   },
 
   methods: {

@@ -2,10 +2,22 @@
   <site-header
     mode="flow"
     title="{{headerTitle}}"
-    show-menu="{{!consentFullscreen && !legalFullscreen}}"
+    show-menu="{{false}}"
     show-exit="{{false}}"
     intercept-tab-nav="{{false}}"
   />
+  <view
+    wx:if="{{!consentFullscreen && !legalFullscreen && !loading && !notLoggedIn && !membershipDenied && !error}}"
+    class="advisor-header-human {{status === 'HUMAN_ACTIVE' ? 'is-active' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : ''}}"
+    style="top: {{headerActionTop}}px;"
+    bindtap="onOpenHumanSheet"
+    hover-class="advisor-header-human-hover"
+    aria-role="button"
+    aria-label="打开人工顾问服务"
+  >
+    <view wx:if="{{humanAdvisor}}" class="advisor-header-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
+    <text class="advisor-header-label">{{handoffLoading ? '处理中' : (humanAdvisor ? (status === 'HUMAN_REQUESTED' ? '排队中' : status === 'HUMAN_ACTIVE' ? '人工中' : handoffButtonLabel) : '转人工')}}</text>
+  </view>
   <!-- AI 处理说明同意：全屏页面（样式对齐服务条款页） -->
   <view wx:if="{{consentFullscreen}}" class="advisor-consent-page">
     <scroll-view scroll-y class="advisor-consent-scroll" enhanced show-scrollbar="{{false}}">
@@ -111,76 +123,6 @@
   </view>
 
   <block wx:else>
-    <view
-      wx:if="{{humanAdvisor && !humanPanelOpen}}"
-      class="advisor-edge-tab {{status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'HUMAN_ACTIVE' ? 'is-human' : ''}}"
-      style="top: {{headerHeight + 104}}px;"
-      bindtap="onToggleHumanPanel"
-      hover-class="advisor-edge-tab-hover"
-      aria-role="button"
-      aria-label="人工顾问服务，点击展开"
-    >
-      <view class="advisor-human-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
-      <text class="advisor-edge-label">{{status === 'HUMAN_REQUESTED' ? '排队中' : status === 'HUMAN_ACTIVE' ? '人工中' : handoffButtonLabel}}</text>
-    </view>
-
-    <view
-      wx:if="{{humanPanelOpen}}"
-      class="advisor-panel-mask"
-      style="top: {{headerHeight}}px;"
-      bindtap="onCloseHumanPanel"
-      catchtouchmove="noop"
-    ></view>
-    <view
-      wx:if="{{humanPanelOpen}}"
-      class="advisor-human-panel"
-      style="top: {{headerHeight + 58}}px;"
-      catchtap="noop"
-    >
-      <view class="advisor-panel-head">
-        <view class="advisor-panel-title-wrap">
-          <view class="advisor-human-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
-          <text class="advisor-panel-title">{{statusLabel}}</text>
-        </view>
-        <view
-          class="advisor-panel-close"
-          bindtap="onCloseHumanPanel"
-          hover-class="tap-hover"
-          aria-role="button"
-          aria-label="收起"
-        >×</view>
-      </view>
-      <view class="advisor-panel-desc">{{humanStatusDesc}}</view>
-      <view
-        wx:if="{{canSubscribeReply && (status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE')}}"
-        class="advisor-panel-subscribe"
-        catchtap="onSubscribeReply"
-        hover-class="tap-hover"
-        aria-role="button"
-      >开启人工回复提醒</view>
-      <button
-        wx:if="{{status === 'AI_ACTIVE' || status === 'CLOSED'}}"
-        class="advisor-panel-action"
-        bindtap="onPanelHandoff"
-        hover-class="advisor-panel-action-hover"
-        disabled="{{handoffLoading}}"
-      >{{handoffLoading ? '处理中' : handoffButtonLabel}}</button>
-      <button
-        wx:elif="{{status === 'HUMAN_REQUESTED'}}"
-        class="advisor-panel-action advisor-panel-action-ghost"
-        bindtap="onPanelCancelHandoff"
-        hover-class="advisor-panel-action-hover"
-        disabled="{{handoffLoading}}"
-      >{{handoffLoading ? '取消中' : '取消转人工'}}</button>
-      <button
-        wx:elif="{{status === 'HUMAN_ACTIVE'}}"
-        class="advisor-panel-action advisor-panel-action-ghost"
-        bindtap="onPanelReturnToAi"
-        hover-class="advisor-panel-action-hover"
-        disabled="{{handoffLoading}}"
-      >{{handoffLoading ? '处理中' : '返回 AI 顾问'}}</button>
-    </view>
-
     <view class="chat-body">
     <scroll-view
       class="chat-scroll"
@@ -191,6 +133,7 @@
       show-scrollbar="{{false}}"
       bindscroll="onChatScroll"
       bindscrolltolower="onChatScrollToLower"
+      bindtap="onChatAreaTap"
       lower-threshold="80"
     >
       <view class="chat-hint">
@@ -386,7 +329,9 @@
       <input
         class="csat-input"
         value="{{csatComment}}"
+        adjust-position="{{false}}"
         bindinput="onCsatCommentInput"
+        bindkeyboardheightchange="onKeyboardHeightChange"
         placeholder="补充评价（选填，最多 200 字）"
         placeholder-style="color: rgba(79, 107, 122, 0.5);"
         maxlength="200"
@@ -405,7 +350,7 @@
 
     <view wx:if="{{offline}}" class="offline-banner">网络不可用，消息可能发送失败</view>
 
-    <view class="composer">
+    <view class="composer" style="padding-bottom: {{keyboardLift + 10}}px;">
       <view wx:if="{{pendingImage}}" class="upload-tile-row {{pendingImage.uploading ? 'is-uploading' : ''}} {{pendingImage.error ? 'is-error' : ''}}">
         <view class="upload-tile">
           <view class="upload-tile-inner" bindtap="onPreviewPendingImage" aria-role="button" aria-label="预览待发送图片">
@@ -473,13 +418,16 @@
             placeholder="{{status === 'HUMAN_REQUESTED' ? '描述问题，等待人工接入' : status === 'HUMAN_ACTIVE' ? '描述问题或发图给人工顾问' : '说说您的肤质、诉求或问题'}}"
             maxlength="4000"
             auto-height
-            adjust-position
+            adjust-position="{{false}}"
+            hold-keyboard
+            confirm-hold
+            show-confirm-bar="{{false}}"
             placeholder-style="color: rgba(79, 107, 122, 0.52);"
-            cursor-spacing="20"
             bindinput="onInput"
             bindfocus="onInputFocus"
             bindblur="onInputBlur"
             bindlinechange="onInputLineChange"
+            bindkeyboardheightchange="onKeyboardHeightChange"
             confirm-type="send"
             bindconfirm="onSend"
           />
@@ -503,6 +451,118 @@
     </view>
   </block>
   </block>
+
+  <view
+    wx:if="{{humanSheetOpen && !consentFullscreen && !legalFullscreen && !loading && !notLoggedIn && !membershipDenied && !error}}"
+    class="advisor-hd-mask"
+    bindtap="onCloseHumanSheet"
+    catchtouchmove="noop"
+  >
+    <view class="advisor-hd-drawer" catchtap="noop">
+      <view class="advisor-hd-head">
+        <text class="advisor-hd-title">人工顾问</text>
+        <view
+          class="advisor-hd-close"
+          bindtap="onCloseHumanSheet"
+          hover-class="advisor-hd-close-hover"
+          aria-role="button"
+          aria-label="关闭"
+        >
+          <image class="advisor-hd-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="advisor-hd-body">
+        <block wx:if="{{humanAdvisor}}">
+          <view class="advisor-hd-panel {{status === 'HUMAN_ACTIVE' ? 'is-active' : (status === 'HUMAN_REQUESTED' || !humanServiceOpen ? 'is-warm' : '')}}">
+            <view class="advisor-hd-status-head">
+              <view class="advisor-human-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
+              <text class="advisor-hd-status-tag">{{humanPanelTag}}</text>
+            </view>
+            <text class="advisor-hd-desc">{{humanPanelDesc}}</text>
+            <view class="advisor-hd-facts">
+              <view
+                wx:if="{{status === 'HUMAN_REQUESTED' && humanServiceOpen && queuePosition}}"
+                class="advisor-hd-row"
+              >
+                <text class="advisor-hd-row-label">排队进度</text>
+                <text class="advisor-hd-row-value">{{queuePosition > 1 ? '前面还有 ' + (queuePosition - 1) + ' 位' : '即将接入'}}</text>
+              </view>
+              <view class="advisor-hd-row">
+                <text class="advisor-hd-row-label">服务时间</text>
+                <text class="advisor-hd-row-value">{{(humanServiceOpen || status === 'HUMAN_ACTIVE' || status === 'CLOSED') ? humanServiceLabel : (humanServiceNextOpenLabel || humanServiceLabel)}}</text>
+              </view>
+            </view>
+          </view>
+          <view
+            wx:if="{{canSubscribeReply && (status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE')}}"
+            class="advisor-hd-subscribe"
+            catchtap="onSubscribeReply"
+            hover-class="tap-hover"
+            aria-role="button"
+          >开启人工回复提醒</view>
+        </block>
+        <block wx:else>
+          <view class="advisor-hd-locked">
+            <view class="advisor-hd-locked-icon-wrap">
+              <image class="advisor-hd-locked-icon" src="{{assetBase}}/mp-assets/icons/crown-gold.png" mode="aspectFit" />
+            </view>
+            <view class="advisor-hd-locked-title">人工专属护肤顾问</view>
+            <view class="advisor-hd-locked-desc">钻石卡专属权益，当前等级（{{membershipLabel || '普通会员'}}）仅提供 AI 顾问服务。</view>
+            <view class="advisor-hd-locked-meta">服务时间 · {{humanServiceLabel}}</view>
+          </view>
+        </block>
+      </view>
+      <view class="advisor-hd-footer">
+        <block wx:if="{{humanAdvisor}}">
+          <block wx:if="{{status === 'AI_ACTIVE' || status === 'CLOSED'}}">
+            <button
+              class="advisor-hd-action advisor-hd-action-ghost"
+              bindtap="onCloseHumanSheet"
+              hover-class="advisor-hd-action-hover"
+            >再想想</button>
+            <button
+              class="advisor-hd-action"
+              bindtap="onSheetHandoff"
+              hover-class="advisor-hd-action-hover"
+              disabled="{{handoffLoading}}"
+            >{{handoffLoading ? '处理中' : (status === 'CLOSED' ? '重新转人工' : (humanServiceOpen ? '确认转人工' : '确认留言人工'))}}</button>
+          </block>
+          <block wx:elif="{{status === 'HUMAN_REQUESTED'}}">
+            <button
+              class="advisor-hd-action advisor-hd-action-ghost"
+              bindtap="onSheetCancelHandoff"
+              hover-class="advisor-hd-action-hover"
+              disabled="{{handoffLoading}}"
+            >{{handoffLoading ? '取消中' : '取消转人工'}}</button>
+            <button
+              class="advisor-hd-action"
+              bindtap="onCloseHumanSheet"
+              hover-class="advisor-hd-action-hover"
+            >继续等待</button>
+          </block>
+          <block wx:elif="{{status === 'HUMAN_ACTIVE'}}">
+            <button
+              class="advisor-hd-action advisor-hd-action-ghost"
+              bindtap="onSheetReturnToAi"
+              hover-class="advisor-hd-action-hover"
+              disabled="{{handoffLoading}}"
+            >{{handoffLoading ? '处理中' : '返回 AI 顾问'}}</button>
+            <button
+              class="advisor-hd-action"
+              bindtap="onCloseHumanSheet"
+              hover-class="advisor-hd-action-hover"
+            >继续咨询</button>
+          </block>
+        </block>
+        <button
+          wx:else
+          class="advisor-hd-action advisor-hd-action-block"
+          bindtap="onOpenMembership"
+          hover-class="advisor-hd-action-hover"
+        >查看会员权益</button>
+      </view>
+    </view>
+  </view>
 
   <view
     wx:if="{{showProductSheet && detailProduct && !notLoggedIn && !membershipDenied && !legalConsentRequired && !loading && !error}}"

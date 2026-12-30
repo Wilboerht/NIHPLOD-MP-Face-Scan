@@ -329,6 +329,7 @@
   title-icon="{{assetBase}}/mp-assets/icons/calendar-check-bronze.png"
   borderless="{{true}}"
   footer="{{true}}"
+  keyboard-offset="{{keyboardOffset}}"
   bind:close="onFormClose"
 >
   <view wx:if="{{dateLoading}}" class="checkin-inline-loading">
@@ -449,9 +450,14 @@
             class="checkin-extras-note"
             value="{{formNote}}"
             maxlength="200"
+            fixed
+            adjust-position="{{false}}"
+            show-confirm-bar="{{false}}"
             placeholder="记录今天的护肤或肌肤变化…"
             placeholder-class="checkin-extras-note-ph"
             bindinput="onFormNote"
+            bindblur="onNoteBlur"
+            bindkeyboardheightchange="onNoteKeyboardHeightChange"
           />
         </view>
       </view>

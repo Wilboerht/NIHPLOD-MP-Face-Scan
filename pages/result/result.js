@@ -13,6 +13,7 @@ var personaUtil = require('../../utils/persona.js');
 var subscribe = require('../../utils/subscribe.js');
 var percentileUtil = require('../../utils/percentile.js');
 var navMetrics = require('../../utils/nav-metrics.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var KEYS = config.STORAGE_KEYS;
@@ -1018,6 +1019,7 @@ definePage({
     reasonSelected: '',
     reasonNote: '',
     reasonSubmitting: false,
+    keyboardOffset: 0,
     retestChecking: false,
     showRetestConfirm: false,
     showGenderMismatch: false,
@@ -2535,7 +2537,7 @@ definePage({
     if (!verdict || this.data.feedbackPending) return;
     if (this.data.feedbackVerdict === verdict) {
       if (verdict === 'inaccurate') {
-        this.setData({ reasonOpen: true, reasonSelected: '', reasonNote: '' });
+        this.setData({ reasonOpen: true, reasonSelected: '', reasonNote: '', keyboardOffset: 0 });
       }
       return;
     }
@@ -2565,6 +2567,7 @@ definePage({
         patch.reasonOpen = true;
         patch.reasonSelected = '';
         patch.reasonNote = '';
+        patch.keyboardOffset = 0;
       }
       self.setData(patch);
       self.persistFeedbackVerdict(verdict);
@@ -2585,9 +2588,21 @@ definePage({
     this.setData({ reasonNote: (e.detail.value || '').slice(0, 200) });
   },
 
+  // 补充说明输入时手动让弹层避开键盘：页面留在键盘下方继续绘制，半透明键盘不透出黑色底层
+  onReasonKeyboardHeightChange: function (event) {
+    var height = event && event.detail ? Number(event.detail.height) || 0 : 0;
+    var offset = keyboardUtil.getKeyboardLift(height);
+    if (offset === this.data.keyboardOffset) return;
+    this.setData({ keyboardOffset: offset });
+  },
+
+  onReasonNoteBlur: function () {
+    if (this.data.keyboardOffset) this.setData({ keyboardOffset: 0 });
+  },
+
   onReasonCancel: function () {
     if (this.data.reasonSubmitting) return;
-    this.setData({ reasonOpen: false, reasonSelected: '', reasonNote: '' });
+    this.setData({ reasonOpen: false, reasonSelected: '', reasonNote: '', keyboardOffset: 0 });
   },
 
   onReasonSubmit: function () {
@@ -2608,6 +2623,7 @@ definePage({
         reasonOpen: false,
         reasonSelected: '',
         reasonNote: '',
+        keyboardOffset: 0,
         feedbackVerdict: 'inaccurate',
       });
       self.persistFeedbackVerdict('inaccurate');

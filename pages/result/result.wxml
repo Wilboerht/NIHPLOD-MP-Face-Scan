@@ -932,7 +932,11 @@
                 <image class="rs-fb-icon" src="{{assetBase}}/mp-assets/icons/message-circle-heart.png" mode="aspectFit" />
                 <view class="rs-fb-texts">
                   <view class="rs-fb-q">这份报告准确吗？</view>
-                  <view wx:if="{{feedbackVerdict}}" class="rs-fb-done">
+                  <view wx:if="{{feedbackPending}}" class="rs-fb-hint rs-fb-pending">
+                    <view class="rs-fb-spinner rs-fb-spinner-sm"></view>
+                    <text>提交中…</text>
+                  </view>
+                  <view wx:elif="{{feedbackVerdict}}" class="rs-fb-done">
                     <image class="rs-fb-done-icon" src="{{assetBase}}/mp-assets/icons/check-green.png" mode="aspectFit" />
                     <text>已收到反馈，感谢</text>
                   </view>
@@ -943,15 +947,14 @@
                 <view
                   wx:for="{{feedbackOptions}}"
                   wx:key="value"
-                  class="rs-fb-pill {{feedbackVerdict === item.value ? 'rs-fb-pill-on' : ''}} {{feedbackPending ? 'rs-fb-pill-disabled' : ''}}"
+                  class="rs-fb-pill {{(feedbackPending ? feedbackPendingVerdict === item.value : feedbackVerdict === item.value) ? 'rs-fb-pill-on' : ''}} {{feedbackPending ? 'rs-fb-pill-disabled' : ''}}"
                   data-verdict="{{item.value}}"
                   bindtap="onReportFeedback"
                   hover-class="{{feedbackPending ? 'none' : 'rs-hover'}}"
                   aria-role="button"
-                  aria-pressed="{{feedbackVerdict === item.value}}"
+                  aria-pressed="{{feedbackPending ? feedbackPendingVerdict === item.value : feedbackVerdict === item.value}}"
                 >
-                  <view wx:if="{{feedbackPendingVerdict === item.value}}" class="rs-fb-spinner"></view>
-                  <text>{{feedbackPendingVerdict === item.value ? '提交中' : item.label}}</text>
+                  <text>{{item.label}}</text>
                 </view>
               </view>
             </view>
@@ -1104,7 +1107,11 @@
   <!-- ================= 反馈原因弹层 ================= -->
   <block wx:if="{{reasonOpen}}">
     <view class="rs-sheet-mask" bindtap="onReasonCancel" catchtouchmove="noop"></view>
-    <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
+    <view
+      class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}} {{keyboardOffset > 0 ? 'rs-sheet-keyboard' : ''}}"
+      style="transform: translateY({{sheetDragY}}px); bottom: {{keyboardOffset}}px; max-height: {{keyboardOffset > 0 ? 'calc(100vh - ' + (keyboardOffset + 12) + 'px - env(safe-area-inset-top))' : '85vh'}};"
+      catchtap="noop"
+    >
       <view
         class="rs-sheet-head rs-sheet-head-desc"
         data-sheet="reason"
@@ -1140,7 +1147,12 @@
           placeholder="补充说明（可选）"
           placeholder-class="rs-reason-placeholder"
           maxlength="200"
+          fixed
+          adjust-position="{{false}}"
+          show-confirm-bar="{{false}}"
           bindinput="onReasonNoteInput"
+          bindblur="onReasonNoteBlur"
+          bindkeyboardheightchange="onReasonKeyboardHeightChange"
         />
       </view>
       <view class="rs-sheet-footer" catchtouchmove="noop">

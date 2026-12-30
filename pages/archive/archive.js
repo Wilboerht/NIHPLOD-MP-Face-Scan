@@ -11,6 +11,7 @@ var trend = require('../../utils/trend.js');
 var personaUtil = require('../../utils/persona.js');
 var subscribe = require('../../utils/subscribe.js');
 var navMetrics = require('../../utils/nav-metrics.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var ENTRIES_PAGE_SIZE = 30;
@@ -192,6 +193,7 @@ definePage({
     formReward: 0,
     formIsBackfill: false,
     extrasExpanded: false,
+    keyboardOffset: 0,
     saving: false,
     stateOptions: [],
     skinTagOptions: [],
@@ -267,7 +269,9 @@ definePage({
   onHide: function () {
     this._pageVisible = false;
     if (this._loaded) this._needsRefresh = true;
-    if (this.data.formLoading) this.setData({ formLoading: false });
+    if (this.data.formLoading || this.data.keyboardOffset) {
+      this.setData({ formLoading: false, keyboardOffset: 0 });
+    }
     this.showTabBar();
   },
 
@@ -1105,7 +1109,7 @@ definePage({
       var existing = serverEntry || self.findManualEntry(dateStr);
       self.applyFormForDate(dateStr, existing);
       self.hideTabBar();
-      self.setData({ formLoading: false, formOpen: true });
+      self.setData({ formLoading: false, formOpen: true, keyboardOffset: 0 });
     }).catch(function () {
       if (self._unloaded) return;
       if (seq !== self._seq.form) return;
@@ -1151,7 +1155,7 @@ definePage({
     var self = this;
     this._seq.form += 1;
     this.showTabBar();
-    this.setData({ formOpen: false }, function () {
+    this.setData({ formOpen: false, keyboardOffset: 0 }, function () {
       self.redrawTrend();
     });
   },
@@ -1235,6 +1239,19 @@ definePage({
     this.setData({ formNote: e.detail.value || '' });
   },
 
+  // 备注输入时手动让弹层避开键盘：页面保持在键盘下方继续绘制，半透明键盘不会透出黑色底层
+  onNoteKeyboardHeightChange: function (event) {
+    var height = event && event.detail ? Number(event.detail.height) || 0 : 0;
+    var offset = keyboardUtil.getKeyboardLift(height);
+    if (offset === this.data.keyboardOffset) return;
+    this.setData({ keyboardOffset: offset });
+  },
+
+  // 失焦兜底：个别机型不回调 height=0 时避免弹层停留在抬升位置
+  onNoteBlur: function () {
+    if (this.data.keyboardOffset) this.setData({ keyboardOffset: 0 });
+  },
+
   onFormSave: function () {
     var self = this;
     if (this._submitting || this.data.dateLoading || this.data.formLoading) return;
@@ -1265,7 +1282,7 @@ definePage({
       if (self._unloaded) return;
       self._submitting = false;
       self.showTabBar();
-      self.setData({ saving: false, savingAction: '', formOpen: false }, function () {
+      self.setData({ saving: false, savingAction: '', formOpen: false, keyboardOffset: 0 }, function () {
         self.redrawTrend();
       });
       var entry = res && res.data;
@@ -1326,7 +1343,7 @@ definePage({
           if (self._unloaded) return;
           self._submitting = false;
           self.showTabBar();
-          self.setData({ saving: false, savingAction: '', formOpen: false }, function () {
+          self.setData({ saving: false, savingAction: '', formOpen: false, keyboardOffset: 0 }, function () {
             self.redrawTrend();
           });
           self.removeEntryDate(deleteDate);

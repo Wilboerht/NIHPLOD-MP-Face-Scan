@@ -20,7 +20,12 @@
     </view>
   </view>
 
-  <view wx:else class="ud-sheet" catchtap="noop">
+  <view
+    wx:else
+    class="ud-sheet {{keyboardOffset > 0 ? 'ud-sheet-keyboard' : ''}}"
+    style="max-height: {{keyboardOffset > 0 ? 'calc(100vh - ' + (keyboardOffset + 12) + 'px - env(safe-area-inset-top))' : '85vh'}}; bottom: {{keyboardOffset}}px;"
+    catchtap="noop"
+  >
     <view class="ud-head" catchtouchmove="noop">
       <view class="ud-title-wrap">
         <image
