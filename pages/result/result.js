@@ -179,9 +179,21 @@ function normalizeMembershipLevel(level) {
   return level === 'ADVANCED' ? 'GOLD' : level;
 }
 var ADVISOR_SERVICE = {
-  SILVER: { title: '专属 AI 护肤顾问', desc: '报告深度解读 · 日常护理答疑' },
-  GOLD: { title: '专属顾问 · 优先响应', desc: '报告深度解读 · 一对一护理建议' },
-  DIAMOND: { title: '专属人工顾问 · 一对一深度服务', desc: '真人顾问报告解读 · 方案定制 · 长期陪伴' },
+  SILVER: {
+    title: '专属 AI 护肤顾问',
+    desc: '帮你把报告里的问题弄明白，护理有问必答',
+    perks: ['解读本次测肤报告', '日常护理与产品搭配答疑', '随时提问，快速响应'],
+  },
+  GOLD: {
+    title: '专属顾问 · 优先响应',
+    desc: '更细致的报告解读，护理建议更贴合你',
+    perks: ['深度解读本次测肤报告', '一对一定制护理建议', '消息优先响应'],
+  },
+  DIAMOND: {
+    title: '专属人工顾问 · 一对一深度服务',
+    desc: '真人顾问全程跟进，方案随肌肤变化调整',
+    perks: ['真人顾问解读本次测肤报告', '个性化护理方案定制', '长期陪伴，持续跟进肤况'],
+  },
 };
 
 var REASON_OPTIONS = ['判断和实际不符', '描述看不懂', '建议不适合我', '其他'];
@@ -794,8 +806,8 @@ function buildComputed(view, genderOverride) {
     pillText: hasAdvisorAccess ? ((VIP_LABELS[level] || '会员') + ' · 已解锁') : ('当前等级 · ' + (VIP_LABELS[level] || '普通会员')),
     title: service.title,
     desc: service.desc,
+    perks: service.perks || [],
     showUpgrade: !hasAdvisorAccess,
-    qrVariant: hasAdvisorAccess ? 'placeholder' : 'locked',
   };
 
   return {
@@ -1272,8 +1284,8 @@ definePage({
         pillText: hasAccess ? ((VIP_LABELS[level] || '会员') + ' · 已解锁') : ('当前等级 · ' + (VIP_LABELS[level] || '普通会员')),
         title: service.title,
         desc: service.desc,
+        perks: service.perks || [],
         showUpgrade: !hasAccess,
-        qrVariant: hasAccess ? 'placeholder' : 'locked',
       };
       self.setData({ 'report.advisor': computed.advisor });
     }).catch(function () {});

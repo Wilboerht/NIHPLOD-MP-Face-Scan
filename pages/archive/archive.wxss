@@ -2944,6 +2944,117 @@ page {
   color: var(--brand-ink-soft);
 }
 
+/* 打卡领积分活动介绍 */
+.ar-cal-activity {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.65);
+  box-sizing: border-box;
+}
+
+.ar-cal-activity-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ar-cal-activity-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.ar-cal-activity-title {
+  font-family: var(--font-medium);
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--brand-charcoal);
+}
+
+.ar-cal-activity-sub {
+  margin-top: 4px;
+  font-family: var(--font-light);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+}
+
+.ar-cal-activity-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--brand-selected);
+  font-family: var(--font-medium);
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.ar-cal-activity-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ar-cal-activity-step {
+  padding: 10px 6px;
+  border-radius: 16px;
+  background: rgba(251, 248, 241, 0.7);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.ar-cal-activity-step-highlight {
+  background: var(--brand-selected);
+  box-shadow: inset 0 0 0 1px rgba(139, 115, 85, 0.22);
+}
+
+.ar-cal-activity-step-num {
+  font-family: var(--font-medium);
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--brand-bronze-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.ar-cal-activity-step-unit {
+  margin-left: 2px;
+  font-family: var(--font-light);
+  font-size: 10.5px;
+  color: var(--brand-ink-soft);
+}
+
+.ar-cal-activity-step-label {
+  margin-top: 4px;
+  font-family: var(--font-light);
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--brand-ink-soft);
+}
+
+.ar-cal-activity-step-highlight .ar-cal-activity-step-label {
+  color: var(--brand-charcoal);
+}
+
+.ar-cal-activity-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(220, 216, 206, 0.55);
+  font-family: var(--font-light);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--brand-ink-soft);
+}
+
 /* ================= 肌肤变化 ================= */
 .ar-trend-shell,
 .ar-trend-empty-card {

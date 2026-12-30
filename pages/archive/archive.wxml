@@ -225,6 +225,39 @@
           <view class="ar-cal-stat-label">最长连续</view>
         </view>
       </view>
+
+      <!-- 打卡领积分活动介绍 -->
+      <view class="ar-cal-activity">
+        <view class="ar-cal-activity-head">
+          <view class="ar-cal-activity-heading">
+            <view class="ar-cal-activity-title">打卡领积分</view>
+            <view class="ar-cal-activity-sub">每日手动打卡领积分，连续打卡奖励更高</view>
+          </view>
+          <view
+            class="ar-cal-activity-link"
+            bindtap="onGoPoints"
+            hover-class="ar-hover"
+            aria-role="button"
+          >去积分商城</view>
+        </view>
+
+        <view class="ar-cal-activity-steps">
+          <view class="ar-cal-activity-step">
+            <view class="ar-cal-activity-step-num">+1<text class="ar-cal-activity-step-unit">分</text></view>
+            <view class="ar-cal-activity-step-label">连续第 1 天</view>
+          </view>
+          <view class="ar-cal-activity-step">
+            <view class="ar-cal-activity-step-num">+2<text class="ar-cal-activity-step-unit">分</text></view>
+            <view class="ar-cal-activity-step-label">连续第 2 天</view>
+          </view>
+          <view class="ar-cal-activity-step ar-cal-activity-step-highlight">
+            <view class="ar-cal-activity-step-num">+3<text class="ar-cal-activity-step-unit">分</text></view>
+            <view class="ar-cal-activity-step-label">第 3 天起每天</view>
+          </view>
+        </view>
+
+        <view class="ar-cal-activity-note">中断后从 +1 重新计算；补打卡不发放积分；测肤自动记录不计入打卡。积分有效期 6 个月，可在积分商城兑换护肤礼品。</view>
+      </view>
     </block>
 
     <!-- 肌肤变化 -->

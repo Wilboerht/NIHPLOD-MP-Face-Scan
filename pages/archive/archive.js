@@ -1437,6 +1437,10 @@ definePage({
     wx.navigateTo({ url: '/pages/history/history' });
   },
 
+  onGoPoints: function () {
+    wx.navigateTo({ url: '/pages/points/points' });
+  },
+
   onGoProductFeedback: function () {
     wx.navigateTo({ url: '/pages/product-feedback/product-feedback' });
   },

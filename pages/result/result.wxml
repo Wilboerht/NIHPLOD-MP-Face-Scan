@@ -190,12 +190,12 @@
       </view>
 
       <view class="rs-report-body {{activeTab === 'conclusion' ? '' : 'rs-report-body-pad'}}">
-        <view class="rs-rh">
-          <view wx:if="{{activeTab === 'conclusion'}}" class="rs-rh-back" bindtap="onBackToCertificate" hover-class="rs-hover" aria-role="button">
+        <view wx:if="{{activeTab === 'conclusion'}}" class="rs-rh">
+          <view class="rs-rh-back" bindtap="onBackToCertificate" hover-class="rs-hover" aria-role="button">
             <image class="rs-rh-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
             <text>返回测肤证书</text>
           </view>
-          <view wx:if="{{activeTab === 'conclusion' && report.dateText}}" class="rs-rh-date" aria-label="测肤日期 {{report.dateText}}">
+          <view wx:if="{{report.dateText}}" class="rs-rh-date" aria-label="测肤日期 {{report.dateText}}">
             <image class="rs-rh-date-icon" src="{{assetBase}}/mp-assets/icons/calendar-days.png" mode="aspectFit" />
             <text>{{report.dateText}}</text>
           </view>
@@ -797,24 +797,37 @@
 
             <block wx:elif="{{activeTab === 'advisor'}}">
               <view class="rs-advisor">
-                <block wx:if="{{report.advisor.hasAccess}}">
-                  <image class="rs-advisor-eyebrow" src="{{assetBase}}/images/jzp-eyebrow.png" mode="aspectFit" />
-                </block>
-                <view wx:else class="rs-advisor-pill">{{report.advisor.pillText}}</view>
+                <image class="rs-advisor-eyebrow" src="{{assetBase}}/images/jzp-eyebrow.png" mode="aspectFit" />
+                <view class="rs-advisor-pill {{report.advisor.hasAccess ? 'rs-advisor-pill-on' : ''}}">
+                  <image wx:if="{{report.advisor.hasAccess}}" class="rs-advisor-pill-icon" src="{{assetBase}}/mp-assets/icons/check-green.png" mode="aspectFit" />
+                  <text>{{report.advisor.pillText}}</text>
+                </view>
                 <view class="rs-advisor-title">{{report.advisor.title}}</view>
                 <view class="rs-advisor-desc">{{report.advisor.desc}}</view>
+
+                <view class="rs-advisor-perks">
+                  <view class="rs-advisor-perk" wx:for="{{report.advisor.perks}}" wx:key="*this">
+                    <image class="rs-advisor-perk-icon" src="{{assetBase}}/mp-assets/icons/check-green.png" mode="aspectFit" />
+                    <text class="rs-advisor-perk-text">{{item}}</text>
+                  </view>
+                </view>
+
+                <view wx:if="{{report.advisor.hasAccess}}" class="rs-advisor-note">
+                  <image class="rs-advisor-note-icon" src="{{assetBase}}/mp-assets/icons/message-circle-heart.png" mode="aspectFit" />
+                  <text>已关联本次测肤报告，顾问可结合报告为你解答</text>
+                </view>
+                <view wx:else class="rs-advisor-note">
+                  <image class="rs-advisor-note-icon" src="{{assetBase}}/mp-assets/icons/lock-muted.png" mode="aspectFit" />
+                  <text>升级会员即可解锁专属顾问服务</text>
+                </view>
+
                 <view wx:if="{{report.advisor.showUpgrade}}" class="rs-advisor-btn" bindtap="onGoMembership" hover-class="rs-hover" aria-role="button">
                   <text>去会员中心</text>
                   <image class="rs-advisor-btn-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
                 </view>
-                <view class="rs-advisor-qrcard">
-                  <view class="rs-qr">
-                    <view class="rs-qr-iconbox">
-                      <image class="rs-qr-icon" src="{{assetBase}}/mp-assets/icons/{{report.advisor.qrVariant === 'locked' ? 'lock-muted' : 'clock-ink'}}.png" mode="aspectFit" />
-                    </view>
-                    <view class="rs-qr-title">{{report.advisor.qrVariant === 'locked' ? '即将解锁' : '即将开放'}}</view>
-                    <view class="rs-qr-sub">{{report.advisor.qrVariant === 'locked' ? '升级会员后解锁专属顾问二维码' : '专属顾问二维码正在准备中'}}</view>
-                  </view>
+                <view wx:else class="rs-advisor-btn" bindtap="onGoAdvisor" hover-class="rs-hover" aria-role="button">
+                  <text>咨询专属顾问</text>
+                  <image class="rs-advisor-btn-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
                 </view>
               </view>
             </block>
