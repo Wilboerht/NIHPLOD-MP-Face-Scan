@@ -57,6 +57,8 @@ function buildGroups(items) {
   var groups = [];
   var lastKey = '';
   var lastMonthKey = '';
+  var now = new Date();
+  var todayKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
   (items || []).forEach(function (item) {
     var d = new Date(item.completedAt);
     var valid = !isNaN(d.getTime());
@@ -69,6 +71,7 @@ function buildGroups(items) {
       groups.push({
         key: key,
         dayLabel: valid ? day + '日' : '—',
+        isToday: key === todayKey,
         monthKey: monthKey,
         monthLabel: valid ? year + ' 年 ' + month + ' 月' : '',
         showMonth: monthKey !== lastMonthKey,

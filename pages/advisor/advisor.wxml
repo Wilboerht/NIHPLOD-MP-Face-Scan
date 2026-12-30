@@ -111,13 +111,44 @@
   </view>
 
   <block wx:else>
-    <view wx:if="{{canHandoff}}" class="advisor-toolbar advisor-toolbar-end">
+    <view wx:if="{{humanAdvisor}}" class="advisor-human-bar">
+      <view class="advisor-human-state">
+        <view class="advisor-human-dot {{status === 'HUMAN_ACTIVE' ? 'is-human' : status === 'HUMAN_REQUESTED' ? 'is-waiting' : status === 'CLOSED' ? 'is-closed' : 'is-ai'}}"></view>
+        <view class="advisor-human-info">
+          <text class="advisor-human-title">{{statusLabel}}</text>
+          <view class="advisor-human-desc-line">
+            <text class="advisor-human-desc">{{humanStatusDesc}}</text>
+            <text
+              wx:if="{{canSubscribeReply && (status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE')}}"
+              class="advisor-human-subscribe"
+              catchtap="onSubscribeReply"
+              hover-class="tap-hover"
+              aria-role="button"
+            >开启提醒</text>
+          </view>
+        </view>
+      </view>
       <button
+        wx:if="{{status === 'AI_ACTIVE' || status === 'CLOSED'}}"
         class="advisor-handoff-btn"
         bindtap="onHandoff"
         disabled="{{handoffLoading}}"
         hover-class="tap-hover"
       >{{handoffLoading ? '处理中' : handoffButtonLabel}}</button>
+      <view
+        wx:elif="{{status === 'HUMAN_REQUESTED'}}"
+        class="advisor-human-action"
+        catchtap="onCancelHandoff"
+        hover-class="tap-hover"
+        aria-role="button"
+      >{{handoffLoading ? '取消中' : '取消转人工'}}</view>
+      <view
+        wx:elif="{{status === 'HUMAN_ACTIVE'}}"
+        class="advisor-human-action"
+        catchtap="onReturnToAi"
+        hover-class="tap-hover"
+        aria-role="button"
+      >{{handoffLoading ? '处理中' : '返回 AI 顾问'}}</view>
     </view>
 
     <view class="chat-body">
@@ -318,8 +349,9 @@
           bindtap="onCsatRate"
           hover-class="tap-hover"
           aria-role="button"
-          aria-label="{{item}} 分"
-        >{{item}}</view>
+          aria-label="{{item}} 星"
+        ><text class="csat-star-icon">★</text></view>
+        <text class="csat-rating-label {{csatRating ? 'has-rating' : ''}}">{{csatRatingLabel || '点击星星评分'}}</text>
       </view>
       <input
         class="csat-input"
@@ -335,6 +367,10 @@
         disabled="{{!csatRating || csatSubmitting}}"
         loading="{{csatSubmitting}}"
       >{{csatSubmitting ? '提交中...' : '提交评价'}}</button>
+    </view>
+    <view wx:elif="{{status === 'CLOSED' && csat && csat.currentRated}}" class="csat-thanks">
+      <text class="csat-thanks-icon">★</text>
+      <text>感谢您的评价{{csat.latest && csat.latest.rating ? '（' + csat.latest.rating + ' 分）' : ''}}</text>
     </view>
 
     <view wx:if="{{offline}}" class="offline-banner">网络不可用，消息可能发送失败</view>
@@ -402,7 +438,7 @@
         <textarea
           class="composer-input"
           value="{{input}}"
-          placeholder="说说您的肤质、诉求或问题"
+          placeholder="{{status === 'HUMAN_REQUESTED' ? '描述您的问题或发送图片，等待人工顾问接入' : status === 'HUMAN_ACTIVE' ? '描述您的问题，或发送图片给人工顾问' : '说说您的肤质、诉求或问题'}}"
           maxlength="4000"
           auto-height
           adjust-position
@@ -422,7 +458,7 @@
         </button>
       </view>
       <view wx:if="{{status === 'HUMAN_REQUESTED' || status === 'HUMAN_ACTIVE' || status === 'CLOSED' || input.length >= 3600 || (imageQuota && 0 >= imageQuota.remaining)}}" class="composer-tip">
-        <text wx:if="{{status === 'HUMAN_REQUESTED'}}">{{humanServiceOpen ? '已转接人工顾问，请稍候' : '已记录人工请求，人工服务时间为' + humanServiceLabel + '，将在下个服务时段处理'}}<text wx:if="{{queuePosition}}"> · 当前第 {{queuePosition}} 位</text></text>
+        <text wx:if="{{status === 'HUMAN_REQUESTED'}}">{{humanServiceOpen ? '已转接人工顾问，请稍候' : '已记录人工请求，等待下个服务时段处理'}}</text>
         <text wx:elif="{{status === 'HUMAN_ACTIVE'}}">人工顾问接待中，AI 顾问已暂停</text>
         <text wx:elif="{{status === 'CLOSED'}}">会话已结束，发送消息可重新开始</text>
         <text wx:elif="{{imageQuota && 0 >= imageQuota.remaining}}">{{humanAdvisor ? '今日 AI 看图额度已用完，发图将转人工' : '今日 AI 看图额度已用完'}}</text>
@@ -533,16 +569,23 @@
                 <view
                   wx:for="{{detailProduct.buyOptions}}"
                   wx:key="platformKey"
-                  class="ap-pd-buy {{item.primary ? 'ap-pd-buy-primary' : ''}}"
+                  class="ap-pd-buy"
                   data-kind="{{item.kind}}"
                   data-platform="{{item.platform}}"
                   data-platform-key="{{item.platformKey}}"
                   data-short-link="{{item.shortLink}}"
                   data-url="{{item.url}}"
                   bindtap="onProductBuyOption"
-                  hover-class="ap-hover"
+                  hover-class="ap-buy-hover"
                   aria-role="button"
-                >{{item.label}}</view>
+                  aria-label="前往{{item.platform}}购买"
+                >
+                  <image
+                    class="ap-pd-buy-icon ap-pd-buy-icon-{{item.platformKey}}"
+                    src="/images/platforms/{{item.platformKey}}.png"
+                    mode="aspectFit"
+                  />
+                </view>
               </view>
             </view>
           </view>

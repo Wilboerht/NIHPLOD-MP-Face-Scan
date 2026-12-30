@@ -78,6 +78,12 @@ function fmtDateLabel(dateStr) {
   return parseInt(dateStr.slice(5, 7), 10) + '月' + parseInt(dateStr.slice(8, 10), 10) + '日';
 }
 
+function weekdayLabel(dateStr) {
+  var d = new Date(dateStr + 'T00:00:00Z');
+  if (isNaN(d.getTime())) return '';
+  return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getUTCDay()];
+}
+
 function pad2(n) {
   return n < 10 ? '0' + n : String(n);
 }
@@ -117,6 +123,8 @@ definePage({
   data: {
     assetBase: config.ADVISORY_BASE_URL,
     headerHeight: 64,
+    archiveView: 'hub',
+    archiveTitle: '护肤档案',
     notLoggedIn: false,
     loading: true,
     loadError: false,
@@ -144,6 +152,8 @@ definePage({
     activeTrendPoint: null,
     rangeEmpty: false,
     trendSummary: null,
+    trendCards: [],
+    trendHasCharts: false,
 
     // 测肤记录
     tests: [],
@@ -194,6 +204,7 @@ definePage({
     this._pageVisible = true;
     this._trendDays = [];
     this._trendMetrics = [];
+    this._trendViews = {};
     this._loaded = false;
     this._submitting = false;
     this._deleting = false;
@@ -218,8 +229,6 @@ definePage({
   onShow: function () {
     this._pageVisible = true;
     // "今天"快照：每次进入刷新；跨午夜后同步刷新依赖日历日的视图与统计
-    if (this._sheetOpen) this.hideTabBar();
-    else this.showTabBar();
     var todayStr = businessDate.todayStr();
     var dateChanged = !!this._todayStr && this._todayStr !== todayStr;
     this._todayStr = todayStr;
@@ -229,23 +238,29 @@ definePage({
     });
     if (!auth.isLoggedIn()) {
       this._loaded = false;
-      this.setData({ notLoggedIn: true, loading: false });
+      this._sheetOpen = false;
+      this.setData({
+        notLoggedIn: true,
+        loading: false,
+        archiveView: 'hub',
+        archiveTitle: '护肤档案',
+      });
+      this.syncTabBar();
       return;
     }
     this.setData({ notLoggedIn: false });
+    this.syncTabBar();
     this.loadFeedbackPending();
     if (!this._loaded) {
       this._loaded = true;
       this.loadEntries();
       this.loadTrends();
-      this.loadTests();
     } else if (dateChanged || this._needsRefresh) {
       this._needsRefresh = false;
-      this.setData({ timelineExpanded: false });
       this.loadEntries({ silent: true });
       this.loadTrends({ silent: true });
-      this.loadTests({ silent: true });
     }
+    if (this.data.archiveView === 'trend') this.redrawTrend();
   },
 
   onHide: function () {
@@ -296,14 +311,50 @@ definePage({
     });
   },
 
+  syncTabBar: function () {
+    var shouldHide = !!this._sheetOpen || this.data.archiveView !== 'hub';
+    if (shouldHide) {
+      if (wx.hideTabBar) wx.hideTabBar({ animation: false, fail: function () {} });
+    } else if (wx.showTabBar) {
+      wx.showTabBar({ animation: false, fail: function () {} });
+    }
+  },
+
   hideTabBar: function () {
     this._sheetOpen = true;
-    if (wx.hideTabBar) wx.hideTabBar({ animation: false, fail: function () {} });
+    this.syncTabBar();
   },
 
   showTabBar: function () {
     this._sheetOpen = false;
-    if (wx.showTabBar) wx.showTabBar({ animation: false, fail: function () {} });
+    this.syncTabBar();
+  },
+
+  onHubOpenView: function (e) {
+    var view = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.view : '';
+    if (view !== 'checkin' && view !== 'trend') return;
+    var self = this;
+    var titles = { checkin: '打卡日历', trend: '肌肤变化' };
+    this.setData({
+      archiveView: view,
+      archiveTitle: titles[view],
+    }, function () {
+      if (wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+      self.syncTabBar();
+      if (view === 'trend') self.redrawTrend();
+    });
+  },
+
+  onArchiveBack: function () {
+    if (this.data.archiveView === 'hub') return;
+    var self = this;
+    this.setData({
+      archiveView: 'hub',
+      archiveTitle: '护肤档案',
+    }, function () {
+      if (wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+      self.syncTabBar();
+    });
   },
 
   onPullDownRefresh: function () {
@@ -316,7 +367,6 @@ definePage({
     Promise.all([
       self.loadEntries({ silent: true }),
       self.loadTrends({ silent: true }),
-      self.loadTests({ silent: true }),
     ]).then(
       function () { wx.stopPullDownRefresh(); },
       function () { wx.stopPullDownRefresh(); }
@@ -435,7 +485,18 @@ definePage({
       var data = res && res.data;
       if (!data || !Array.isArray(data.dates) || !Array.isArray(data.scores) || data.dates.length < 2) {
         self._trendDays = [];
-        self.setData({ trendsLoaded: true, trendsError: false, trendUnlocked: false, rangeEmpty: false, trendSummary: null });
+        self._trendMetrics = [];
+        self._trendViews = {};
+        self.setData({
+          trendsLoaded: true,
+          trendsError: false,
+          trendUnlocked: false,
+          rangeEmpty: false,
+          trendSummary: null,
+          trendCards: [],
+          trendHasCharts: false,
+          activeTrendPoint: null,
+        });
         return;
       }
       // 按本地日历日聚合（同日多次取最后一次），保留最近 90 天
@@ -463,7 +524,15 @@ definePage({
         return { key: metric.key, label: metric.label || metric.key };
       });
       if (days.length < 2) {
-        self.setData({ trendsLoaded: true, trendsError: false, trendUnlocked: false });
+        self._trendMetrics = [];
+        self._trendViews = {};
+        self.setData({
+          trendsLoaded: true,
+          trendsError: false,
+          trendUnlocked: false,
+          trendCards: [],
+          trendHasCharts: false,
+        });
         return;
       }
       var selected = self.data.trendMetric;
@@ -545,7 +614,7 @@ definePage({
   },
 
   onReachBottom: function () {
-    if (this.data.testsHasMore || this.data.entriesHasMore) this.onLoadMore();
+    return;
   },
 
   onLoadMore: function () {
@@ -726,11 +795,13 @@ definePage({
         date: date,
         dateLabel: fmtDateLabel(date),
         shortLabel: parseInt(date.slice(5, 7), 10) + '/' + parseInt(date.slice(8, 10), 10),
+        weekLabel: weekdayLabel(date),
+        dayNum: parseInt(date.slice(8, 10), 10),
         color: meta ? meta.color : '',
         has: !!meta,
         isToday: i === 0,
         stateKey: entry ? entry.skinState : '',
-        stateLabel: meta ? meta.label : '未打卡',
+        stateLabel: meta ? meta.label : '未记',
         iconUrl: meta ? assetBase + '/mp-assets/icons/' + meta.icon + '.png' : '',
       });
     }
@@ -805,163 +876,159 @@ definePage({
     this.applyTrendRange();
   },
 
-  onTrendMetric: function (e) {
-    var key = e.currentTarget.dataset.key;
-    if (!key || key === this.data.trendMetric) return;
-    this.setData({ trendMetric: key });
-    this.applyTrendRange();
-  },
-
   applyTrendRange: function () {
     var self = this;
     var days = this._trendDays || [];
     if (days.length < 2) return;
-    var range = this.data.trendRange;
+    var range = self.data.trendRange;
     // 与 H5 DiaryPanel 一致：按滚动时间窗口（当前时间往前 N×24h）过滤
     var cutoffMs = Date.now() - range * 86400000;
     var win = days.filter(function (d) {
       var time = new Date(d.iso).getTime();
       return isFinite(time) && time >= cutoffMs;
     });
-    var key = self.data.trendMetric || 'overall';
     var metrics = self._trendMetrics || [];
-    var metric = metrics.filter(function (item) { return item.key === key; })[0];
-    var label = metric ? metric.label : '综合评分';
-    var labels = metrics.map(function (item) { return item.label; });
-    var metricIndex = 0;
-    for (var mi = 0; mi < metrics.length; mi++) {
-      if (metrics[mi].key === key) {
-        metricIndex = mi;
-        break;
-      }
-    }
-    var points = win.map(function (day) {
-      var value = key === 'overall' ? day.score : day.metricValues[key];
-      return typeof value === 'number'
-        ? { iso: day.iso, dateStr: day.dateStr || util.clientDateStr(new Date(day.iso)), value: value }
-        : null;
-    }).filter(Boolean);
-    if (points.length < 2) {
-      self._trendView = { points: [], dates: [], activeIndex: null, width: 0, height: 0 };
-      self.setData({
-        rangeEmpty: true,
-        trendSummary: null,
-        activeTrendPoint: null,
-        trendMetricLabel: label,
-        trendMetricLabels: labels,
-        trendMetricIndex: metricIndex,
-        hasTrendMetricSelect: labels.length > 1,
-      });
-      return;
-    }
-    var latestPoint = points[points.length - 1];
-    var previousPoint = points[points.length - 2];
-    var latest = Math.round(latestPoint.value);
-    var delta = Math.round((latestPoint.value - previousPoint.value) * 10) / 10;
-    self._trendView = {
-      points: points.map(function (point, index) {
-        return {
-          index: index,
-          iso: point.iso,
-          dateStr: point.dateStr,
-          rawValue: point.value,
-          value: Math.round(point.value),
-        };
-      }),
-      dates: points.map(function (point) { return point.iso; }),
-      activeIndex: null,
-      width: 0,
-      height: 0,
-    };
-    self.setData({
-      rangeEmpty: false,
-      trendMetricLabel: label,
-      trendMetricLabels: labels,
-      trendMetricIndex: metricIndex,
-      hasTrendMetricSelect: labels.length > 1,
-      activeTrendPoint: null,
-      trendSummary: {
+    var views = {};
+    var cards = [];
+    var hasAnyChart = false;
+    metrics.forEach(function (metric) {
+      var key = metric.key || 'overall';
+      var label = metric.label || key;
+      var points = win.map(function (day) {
+        var value = key === 'overall' ? day.score : (day.metricValues ? day.metricValues[key] : null);
+        return typeof value === 'number'
+          ? { iso: day.iso, dateStr: day.dateStr || util.clientDateStr(new Date(day.iso)), value: value }
+          : null;
+      }).filter(Boolean);
+      var card = {
+        key: key,
         label: label,
-        latest: latest,
-        deltaValue: delta,
-        deltaText: delta > 0 ? '较上次 +' + delta : delta < 0 ? '较上次 ' + delta : '',
-        deltaShow: delta !== 0,
-        deltaUp: delta > 2,
-        deltaDown: delta < -2,
-        deltaPositive: delta > 0,
-        deltaNegative: delta < 0,
-      },
+        canvasId: 'trendCanvas-' + key,
+        hasChart: points.length >= 2,
+        activePoint: null,
+      };
+      if (points.length < 2) {
+        card.emptyText = '近 ' + range + ' 天内数据不足 2 次';
+        cards.push(card);
+        return;
+      }
+      var latestPoint = points[points.length - 1];
+      var previousPoint = points[points.length - 2];
+      var latest = Math.round(latestPoint.value);
+      var delta = Math.round((latestPoint.value - previousPoint.value) * 10) / 10;
+      card.latest = latest;
+      card.deltaText = delta > 0 ? '较上次 +' + delta : (delta < 0 ? '较上次 ' + delta : '');
+      card.deltaShow = delta !== 0;
+      card.deltaUp = delta > 2;
+      card.deltaDown = delta < -2;
+      card.deltaPositive = delta > 0;
+      card.deltaNegative = delta < 0;
+      views[key] = {
+        key: key,
+        points: points.map(function (point, index) {
+          return {
+            index: index,
+            iso: point.iso,
+            dateStr: point.dateStr,
+            rawValue: point.value,
+            value: Math.round(point.value),
+          };
+        }),
+        dates: points.map(function (point) { return point.iso; }),
+        activeIndex: null,
+        width: 0,
+        height: 0,
+        canvasId: card.canvasId,
+      };
+      hasAnyChart = true;
+      cards.push(card);
+    });
+    self._trendViews = views;
+    self.setData({
+      trendCards: cards,
+      trendHasCharts: hasAnyChart,
+      rangeEmpty: !hasAnyChart,
+      activeTrendPoint: null,
+      trendSummary: null,
+      trendMetricLabels: metrics.map(function (metric) { return metric.label || metric.key; }),
+      hasTrendMetricSelect: metrics.length > 1,
     }, function () {
-      self.drawTrendCanvas(self._trendView.points.map(function (point) {
-        return { iso: point.iso, value: point.rawValue };
-      }));
+      if (self.data.archiveView !== 'trend') return;
+      self.drawAllTrendCanvases();
     });
   },
 
-  onTrendMetricPick: function (e) {
-    var index = Number(e && e.detail ? e.detail.value : 0) || 0;
-    var metrics = this.data.trendMetrics || [];
-    var picked = metrics[index];
-    if (!picked || picked.key === this.data.trendMetric) return;
-    this.setData({ trendMetric: picked.key });
-    this.applyTrendRange();
-  },
-
   onTrendTouch: function (e) {
+    var dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    var key = dataset.key || '';
     var touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-    if (!touch || !this._trendView || !this._trendView.dates || this._trendView.dates.length < 2) return;
+    var views = this._trendViews || {};
+    var view = views[key];
+    if (!touch || !view || !view.dates || view.dates.length < 2) return;
     var clientX = typeof touch.clientX === 'number'
       ? touch.clientX
       : (typeof touch.pageX === 'number' ? touch.pageX : null);
     if (clientX === null) return;
     var self = this;
-    this.createSelectorQuery().in(this).select('#trendCanvas').boundingClientRect(function (rect) {
-      if (!rect || !self._trendView) return;
-      var index = trend.pickNearestIndex(clientX - rect.left, rect.width, self._trendView.dates);
+    this.createSelectorQuery().in(this).select('#' + view.canvasId).boundingClientRect(function (rect) {
+      var currentView = (self._trendViews || {})[key];
+      if (!rect || !currentView) return;
+      var index = trend.pickNearestIndex(clientX - rect.left, rect.width, currentView.dates);
       if (index < 0) return;
-      var next = self._trendView.activeIndex === index ? null : index;
-      self._trendView.activeIndex = next;
+      var next = currentView.activeIndex === index ? null : index;
+      currentView.activeIndex = next;
       var activePoint = null;
-      if (next !== null && self._trendView.points[next]) {
-        var point = self._trendView.points[next];
+      if (next !== null && currentView.points[next]) {
+        var point = currentView.points[next];
         activePoint = {
           index: next,
           dateLabel: trend.fmtMonthDay(point.iso),
           score: Math.round(point.rawValue),
         };
       }
-      self.setData({ activeTrendPoint: activePoint });
-      self.drawTrendCanvas(self._trendView.points.map(function (point) {
-        return { iso: point.iso, value: point.rawValue };
-      }));
+      var cards = (self.data.trendCards || []).map(function (card) {
+        if (card.key !== key) return card;
+        return Object.assign({}, card, { activePoint: activePoint });
+      });
+      self.setData({ trendCards: cards }, function () {
+        self.drawTrendCanvasByKey(key);
+      });
     }).exec();
   },
 
-  drawTrendCanvas: function (points) {
-    var self = this;
+  drawTrendCanvasByKey: function (key) {
+    var view = (this._trendViews || {})[key];
+    if (!view) return;
     wx.createSelectorQuery().in(this)
-      .select('#trendCanvas')
+      .select('#' + view.canvasId)
       .fields({ node: true, size: true })
       .exec(function (res) {
         var node = res && res[0] && res[0].node;
         if (!node) return;
         var width = res[0].width || 0;
         var height = res[0].height || 0;
-        if (self._trendView) {
-          self._trendView.width = width;
-          self._trendView.height = height;
-        }
+        if (!width || !height) return;
+        view.width = width;
+        view.height = height;
         var info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
         trend.drawTrend(
           node,
           width,
           height,
           info.pixelRatio || 2,
-          points.map(function (point) { return point.iso; }),
-          points.map(function (point) { return point.value; }),
-          { activeIndex: self._trendView ? self._trendView.activeIndex : null }
+          view.dates,
+          view.points.map(function (point) { return point.rawValue; }),
+          { activeIndex: view.activeIndex }
         );
       });
+  },
+
+  drawAllTrendCanvases: function () {
+    var self = this;
+    var views = this._trendViews || {};
+    Object.keys(views).forEach(function (key) {
+      self.drawTrendCanvasByKey(key);
+    });
   },
 
   // --------------------------------------------------------------------------
@@ -1088,7 +1155,13 @@ definePage({
   },
 
   redrawTrend: function () {
-    if (this.data.trendUnlocked && !this.data.rangeEmpty) this.applyTrendRange();
+    if (this.data.archiveView !== 'trend') return;
+    if (!this.data.trendUnlocked) return;
+    if (this.data.trendCards && this.data.trendCards.length) {
+      this.drawAllTrendCanvases();
+    } else {
+      this.applyTrendRange();
+    }
   },
 
   noop: function () {},
@@ -1310,8 +1383,8 @@ definePage({
       if (item.date === dateStr) day = item;
     });
     if (!day) return;
-    if (!day.has && day.isToday) {
-      this.openCheckIn({ currentTarget: { dataset: { date: this.data.todayStr } } });
+    if (!day.has) {
+      this.openCheckIn({ currentTarget: { dataset: { date: day.date } } });
       return;
     }
     var active = /** @type {any} */ (this.data.activeBand);

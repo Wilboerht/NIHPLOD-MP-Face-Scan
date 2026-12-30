@@ -42,6 +42,29 @@ function statusLabelFor(status, humanServiceOpen) {
   return STATUS_LABELS[status] || status;
 }
 
+var CSAT_RATING_LABELS = ['', '非常不满意', '不满意', '一般', '满意', '非常满意'];
+
+function csatRatingLabelFor(rating) {
+  var value = Number(rating) || 0;
+  return CSAT_RATING_LABELS[value] || '';
+}
+
+// 人工顾问状态条的副标题：排队位次/服务时间/非服务时段提示
+function humanStatusDescFor(status, humanServiceOpen, humanServiceLabel, nextOpenLabel, queuePosition) {
+  var label = humanServiceLabel || '工作日 10:30–18:00';
+  var offHoursText = '非服务时间 · ' + (nextOpenLabel || ('人工服务时间 ' + label));
+  if (status === 'HUMAN_REQUESTED') {
+    var position = Number(queuePosition) || 0;
+    if (position > 0) {
+      return position > 1 ? '前面还有 ' + (position - 1) + ' 位' : '即将接入，请稍候';
+    }
+    return humanServiceOpen ? '人工顾问接入后会第一时间回复' : offHoursText;
+  }
+  if (status === 'HUMAN_ACTIVE') return '人工服务时间 ' + label;
+  if (status === 'CLOSED') return '可继续留言，或发送消息重新开始';
+  return humanServiceOpen ? '人工服务时间 ' + label : offHoursText;
+}
+
 // 服务端首次建会话会预置欢迎语 SYSTEM 消息；它只用于空会话状态，不作为聊天气泡展示
 function isWelcomeSystemMessage(senderType, content) {
   return senderType === 'SYSTEM' && /我是您的专属护肤顾问/.test(String(content || ''));
@@ -457,6 +480,7 @@ definePage({
     imageQuota: null,
     csat: null,
     csatRating: 0,
+    csatRatingLabel: '',
     csatComment: '',
     csatSubmitting: false,
     handoffLoading: false,
@@ -464,6 +488,9 @@ definePage({
     humanAdvisor: false,
     humanServiceOpen: true,
     humanServiceLabel: '工作日 10:30–18:00',
+    humanServiceNextOpenLabel: '',
+    humanStatusDesc: '',
+    canSubscribeReply: false,
     handoffButtonLabel: '转人工',
     scrollIntoView: '',
     hasReportContext: false,
@@ -540,7 +567,10 @@ definePage({
         },
       });
     }
-    this.setData({ hasReportContext: !!this._reportSessionId });
+    this.setData({
+      hasReportContext: !!this._reportSessionId,
+      canSubscribeReply: !!(subscribe.templateIdForTopic && subscribe.templateIdForTopic(ADVISOR_REPLY_TOPIC)),
+    });
   },
 
   onReady: function () {
@@ -646,6 +676,7 @@ definePage({
       imageQuota: null,
       csat: null,
       csatRating: 0,
+      csatRatingLabel: '',
       csatComment: '',
       csatSubmitting: false,
       handoffLoading: false,
@@ -653,6 +684,8 @@ definePage({
       humanAdvisor: false,
       humanServiceOpen: true,
       humanServiceLabel: '工作日 10:30–18:00',
+      humanServiceNextOpenLabel: '',
+      humanStatusDesc: '',
       handoffButtonLabel: '转人工',
       scrollIntoView: '',
       hasReportContext: !!this._reportSessionId,
@@ -741,6 +774,8 @@ definePage({
       humanAdvisor: false,
       humanServiceOpen: true,
       humanServiceLabel: '工作日 10:30–18:00',
+      humanServiceNextOpenLabel: '',
+      humanStatusDesc: '',
       handoffButtonLabel: '转人工',
       consentRequired: false,
       consentFullscreen: false,
@@ -763,6 +798,7 @@ definePage({
       imageQuota: null,
       csat: null,
       csatRating: 0,
+      csatRatingLabel: '',
       csatComment: '',
       csatSubmitting: false,
       showWelcome: false,
@@ -963,11 +999,13 @@ definePage({
     }
   },
 
-  // 人工接待无需 6s 高频轮询；AI 模式保持较低延迟
+  // 人工模式缩短轮询延迟（等待 8s / 接待中 5s），429/5xx 退避仍生效
   currentPollDelay: function () {
-    if (this.data.status === 'HUMAN_REQUESTED' || this.data.status === 'HUMAN_ACTIVE') {
-      // 人工接待基础 15s；429/5xx 退避时仍要生效，避免后端故障时每 15s 重试。
-      return Math.max(15000, this._pollDelay || 15000);
+    if (this.data.status === 'HUMAN_REQUESTED') {
+      return Math.max(8000, this._pollDelay || 8000);
+    }
+    if (this.data.status === 'HUMAN_ACTIVE') {
+      return Math.max(5000, this._pollDelay || 5000);
     }
     return this._pollDelay || POLL_MS;
   },
@@ -1064,6 +1102,21 @@ definePage({
     var humanServiceOpen = humanService ? !!humanService.open : true;
     var humanServiceLabel =
       (humanService && humanService.label) || this.data.humanServiceLabel || '工作日 10:30–18:00';
+    var humanServiceNextOpenLabel =
+      (humanService && humanService.nextOpenLabel) || this.data.humanServiceNextOpenLabel || '';
+    var nextQueuePosition =
+      status === 'HUMAN_REQUESTED' &&
+      data.conversation &&
+      Number(data.conversation.queuePosition) > 0
+        ? Number(data.conversation.queuePosition)
+        : null;
+    var nextHumanStatusDesc = humanStatusDescFor(
+      status,
+      humanServiceOpen,
+      humanServiceLabel,
+      humanServiceNextOpenLabel,
+      nextQueuePosition
+    );
     var nextConsentRequired = !!consent.required && isAiMode;
     var previousStatus = this.data.status;
     var previousCanHandoff = this.data.canHandoff;
@@ -1106,16 +1159,13 @@ definePage({
         : {}),
       status: status,
       statusLabel: statusLabelFor(status, humanServiceOpen),
-      queuePosition:
-        status === 'HUMAN_REQUESTED' &&
-        data.conversation &&
-        Number(data.conversation.queuePosition) > 0
-          ? Number(data.conversation.queuePosition)
-          : null,
+      queuePosition: nextQueuePosition,
       canHandoff: nextCanHandoff,
       humanAdvisor: humanAdvisor,
       humanServiceOpen: humanServiceOpen,
       humanServiceLabel: humanServiceLabel,
+      humanServiceNextOpenLabel: humanServiceNextOpenLabel,
+      humanStatusDesc: nextHumanStatusDesc,
       handoffButtonLabel: humanServiceOpen ? '转人工' : '留言人工',
       membershipLevel: level,
       membershipLabel: MEMBERSHIP_LABELS[level] || level,
@@ -1123,8 +1173,8 @@ definePage({
       csat: csat,
       ...(csatPending
         ? {}
-        : (this.data.csatRating || this.data.csatComment
-          ? { csatRating: 0, csatComment: '' }
+        : (this.data.csatRating || this.data.csatComment || this.data.csatRatingLabel
+          ? { csatRating: 0, csatRatingLabel: '', csatComment: '' }
           : {})),
       // URL 带入或会话已关联报告时展示，避免 AI 使用了报告但界面无提示。
       hasReportContext: !!this._reportSessionId ||
@@ -1488,7 +1538,7 @@ definePage({
       ? event.currentTarget.dataset.rating
       : 0);
     if (!rating || rating < 1 || rating > 5) return;
-    this.setData({ csatRating: rating });
+    this.setData({ csatRating: rating, csatRatingLabel: csatRatingLabelFor(rating) });
   },
 
   onCsatCommentInput: function (event) {
@@ -1521,6 +1571,7 @@ definePage({
       self.setData({
         csatSubmitting: false,
         csatRating: 0,
+        csatRatingLabel: '',
         csatComment: '',
         csat: Object.assign({}, prev, {
           pending: false,
@@ -2293,6 +2344,8 @@ definePage({
         : self.data.humanServiceOpen;
       var humanServiceLabel = (responseService && responseService.label) ||
         self.data.humanServiceLabel;
+      var humanServiceNextOpenLabel = (responseService && responseService.nextOpenLabel) ||
+        self.data.humanServiceNextOpenLabel;
       var handoffPending = self._pendingHandoffAt &&
         Date.now() - self._pendingHandoffAt < 120000;
       // 仅保护“刚发起转人工”的短暂窗口，避免管理员恢复 AI 后本地旧人工状态压掉新状态。
@@ -2310,6 +2363,12 @@ definePage({
       });
       var mergedMessages = self.mergeMessages(serverMessages);
       var incomingCount = countIncomingMessages(mergedMessages, previousIds);
+      var nextQueuePosition =
+        nextStatus === 'HUMAN_REQUESTED' &&
+        data.conversation &&
+        Number(data.conversation.queuePosition) > 0
+          ? Number(data.conversation.queuePosition)
+          : null;
       self.setData({
         sending: false,
         sendingImage: false,
@@ -2317,14 +2376,17 @@ definePage({
         showWelcome: false,
         status: nextStatus,
         statusLabel: statusLabelFor(nextStatus, humanServiceOpen),
-        queuePosition:
-          nextStatus === 'HUMAN_REQUESTED' &&
-          data.conversation &&
-          Number(data.conversation.queuePosition) > 0
-            ? Number(data.conversation.queuePosition)
-            : null,
+        queuePosition: nextQueuePosition,
         humanServiceOpen: humanServiceOpen,
         humanServiceLabel: humanServiceLabel,
+        humanServiceNextOpenLabel: humanServiceNextOpenLabel,
+        humanStatusDesc: humanStatusDescFor(
+          nextStatus,
+          humanServiceOpen,
+          humanServiceLabel,
+          humanServiceNextOpenLabel,
+          nextQueuePosition
+        ),
         handoffButtonLabel: humanServiceOpen ? '转人工' : '留言人工',
         canHandoff: (nextStatus === 'AI_ACTIVE' || nextStatus === 'CLOSED') &&
           !!self.data.humanAdvisor,
@@ -2440,6 +2502,117 @@ definePage({
     }
   },
 
+  onSubscribeReply: function () {
+    var self = this;
+    if (!this.data.canSubscribeReply) {
+      wx.showToast({ title: '回复提醒暂未开启', icon: 'none' });
+      return;
+    }
+    subscribe.requestSubscriptionForTopics([ADVISOR_REPLY_TOPIC], function (result) {
+      if (self._unloaded) return;
+      var summary = subscribe.summarizeSubscriptionResult(result, [ADVISOR_REPLY_TOPIC]);
+      if (summary.failed) {
+        wx.showToast({ title: '设置失败，请重试', icon: 'none' });
+        return;
+      }
+      if (summary.skipped) {
+        wx.showToast({ title: '回复提醒暂未开启', icon: 'none' });
+        return;
+      }
+      if (summary.accepted.length) {
+        wx.showToast({ title: '已开启回复提醒', icon: 'none' });
+        return;
+      }
+      wx.showToast({ title: '未开启回复提醒', icon: 'none' });
+    });
+  },
+
+  // 等待人工时取消转人工 / 人工接待中返回 AI 顾问
+  onCancelHandoff: function () {
+    this.requestLeaveHuman(false);
+  },
+
+  onReturnToAi: function () {
+    this.requestLeaveHuman(true);
+  },
+
+  requestLeaveHuman: function (needConfirm) {
+    var self = this;
+    if (this.data.handoffLoading) return;
+    var active = this.data.status === 'HUMAN_ACTIVE';
+    function submit() {
+      if (self.data.handoffLoading) return;
+      var requestEpoch = auth.getSessionEpoch ? auth.getSessionEpoch() : null;
+      self.setData({ handoffLoading: true });
+      request({
+        base: 'official',
+        url: '/api/advisor/chat/handoff/cancel',
+        method: 'POST',
+        showError: false,
+        timeout: 30000,
+      }).then(function (res) {
+        if (self._unloaded) return;
+        if (auth.getSessionEpoch && auth.getSessionEpoch() !== requestEpoch) return;
+        var data = (res && res.data) || {};
+        var nextStatus = data.status || 'AI_ACTIVE';
+        if (nextStatus === 'AI_ACTIVE' || nextStatus === 'CLOSED') {
+          self._pendingHandoffAt = 0;
+          self.setData({
+            handoffLoading: false,
+            status: nextStatus,
+            statusLabel: statusLabelFor(nextStatus, self.data.humanServiceOpen),
+            queuePosition: null,
+            humanStatusDesc: humanStatusDescFor(
+              nextStatus,
+              self.data.humanServiceOpen,
+              self.data.humanServiceLabel,
+              self.data.humanServiceNextOpenLabel,
+              null
+            ),
+            handoffButtonLabel: self.data.humanServiceOpen ? '转人工' : '留言人工',
+            canHandoff: !!self.data.humanAdvisor,
+            consentRequired: false,
+          }, function () {
+            self.syncConsentChrome();
+            self.scrollToBottom();
+          });
+          wx.showToast({
+            title: active ? '已结束人工服务' : '已取消，AI 顾问继续为您服务',
+            icon: 'none',
+          });
+          self.fetchChat({ silent: true });
+          if (!self._polling) self.startPolling();
+        } else {
+          // 期间状态被客服变更（如已关闭/恢复），以服务端刷新结果为准
+          self.setData({ handoffLoading: false });
+          self.fetchChat({ silent: true });
+        }
+      }).catch(function (err) {
+        if (self._unloaded) return;
+        if (auth.getSessionEpoch && auth.getSessionEpoch() !== requestEpoch) return;
+        self.setData({ handoffLoading: false });
+        if (err && (err.statusCode === 401 || err.statusCode === 403)) {
+          self.handleError(err, {});
+        } else {
+          wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+        }
+      });
+    }
+    if (!needConfirm) {
+      submit();
+      return;
+    }
+    if (this.data.legalConsentRequired) return;
+    wx.showModal({
+      title: '返回 AI 顾问',
+      content: '结束人工服务后，AI 顾问会继续为您服务。是否继续？',
+      confirmText: '返回 AI',
+      success: function (result) {
+        if (result.confirm) submit();
+      },
+    });
+  },
+
   // 全屏 AI 处理说明页：钻石卡可直接转人工，不强制同意 AI 处理
   onDirectHandoff: function () {
     if (!this.data.humanAdvisor) {
@@ -2461,13 +2634,14 @@ definePage({
     if (this.data.legalConsentRequired) return;
     var serviceOpen = this.data.humanServiceOpen;
     var serviceLabel = this.data.humanServiceLabel;
+    var nextOpenLabel = this.data.humanServiceNextOpenLabel;
     this.requestReplySubscription(function () {
       if (self._unloaded || !self._visible || self.data.legalConsentRequired) return;
       wx.showModal({
         title: serviceOpen ? '转接人工顾问' : '留言人工顾问',
         content: serviceOpen
           ? '转接后 AI 顾问会暂停，人工顾问回复前需要等待。是否继续？'
-          : '人工服务时间为' + serviceLabel + '，当前非服务时间；留言后人工将在下个服务时段处理，AI 顾问会暂停回复。是否继续？',
+          : '当前非服务时间，' + (nextOpenLabel || ('人工服务时间为' + serviceLabel)) + '；留言后人工将在该时段处理，期间 AI 顾问会暂停回复。是否继续？',
         confirmText: serviceOpen ? '转人工' : '留言人工',
         success: function (result) {
           if (!result.confirm) return;
@@ -2496,6 +2670,13 @@ definePage({
               status: 'HUMAN_REQUESTED',
               statusLabel: statusLabelFor('HUMAN_REQUESTED', serviceOpen),
               queuePosition: null,
+              humanStatusDesc: humanStatusDescFor(
+                'HUMAN_REQUESTED',
+                serviceOpen,
+                serviceLabel,
+                nextOpenLabel,
+                null
+              ),
               handoffButtonLabel: serviceOpen ? '转人工' : '留言人工',
               canHandoff: false,
               consentRequired: false,

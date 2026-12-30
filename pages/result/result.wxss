@@ -3596,17 +3596,39 @@
   border: 1px solid rgba(220, 216, 206, 0.7);
   border-radius: 999px;
   background: rgba(251, 248, 241, 0.7);
-  font-family: var(--font-regular);
-  font-size: 12px;
-  color: var(--brand-charcoal);
-  white-space: nowrap;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.rs-pd-buy-primary {
-  border-color: rgba(139, 115, 85, 0.3);
-  background: var(--brand-selected);
-  font-family: var(--font-medium);
+.rs-buy-hover {
+  border-color: rgba(23, 62, 85, 0.2);
+  background: var(--brand-surface);
+}
+
+.rs-pd-buy-icon {
+  display: block;
+  flex-shrink: 0;
+  height: 12px;
+}
+
+.rs-pd-buy-icon- {
+  height: 12px;
+}
+
+.rs-pd-buy-icon-wechat-shop {
+  width: 53.28px;
+}
+
+.rs-pd-buy-icon-tmall {
+  width: 50.4px;
+}
+
+.rs-pd-buy-icon-xiaohongshu {
+  width: 33.82px;
+}
+
+.rs-pd-buy-icon-douyin {
+  width: 51.49px;
 }
 
 /* ---------------- 底部弹层 ---------------- */

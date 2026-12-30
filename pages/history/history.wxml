@@ -36,13 +36,13 @@
 
     <view wx:elif="{{list.length === 0}}" class="hist-state hist-state-empty">
       <view class="hist-empty-badge">
-        <image class="hist-empty-badge-icon" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" />
+        <image class="hist-empty-badge-icon" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
       </view>
       <view class="hist-state-title">暂无测肤记录</view>
-      <view class="hist-state-text">开始第一次 AI 皮肤分析</view>
-      <view class="hist-button hist-button-scan" bindtap="onGoQuestionnaire" hover-class="hist-button-hover">
-        <image class="hist-button-icon" src="{{assetBase}}/mp-assets/icons/scan-face-muted.png" mode="aspectFit" />
-        <text>立即测肤</text>
+      <view class="hist-state-text">完成一次测肤后，这里会自动生成测肤记录</view>
+      <view class="hist-button hist-button-primary" bindtap="onGoQuestionnaire" hover-class="hist-button-hover">
+        <text>去测肤</text>
+        <image class="hist-button-chevron" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
       </view>
     </view>
 
@@ -53,7 +53,7 @@
           <view class="hist-dayrow">
             <view class="hist-daycol">
               <view class="hist-dayline"></view>
-              <text class="hist-daylabel">{{group.dayLabel}}</text>
+              <text class="hist-daylabel {{group.isToday ? 'hist-daylabel-today' : ''}}">{{group.isToday ? '今日' : group.dayLabel}}</text>
             </view>
             <view class="hist-dayitems">
               <view
@@ -67,23 +67,18 @@
                 aria-role="button"
                 aria-label="{{session.typeLabel || '肌肤分析'}} {{session.timeText}} 测肤报告"
               >
-                <view class="hist-card-bar" style="background: {{session.accentBar}};"></view>
-                <view class="hist-card-inner">
-                  <view class="hist-badge" style="background: {{session.circleBg}};">
-                    <image class="hist-badge-icon" src="{{assetBase}}/mp-assets/icons/{{session.badgeIcon}}.png" mode="aspectFit" />
-                  </view>
-                  <view class="hist-info">
-                    <view class="hist-type">{{session.typeLabel || '肌肤分析'}}</view>
-                    <view class="hist-time">{{session.timeText}}</view>
-                  </view>
-                  <view wx:if="{{session.hasScore}}" class="hist-score">
-                    <text class="hist-score-num">{{session.score}}</text>
-                    <text class="hist-score-unit">分</text>
-                  </view>
-                  <view class="hist-chevron">
-                    <image class="hist-chevron-img" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
-                  </view>
+                <view class="hist-badge" style="background: {{session.circleBg}};">
+                  <image class="hist-badge-icon" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
                 </view>
+                <view class="hist-info">
+                  <view class="hist-type">{{session.typeLabel || '肌肤分析'}}</view>
+                  <view class="hist-time">{{session.timeText}}</view>
+                </view>
+                <view wx:if="{{session.hasScore}}" class="hist-score">
+                  <text class="hist-score-num">{{session.score}}</text>
+                  <text class="hist-score-unit">分</text>
+                </view>
+                <image class="hist-chevron" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
               </view>
             </view>
           </view>

@@ -1076,16 +1076,23 @@
                 <view
                   wx:for="{{detailProduct.buyOptions}}"
                   wx:key="platformKey"
-                  class="rs-pd-buy {{item.primary ? 'rs-pd-buy-primary' : ''}}"
+                  class="rs-pd-buy"
                   data-kind="{{item.kind}}"
                   data-platform="{{item.platform}}"
                   data-platform-key="{{item.platformKey}}"
                   data-short-link="{{item.shortLink}}"
                   data-url="{{item.url}}"
                   bindtap="onBuyOption"
-                  hover-class="rs-hover"
+                  hover-class="rs-buy-hover"
                   aria-role="button"
-                >{{item.label}}</view>
+                  aria-label="前往{{item.platform}}购买"
+                >
+                  <image
+                    class="rs-pd-buy-icon rs-pd-buy-icon-{{item.platformKey}}"
+                    src="/images/platforms/{{item.platformKey}}.png"
+                    mode="aspectFit"
+                  />
+                </view>
               </view>
             </view>
           </view>

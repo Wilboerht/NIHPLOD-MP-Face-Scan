@@ -1,6 +1,9 @@
 <site-header
   mode="diary"
-  title="护肤档案"
+  title="{{archiveTitle}}"
+  show-menu="{{archiveView === 'hub'}}"
+  show-back="{{archiveView !== 'hub'}}"
+  bind:back="onArchiveBack"
   show-exit="{{false}}"
   intercept-tab-nav="{{false}}"
 />
@@ -48,161 +51,185 @@
 </block>
 
 <block wx:else>
-  <view class="ar-body">
-    <!-- 新用户空态（对齐 H5 DiaryPanel isEmpty hero） -->
-    <view wx:if="{{isEmpty}}" class="ar-empty-hero">
-      <view class="ar-empty-card">
-        <view class="ar-empty-title">开始你的护肤档案</view>
-        <view class="ar-empty-steps">
-          <view class="ar-empty-step">
-            <view class="ar-empty-step-num">1</view>
-            <text class="ar-empty-step-text">完成一次测肤，自动生成你的护肤记录</text>
-          </view>
-          <view class="ar-empty-step">
-            <view class="ar-empty-step-num">2</view>
-            <text class="ar-empty-step-text">两次不同日期的测肤后，解锁肌肤变化趋势</text>
-          </view>
-          <view class="ar-empty-step">
-            <view class="ar-empty-step-num">3</view>
-            <text class="ar-empty-step-text">坚持打卡送积分，积分可兑产品</text>
-          </view>
-        </view>
-        <view class="ar-empty-actions">
-          <view class="ar-empty-btn ar-empty-btn-primary" bindtap="onGoQuestionnaire" hover-class="ar-hover" aria-role="button">
-            <text>去测肤</text>
-            <image class="ar-empty-btn-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
-          </view>
-          <view class="ar-empty-btn ar-empty-btn-secondary" bindtap="openCheckIn" data-date="{{todayStr}}" hover-class="ar-hover" aria-role="button">
-            <image class="ar-empty-btn-calendar" src="{{assetBase}}/mp-assets/icons/calendar-check-bronze.png" mode="aspectFit" />
-            <text>今日打卡</text>
-          </view>
+  <!-- 档案首页 -->
+  <view wx:if="{{archiveView === 'hub'}}" class="ar-body ar-hub" style="min-height: calc(100vh - {{headerHeight}}px);">
+    <view class="ar-hub-checkin-wrap">
+      <view
+        class="ar-hub-checkin {{manualToday ? 'ar-hub-checkin-done' : ''}}"
+        bindtap="openCheckIn"
+        data-date="{{todayStr}}"
+        hover-class="ar-hub-checkin-hover"
+        aria-role="button"
+        aria-label="{{manualToday ? '编辑今日记录' : '今日打卡'}}"
+      >
+        <view class="ar-hub-checkin-ring" aria-hidden="true"></view>
+        <view class="ar-hub-checkin-inner">
+          <image
+            class="ar-hub-checkin-icon"
+            src="{{assetBase}}/mp-assets/icons/{{manualToday ? 'check-charcoal' : 'calendar-check-bronze'}}.png"
+            mode="aspectFit"
+          />
+          <view class="ar-hub-checkin-title">{{manualToday ? '已打卡' : '今日打卡'}}</view>
+          <view class="ar-hub-checkin-sub">{{manualToday ? '点击编辑今日记录' : '记录今日肌肤状态'}}</view>
         </view>
       </view>
     </view>
 
-    <block wx:else>
-    <!-- 每日打卡（对齐 H5 checkInRecordsSection 手机端） -->
-    <view class="ar-section" wx:if="{{showCheckInSection}}">
-      <view class="ar-sec-head">
-        <view class="ar-sec-title">
-          <view class="ar-sec-icon ar-sec-icon-warn">
-            <image class="ar-sec-icon-img" src="{{assetBase}}/mp-assets/icons/flame-ember.png" mode="aspectFit" />
-          </view>
-          <text>每日打卡</text>
-          <view class="ar-sec-badge">得积分</view>
+    <view class="ar-hub-grid">
+      <view
+        class="ar-hub-card"
+        data-view="checkin"
+        bindtap="onHubOpenView"
+        hover-class="ar-hub-card-hover"
+        aria-role="button"
+      >
+        <view class="ar-hub-card-icon ar-hub-card-icon-warm">
+          <image class="ar-hub-card-icon-img" src="{{assetBase}}/mp-assets/icons/calendar-check-bronze.png" mode="aspectFit" />
         </view>
+        <view class="ar-hub-card-title">打卡日历</view>
       </view>
+      <view
+        class="ar-hub-card"
+        data-view="trend"
+        bindtap="onHubOpenView"
+        hover-class="ar-hub-card-hover"
+        aria-role="button"
+      >
+        <view class="ar-hub-card-icon ar-hub-card-icon-azure">
+          <image class="ar-hub-card-icon-img" src="{{assetBase}}/mp-assets/icons/chart-spline-azure.png" mode="aspectFit" />
+        </view>
+        <view class="ar-hub-card-title">肌肤变化</view>
+      </view>
+      <view
+        class="ar-hub-card"
+        bindtap="onGoHistory"
+        hover-class="ar-hub-card-hover"
+        aria-role="button"
+      >
+        <view class="ar-hub-card-icon ar-hub-card-icon-ink">
+          <image class="ar-hub-card-icon-img" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
+        </view>
+        <view class="ar-hub-card-title">测肤记录</view>
+      </view>
+      <view
+        class="ar-hub-card"
+        bindtap="onGoProductFeedback"
+        hover-class="ar-hub-card-hover"
+        aria-role="button"
+      >
+        <view class="ar-hub-card-icon ar-hub-card-icon-green">
+          <image class="ar-hub-card-icon-img" src="{{assetBase}}/mp-assets/icons/message-circle-heart.png" mode="aspectFit" />
+        </view>
+        <view class="ar-hub-card-title">产品反馈</view>
+      </view>
+    </view>
+  </view>
 
-      <view class="ar-checkin-card">
-        <view
-          class="ar-checkin-cta"
-          bindtap="openCheckIn"
-          data-date="{{todayStr}}"
-          hover-class="ar-checkin-cta-hover"
-          aria-role="button"
-          aria-label="{{manualToday ? '编辑今日记录' : '今日打卡'}}"
-        >
-          <view class="ar-checkin-cta-main">
+  <view wx:else class="ar-body">
+    <!-- 打卡日历 -->
+    <block wx:if="{{archiveView === 'checkin'}}">
+      <view class="ar-cal-card">
+        <view class="ar-cal-head">
+          <view class="ar-cal-heading">
+            <view class="ar-cal-title">近 7 天状态</view>
+            <view class="ar-cal-sub">每日打卡领取积分，可兑换护肤礼品</view>
+          </view>
+          <view
+            class="ar-cal-action"
+            bindtap="openCheckIn"
+            data-date="{{todayStr}}"
+            hover-class="ar-hover"
+            aria-role="button"
+            aria-label="{{manualToday ? '编辑今日记录' : '今日打卡'}}"
+          >
             <image
-              class="ar-checkin-cta-icon"
-              src="{{assetBase}}/mp-assets/icons/{{manualToday ? 'check-charcoal' : 'calendar-check-charcoal'}}.png"
+              class="ar-cal-action-icon"
+              src="{{assetBase}}/mp-assets/icons/{{manualToday ? 'check-charcoal' : 'plus-charcoal'}}.png"
               mode="aspectFit"
             />
-            <text>{{manualToday ? '编辑今日记录' : '今日打卡'}}</text>
+            <text>{{manualToday ? '编辑今日' : '今日打卡'}}</text>
+            <text wx:if="{{!manualToday}}" class="ar-cal-action-reward">+{{nextCheckinPoints}}</text>
           </view>
-          <image
-            wx:if="{{manualToday}}"
-            class="ar-checkin-cta-chevron"
-            src="{{assetBase}}/mp-assets/icons/chevron-right.png"
-            mode="aspectFit"
-          />
-          <view wx:else class="ar-checkin-cta-reward">+{{nextCheckinPoints}} 积分</view>
         </view>
-        <view class="ar-checkin-sub">每日打卡领取积分，使用积分可兑换护肤礼品</view>
 
-        <block wx:if="{{recentCheckinCount > 0}}">
-          <view class="ar-grid">
-            <view
-              wx:for="{{band}}"
-              wx:key="date"
-              class="ar-day {{item.isToday ? 'ar-day-today' : ''}} {{activeBand && activeBand.date === item.date ? 'ar-day-active' : ''}}"
-              style="{{item.has ? 'background:' + item.color + ';opacity:' + (item.isToday ? 1 : 0.82) + ';' : ''}}"
-              data-date="{{item.date}}"
-              bindtap="onBandTap"
-              hover-class="ar-day-hover"
-              aria-role="button"
-              aria-label="{{item.dateLabel}} {{item.stateLabel}}"
-            >
-              <image wx:if="{{item.has}}" class="ar-day-state-icon" src="{{item.iconUrl}}" mode="aspectFit" />
+        <view class="ar-cal-week">
+          <view
+            wx:for="{{band}}"
+            wx:key="date"
+            class="ar-cal-day {{item.isToday ? 'ar-cal-day-today' : ''}} {{activeBand && activeBand.date === item.date ? 'ar-cal-day-active' : ''}}"
+            data-date="{{item.date}}"
+            bindtap="onBandTap"
+            hover-class="ar-cal-day-hover"
+            aria-role="button"
+            aria-label="{{item.dateLabel}} {{item.stateLabel}}"
+          >
+            <text class="ar-cal-weekday">{{item.weekLabel}}</text>
+            <text class="ar-cal-num">{{item.dayNum}}</text>
+            <view class="ar-cal-status {{item.has ? 'ar-cal-status-has' : ''}}" style="{{item.has ? 'background-color:' + item.color + ';' : ''}}">
+              <image wx:if="{{item.has}}" class="ar-cal-status-icon" src="{{item.iconUrl}}" mode="aspectFit" />
               <image
                 wx:elif="{{item.isToday}}"
-                class="ar-day-plus"
+                class="ar-cal-status-plus"
                 src="{{assetBase}}/mp-assets/icons/plus-charcoal.png"
                 mode="aspectFit"
               />
             </view>
+            <text class="ar-cal-state">{{item.has ? item.stateLabel : '未记'}}</text>
           </view>
-          <view class="ar-grid-foot">
-            <view class="ar-legend">
-              <view class="ar-legend-scale">
-                <text>很好</text>
-                <view class="ar-legend-dots">
-                  <view wx:for="{{stateOptions}}" wx:key="key" class="ar-legend-dot" style="background: {{item.color}};"></view>
-                </view>
-                <text>很差</text>
-              </view>
-              <view class="ar-legend-empty">
-                <view class="ar-legend-dot ar-legend-dot-empty"></view>
-                <text>未打卡</text>
-              </view>
-            </view>
-            <view wx:if="{{activeBand}}" class="ar-grid-info" style="{{activeBand.color ? 'color:' + activeBand.color + ';' : ''}}">{{activeBand.shortLabel}} · {{activeBand.stateLabel}}</view>
-            <view wx:else class="ar-grid-info">已打卡 <text class="ar-grid-info-num">{{checkinCount}}</text> 天</view>
-          </view>
-        </block>
-        <view wx:else class="ar-checkin-empty">
-          {{summary.totalCheckins === 0 ? '还没有手动打卡记录，测肤记录不计入打卡' : '近 7 天暂无手动打卡记录'}}
         </view>
 
-        <view wx:if="{{summary.totalCheckins > 0}}" class="ar-checkin-stats">
-          <view class="ar-stats">
-            <view class="ar-stat">
-              <view class="ar-stat-num">{{summary.currentStreak}}<text class="ar-stat-unit">天</text></view>
-              <view class="ar-stat-label">
-                <image class="ar-stat-icon" src="{{assetBase}}/mp-assets/icons/flame-ember.png" mode="aspectFit" />
-                <text>连续打卡</text>
-              </view>
+        <view class="ar-cal-legend">
+          <view class="ar-cal-legend-scale">
+            <text>很好</text>
+            <view class="ar-cal-legend-dots">
+              <view wx:for="{{stateOptions}}" wx:key="key" class="ar-cal-legend-dot" style="background: {{item.color}};"></view>
             </view>
-            <view class="ar-stat">
-              <view class="ar-stat-num">{{summary.totalCheckins}}<text class="ar-stat-unit">次</text></view>
-              <view class="ar-stat-label">
-                <image class="ar-stat-icon" src="{{assetBase}}/mp-assets/icons/calendar-check-bronze.png" mode="aspectFit" />
-                <text>累计打卡</text>
-              </view>
-            </view>
-            <view class="ar-stat">
-              <view class="ar-stat-num">{{summary.longestStreak}}<text class="ar-stat-unit">天</text></view>
-              <view class="ar-stat-label">
-                <image class="ar-stat-icon" src="{{assetBase}}/mp-assets/icons/trophy-gold.png" mode="aspectFit" />
-                <text>最长连续</text>
-              </view>
-            </view>
+            <text>很差</text>
           </view>
+          <view class="ar-cal-legend-empty">
+            <view class="ar-cal-legend-dot ar-cal-legend-dot-empty"></view>
+            <text>未记录</text>
+          </view>
+        </view>
+
+        <view wx:if="{{activeBand}}" class="ar-cal-info-row">
+          <view class="ar-cal-info-main">
+            <view class="ar-cal-info-dot" style="background: {{activeBand.color}};"></view>
+            <text class="ar-cal-info-text">{{activeBand.dateLabel}} · {{activeBand.stateLabel}}</text>
+          </view>
+          <view
+            class="ar-cal-edit"
+            data-date="{{activeBand.date}}"
+            bindtap="openCheckIn"
+            hover-class="ar-hover"
+            aria-role="button"
+          >编辑当天</view>
+        </view>
+        <view wx:else class="ar-cal-info-row">
+          <text class="ar-cal-info-text">近 7 天已记录 {{checkinCount}} 天</text>
+          <text class="ar-cal-info-hint">点日期查看或补记</text>
         </view>
       </view>
-    </view>
 
-    <!-- 肌肤变化（对齐 H5 TrendChart：筛选栏 + 折线图 + 摘要胶囊） -->
+      <view class="ar-cal-stats">
+        <view class="ar-cal-stat">
+          <view class="ar-cal-stat-num">{{summary.currentStreak}}<text class="ar-cal-stat-unit">天</text></view>
+          <view class="ar-cal-stat-label">连续打卡</view>
+        </view>
+        <view class="ar-cal-stat">
+          <view class="ar-cal-stat-num">{{summary.totalCheckins}}<text class="ar-cal-stat-unit">次</text></view>
+          <view class="ar-cal-stat-label">累计打卡</view>
+        </view>
+        <view class="ar-cal-stat">
+          <view class="ar-cal-stat-num">{{summary.longestStreak}}<text class="ar-cal-stat-unit">天</text></view>
+          <view class="ar-cal-stat-label">最长连续</view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 肌肤变化 -->
+    <block wx:if="{{archiveView === 'trend'}}">
     <view class="ar-section">
-      <view class="ar-sec-head">
-        <view class="ar-sec-title">
-          <view class="ar-sec-icon ar-sec-icon-azure">
-            <image class="ar-sec-icon-img" src="{{assetBase}}/mp-assets/icons/chart-spline-azure.png" mode="aspectFit" />
-          </view>
-          <text>肌肤变化</text>
-        </view>
-      </view>
-
       <view wx:if="{{!trendsLoaded}}" class="ar-panel ar-trend-loading">
         <view class="ar-spinner"></view>
         <text>肌肤变化加载中...</text>
@@ -217,25 +244,17 @@
       </view>
 
       <view wx:elif="{{!trendUnlocked}}" class="ar-panel ar-trend-locked">
+        <view class="ar-locked-icon">
+          <image class="ar-locked-icon-img" src="{{assetBase}}/mp-assets/icons/chart-spline-azure.png" mode="aspectFit" />
+        </view>
         <view class="ar-locked-title">完成两次不同日期的测肤后解锁肌肤变化</view>
         <view class="ar-locked-desc">定期测肤，看见肌肤的真实变化</view>
+        <view class="ar-locked-btn" bindtap="onGoQuestionnaire" hover-class="ar-hover" aria-role="button">去测肤</view>
       </view>
 
-      <view wx:elif="{{rangeEmpty}}" class="ar-trend-empty-card">
-        <view class="ar-trend-filter-bar">
-          <picker
-            wx:if="{{hasTrendMetricSelect}}"
-            class="ar-metric-picker"
-            mode="selector"
-            range="{{trendMetricLabels}}"
-            value="{{trendMetricIndex}}"
-            bindchange="onTrendMetricPick"
-          >
-            <view class="ar-metric-select">
-              <text>{{trendMetricLabel}}</text>
-              <image class="ar-metric-select-icon" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
-            </view>
-          </picker>
+      <block wx:else>
+        <view class="ar-trend-toolbar">
+          <text class="ar-trend-toolbar-title">时间范围</text>
           <view class="ar-range-tabs" aria-role="group" aria-label="趋势时间范围">
             <view
               wx:for="{{rangeOptions}}"
@@ -251,179 +270,55 @@
             </view>
           </view>
         </view>
-        <view class="ar-trend-empty-body">
-          <view class="ar-trend-empty-text">近 {{trendRange}} 天内测肤不足 2 次，暂无趋势可看</view>
-          <view wx:if="{{trendRange !== 90}}" class="ar-trend-empty-btn" data-range="90" bindtap="onTrendRange" hover-class="ar-hover" aria-role="button">查看近 90 天</view>
-        </view>
-      </view>
 
-      <view wx:else class="ar-trend-shell">
-        <view class="ar-trend-filter-bar">
-          <picker
-            wx:if="{{hasTrendMetricSelect}}"
-            class="ar-metric-picker"
-            mode="selector"
-            range="{{trendMetricLabels}}"
-            value="{{trendMetricIndex}}"
-            bindchange="onTrendMetricPick"
-          >
-            <view class="ar-metric-select">
-              <text>{{trendMetricLabel}}</text>
-              <image class="ar-metric-select-icon" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
-            </view>
-          </picker>
-          <view class="ar-range-tabs" aria-role="group" aria-label="趋势时间范围">
-            <view
-              wx:for="{{rangeOptions}}"
-              wx:key="*this"
-              class="ar-range-tab {{trendRange === item ? 'ar-range-tab-on' : ''}}"
-              data-range="{{item}}"
-              bindtap="onTrendRange"
-              aria-role="button"
-              aria-pressed="{{trendRange === item}}"
-            >
-              <text class="ar-range-num">{{item}}</text>
-              <text class="ar-range-unit">天</text>
+        <view wx:if="{{!trendHasCharts}}" class="ar-trend-empty-card">
+          <view class="ar-trend-empty-body">
+            <view class="ar-trend-empty-text">近 {{trendRange}} 天内测肤不足 2 次，暂无趋势可看</view>
+            <view class="ar-trend-empty-actions">
+              <view wx:if="{{trendRange !== 90}}" class="ar-trend-empty-btn" data-range="90" bindtap="onTrendRange" hover-class="ar-hover" aria-role="button">查看近 90 天</view>
+              <view class="ar-trend-empty-btn ar-trend-empty-btn-primary" bindtap="onGoQuestionnaire" hover-class="ar-hover" aria-role="button">去测肤</view>
             </view>
           </view>
         </view>
-        <view class="ar-trend-chart-body">
-          <view class="ar-trend-canvas-wrap">
-            <canvas wx:if="{{!formOpen}}" type="2d" id="trendCanvas" class="ar-trend-canvas" bindtouchstart="onTrendTouch"></canvas>
-          </view>
-          <view wx:if="{{trendSummary}}" class="ar-trend-summary-pill">
-            <text class="ar-trend-summary-label">{{activeTrendPoint ? activeTrendPoint.dateLabel + ' 测' : '最新' + (trendSummary.label || '综合评分')}}</text>
-            <view class="ar-trend-summary-right">
-              <text class="ar-trend-summary-score">{{activeTrendPoint ? activeTrendPoint.score : trendSummary.latest}} 分</text>
-              <block wx:if="{{!activeTrendPoint && trendSummary.deltaShow}}">
-                <view class="ar-trend-summary-divider"></view>
-                <view class="ar-trend-delta {{trendSummary.deltaUp ? 'ar-trend-delta-up' : ''}}{{trendSummary.deltaDown ? 'ar-trend-delta-down' : ''}}">
-                  <text wx:if="{{trendSummary.deltaPositive}}" class="ar-trend-delta-arrow">↑</text>
-                  <text wx:elif="{{trendSummary.deltaNegative}}" class="ar-trend-delta-arrow">↓</text>
-                  <text>{{trendSummary.deltaText}}</text>
+
+        <block wx:else>
+          <view wx:for="{{trendCards}}" wx:key="key" class="ar-trend-card">
+            <view class="ar-trend-card-head">
+              <view class="ar-trend-card-title">{{item.label}}</view>
+              <view wx:if="{{item.hasChart}}" class="ar-trend-card-metric">
+                <view class="ar-trend-card-value-wrap">
+                  <text class="ar-trend-card-date">{{item.activePoint ? item.activePoint.dateLabel + ' 测肤' : '最新'}}</text>
+                  <text class="ar-trend-card-value">{{item.activePoint ? item.activePoint.score : item.latest}}<text class="ar-trend-card-unit"> 分</text></text>
                 </view>
-              </block>
-            </view>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <!-- 测肤记录（对齐 H5 DiaryTimeline testsOnly 手机端） -->
-    <view class="ar-section">
-      <view class="ar-sec-head">
-        <view class="ar-sec-title">
-          <view class="ar-sec-icon" style="background: {{testAccentBg}};">
-            <image class="ar-sec-icon-img" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
-          </view>
-          <text>测肤记录</text>
-        </view>
-        <view wx:if="{{testsLoaded && tests.length > 0}}" class="ar-sec-right">
-          <text wx:if="{{testsTotal > 0}}" class="ar-sec-count">共 {{testsTotal}} 次</text>
-          <view class="ar-viewall" bindtap="onGoHistory" hover-class="ar-hover" aria-role="button">
-            <text>查看全部记录</text>
-            <image class="ar-viewall-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
-          </view>
-        </view>
-      </view>
-
-      <view wx:if="{{testsError}}" class="ar-errorbar ar-errorbar-gap">
-        <text class="ar-errorbar-text">测肤记录加载失败，可能是网络波动或登录状态过期</text>
-        <view class="ar-errorbar-btn" bindtap="onRetryTests" hover-class="ar-hover" aria-role="button">
-          <image class="ar-errorbar-icon" src="{{assetBase}}/mp-assets/icons/refresh-cw-charcoal.png" mode="aspectFit" />
-          <text>重试</text>
-        </view>
-      </view>
-
-      <view wx:elif="{{!testsLoaded}}" class="ar-timeline-loading">
-        <view class="ar-spinner"></view>
-        <text>测肤记录加载中...</text>
-      </view>
-
-      <view wx:elif="{{tests.length === 0}}" class="ar-timeline-empty">
-        <view class="ar-timeline-empty-text">完成一次测肤后，这里会自动生成测肤记录</view>
-        <view class="ar-timeline-empty-actions">
-          <view class="ar-tl-mini-btn" bindtap="onGoQuestionnaire" hover-class="ar-hover" aria-role="button">
-            <text>去测肤</text>
-            <image class="ar-tl-mini-chevron" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
-          </view>
-        </view>
-      </view>
-
-      <view wx:elif="{{timeline.length > 0}}" class="ar-timeline">
-        <block wx:for="{{timeline}}" wx:key="dateStr" wx:for-item="day" wx:for-index="dayIndex">
-          <block wx:if="{{timelineExpanded || 3 > dayIndex}}">
-            <view wx:if="{{day.showMonth}}" class="ar-tl-month {{dayIndex === 0 ? '' : 'ar-tl-month-gap'}}">{{day.monthLabel}}</view>
-            <view class="ar-tl-dayrow">
-              <view class="ar-tl-daycol">
-                <view class="ar-tl-axis-line"></view>
-                <text class="ar-tl-daylabel {{day.isToday ? 'ar-tl-daylabel-today' : ''}}">{{day.isToday ? '今日' : day.label}}</text>
-              </view>
-              <view class="ar-tl-events">
                 <view
-                  wx:for="{{day.events}}"
-                  wx:key="key"
-                  wx:for-item="ev"
-                  class="ar-tl-testcard {{day.isToday ? 'ar-tl-testcard-today' : ''}}"
-                  data-session="{{ev.sessionId}}"
-                  bindtap="onOpenTest"
-                  hover-class="ar-tl-testcard-hover"
-                  aria-role="button"
-                  aria-label="{{(ev.typeLabel || '肌肤分析')}} {{ev.timeText}} 测肤报告"
+                  wx:if="{{!item.activePoint && item.deltaShow}}"
+                  class="ar-trend-delta {{item.deltaUp ? 'ar-trend-delta-up' : ''}}{{item.deltaDown ? 'ar-trend-delta-down' : ''}}"
                 >
-                  <view class="ar-tl-test-icon {{ev.iconBg ? '' : ev.toneClass}}" style="{{ev.iconBg ? 'background:' + ev.iconBg + ';' : ''}}">
-                    <image class="ar-tl-test-icon-img" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
-                  </view>
-                  <view class="ar-tl-test-info">
-                    <view class="ar-tl-test-name">{{ev.typeLabel || '肌肤分析'}}</view>
-                    <view class="ar-tl-test-time">{{ev.timeText}}</view>
-                  </view>
-                  <view wx:if="{{ev.hasScore}}" class="ar-tl-test-score">
-                    <text class="ar-tl-test-score-num">{{ev.score}}</text>
-                    <text class="ar-tl-test-score-unit">分</text>
-                  </view>
-                  <image class="ar-tl-test-chevron" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
+                  <text wx:if="{{item.deltaPositive}}" class="ar-trend-delta-arrow">↑</text>
+                  <text wx:elif="{{item.deltaNegative}}" class="ar-trend-delta-arrow">↓</text>
+                  <text>{{item.deltaText}}</text>
                 </view>
               </view>
             </view>
-          </block>
-        </block>
-      </view>
 
-      <view
-        wx:if="{{timelineHiddenCount > 0 || testsHasMore}}"
-        class="ar-loadmore"
-        bindtap="onExpandTimeline"
-        hover-class="ar-loadmore-hover"
-        aria-role="button"
-      >
-        <view wx:if="{{loadingMore}}" class="ar-loadmore-spinner"></view>
-        <text>{{loadingMore ? '加载中...' : (timelineHiddenCount > 0 ? '加载更早的记录（还有 ' + timelineHiddenCount + ' 天）' : '加载更早的记录')}}</text>
-      </view>
-    </view>
-
-    <!-- 产品使用反馈入口 -->
-    <view class="ar-feedback-entry" bindtap="onGoProductFeedback" hover-class="ar-feedback-hover" aria-role="button">
-      <view class="ar-feedback-left">
-        <view class="ar-feedback-logo-box">
-          <image class="ar-feedback-logo" src="{{assetBase}}/mp-assets/icons/nihplod-logo.png" mode="aspectFit" />
-        </view>
-        <view class="ar-feedback-text">
-          <view class="ar-feedback-title">产品使用反馈</view>
-          <view wx:if="{{pendingFeedbackLoading}}" class="ar-feedback-sub ar-feedback-sub-loading">
-            <view class="ar-feedback-spinner"></view>
-            <text>加载中...</text>
+            <view wx:if="{{item.hasChart}}" class="ar-trend-card-chart">
+              <view class="ar-trend-canvas-wrap" data-key="{{item.key}}" bindtouchstart="onTrendTouch">
+                <canvas
+                  wx:if="{{!formOpen}}"
+                  type="2d"
+                  id="{{item.canvasId}}"
+                  class="ar-trend-canvas"
+                ></canvas>
+              </view>
+            </view>
+            <view wx:else class="ar-trend-card-empty-text">{{item.emptyText}}</view>
           </view>
-          <view wx:elif="{{pendingFeedbackCount === null}}" class="ar-feedback-sub">查看待反馈产品</view>
-          <view wx:elif="{{pendingFeedbackCount > 0}}" class="ar-feedback-sub">{{pendingFeedbackCount}} 款产品待反馈</view>
-          <view wx:else class="ar-feedback-sub">暂无待反馈产品</view>
-        </view>
-      </view>
-      <view class="ar-feedback-arrow">
-        <image class="ar-feedback-arrow-icon" src="{{assetBase}}/mp-assets/icons/chevron-right-charcoal.png" mode="aspectFit" />
-      </view>
+          <view class="ar-trend-hint">轻点曲线上的数据点可查看当次测肤得分</view>
+        </block>
+      </block>
     </view>
     </block>
+
   </view>
 </block>
 

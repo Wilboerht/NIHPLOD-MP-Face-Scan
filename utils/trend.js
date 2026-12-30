@@ -50,6 +50,41 @@ function buildXPositions(dates) {
   return xs;
 }
 
+function endpointSlope(h0, h1, d0, d1) {
+  var m = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+  if (m * d0 <= 0) return 0;
+  if (d0 * d1 <= 0 && Math.abs(m) > 3 * Math.abs(d0)) return 3 * d0;
+  return m;
+}
+
+// 单调三次 Hermite（PCHIP）：x 轴严格单调、段内不过冲，避免 Catmull-Rom 在稀疏/陡变点生成回折环
+function monotoneSlopes(points) {
+  var n = points.length;
+  var h = [];
+  var delta = [];
+  var m = [];
+  var i;
+  for (i = 0; i < n - 1; i++) {
+    h[i] = Math.max(points[i + 1].x - points[i].x, 1e-6);
+    delta[i] = (points[i + 1].y - points[i].y) / h[i];
+  }
+  m[0] = delta[0];
+  m[n - 1] = delta[n - 2];
+  if (n === 2) return m;
+  m[0] = endpointSlope(h[0], h[1], delta[0], delta[1]);
+  m[n - 1] = endpointSlope(h[n - 2], h[n - 3], delta[n - 2], delta[n - 3]);
+  for (i = 1; i < n - 1; i++) {
+    if (delta[i - 1] * delta[i] <= 0) {
+      m[i] = 0;
+    } else {
+      var w1 = 2 * h[i] + h[i - 1];
+      var w2 = h[i] + 2 * h[i - 1];
+      m[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i]);
+    }
+  }
+  return m;
+}
+
 function smoothPath(points) {
   if (points.length < 2) return null;
   var segments = [];
@@ -58,17 +93,17 @@ function smoothPath(points) {
     segments.push({ type: 'L', x: points[1].x, y: points[1].y });
     return { start: start, segments: segments };
   }
+  var slopes = monotoneSlopes(points);
   for (var i = 0; i < points.length - 1; i++) {
-    var p0 = points[Math.max(0, i - 1)];
     var p1 = points[i];
     var p2 = points[i + 1];
-    var p3 = points[Math.min(points.length - 1, i + 2)];
+    var dx = (p2.x - p1.x) / 3;
     segments.push({
       type: 'C',
-      c1x: p1.x + (p2.x - p0.x) / 6,
-      c1y: p1.y + (p2.y - p0.y) / 6,
-      c2x: p2.x - (p3.x - p1.x) / 6,
-      c2y: p2.y - (p3.y - p1.y) / 6,
+      c1x: p1.x + dx,
+      c1y: p1.y + slopes[i] * dx,
+      c2x: p2.x - dx,
+      c2y: p2.y - slopes[i + 1] * dx,
       x: p2.x,
       y: p2.y,
     });

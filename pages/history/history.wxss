@@ -395,3 +395,153 @@
 .hist-timeline {
   display: block;
 }
+
+/* 与护肤档案测肤记录统一 */
+.hist-topbar {
+  background-color: #FBF8F1;
+  background: var(--brand-dialog, #FBF8F1);
+  transform: translateZ(0);
+}
+
+.hist-loading {
+  min-height: 200px;
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.65);
+}
+
+.hist-state {
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.65);
+}
+
+.hist-state-empty {
+  min-height: 200px;
+  padding: 32px 20px;
+}
+
+.hist-empty-badge {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 2px;
+  background: rgba(91, 124, 174, 0.12);
+}
+
+.hist-empty-badge-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.hist-button-primary {
+  gap: 4px;
+  height: 36px;
+  padding: 0 18px;
+  border: none;
+  background: var(--brand-selected);
+  font-family: var(--font-medium);
+  font-size: 12.5px;
+  line-height: 1;
+  color: var(--brand-charcoal);
+}
+
+.hist-button-chevron {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+
+.hist-dayrow {
+  gap: 8px;
+}
+
+.hist-daycol {
+  width: 40px;
+  padding-top: 12px;
+}
+
+.hist-dayline {
+  top: 38px;
+}
+
+.hist-daylabel {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.hist-daylabel-today {
+  font-family: var(--font-medium);
+  color: var(--brand-charcoal);
+}
+
+.hist-dayitems {
+  gap: 8px;
+  padding-bottom: 16px;
+}
+
+.hist-card {
+  padding: 14px;
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.65);
+  box-sizing: border-box;
+  transition: background-color 0.15s ease;
+}
+
+.hist-card-hover {
+  background: rgba(251, 248, 241, 0.92);
+}
+
+.hist-card-bar,
+.hist-card-inner {
+  display: none;
+}
+
+.hist-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+}
+
+.hist-badge-icon {
+  width: 18px;
+  height: 18px;
+  opacity: 0.85;
+}
+
+.hist-type {
+  font-family: var(--font-medium);
+  font-size: 14.5px;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.hist-time {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgba(79, 107, 122, 0.8);
+}
+
+.hist-score-num {
+  font-size: 22px;
+}
+
+.hist-chevron {
+  display: block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  opacity: 0.45;
+}
+
+.hist-more-btn {
+  height: 40px;
+  margin: 16px auto 8px;
+  padding: 0 16px;
+  font-size: 12.5px;
+  color: var(--brand-charcoal);
+}

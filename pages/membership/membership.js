@@ -95,6 +95,8 @@ function buildAiState(data, currentLevelName) {
     aiDailyPercent: null,
     aiDailyLimitText: '',
     aiLifetimeLimitText: '',
+    aiUnlimitedNote: '',
+    aiRemainingNote: '',
     aiExhausted: false,
     aiExhaustedTitle: '',
     aiExhaustedDesc: '',
@@ -133,6 +135,12 @@ function buildAiState(data, currentLevelName) {
   state.aiTodayUsed = todayUsed;
   state.aiDailyLimitText = dailyLimit !== null ? '每日 ' + dailyLimit + ' 次' : '';
   state.aiLifetimeLimitText = lifetimeLimit !== null ? '累计 ' + lifetimeLimit + ' 次' : '';
+  state.aiUnlimitedNote = unlimited
+    ? (dailyLimit !== null ? '不限总次数，每日最多 ' + dailyLimit + ' 次' : '当前等级可享不限次 AI 测肤')
+    : '';
+  state.aiRemainingNote = !unlimited
+    ? (dailyLimit !== null ? '每日 0 点重置' : '当前可用测肤次数')
+    : '';
   state.aiLifetimePercent = lifetimeLimit !== null ? Math.min(100, Math.round((totalUsed / Math.max(1, lifetimeLimit)) * 100)) : null;
   state.aiDailyPercent = dailyLimit !== null ? Math.min(100, Math.round((todayUsed / Math.max(1, dailyLimit)) * 100)) : null;
   state.aiExhausted = remaining !== null && remaining <= 0;
@@ -173,10 +181,7 @@ function decorateLevels(allLevels, currentLevelKey, totalSpent, assetBase) {
     var isUnlocked = !isCurrent && minSpent <= totalSpent;
     var isLocked = !isCurrent && !isUnlocked;
     var missing = Math.max(0, minSpent - totalSpent);
-    var progressText = '';
-    if (isCurrent) progressText = '当前等级';
-    else if (isUnlocked) progressText = '已解锁';
-    else progressText = '还差 ¥' + formatNum(missing);
+    var progressText = isLocked ? '还差 ¥' + formatNum(missing) : '';
     return {
       level: key,
       name: (item && item.name) || key,
@@ -187,8 +192,8 @@ function decorateLevels(allLevels, currentLevelKey, totalSpent, assetBase) {
       isUnlocked: isUnlocked,
       isLocked: isLocked,
       progressText: progressText,
-      surface: style.surface,
-      border: style.border,
+      surface: isLocked ? 'rgba(245, 240, 231, 0.45)' : style.surface,
+      border: isLocked ? 'rgba(220, 216, 206, 0.55)' : style.border,
       expanded: false,
     };
   });
@@ -210,6 +215,8 @@ definePage({
     levelName: '普通会员',
     totalSpentText: '0',
     nextLevel: null,
+    upgradeReady: false,
+    nextLevelBenefits: [],
     pointsText: '—',
     benefits: [],
     benefitCount: 0,
@@ -233,12 +240,14 @@ definePage({
       aiCanTest: false,
       aiEntryText: '暂不可用',
       aiEntryTone: 'muted',
-      aiLifetimeExhausted: false,
-      aiDailyExhausted: false,
-      currentLevelName: '',
-    },
+    aiLifetimeExhausted: false,
+    aiDailyExhausted: false,
+    aiUnlimitedNote: '',
+    aiRemainingNote: '',
+    currentLevelName: '',
+  },
     levels: [],
-    expandedLevelKey: '',
+    expandedLevelKeys: [],
     showChannelTip: false,
     channelTipText: CHANNEL_TIP_TEXT,
     aiRefreshing: false,
@@ -278,10 +287,11 @@ definePage({
       var cardBorder = MEMBERSHIP_CARD_BORDER[levelKey] || MEMBERSHIP_CARD_BORDER.REGULAR;
       var benefits = decorateBenefits(raw.currentLevel.benefits, assetBase);
       var nextLevelRaw = raw.nextLevel || null;
+      var nextSpentNeeded = nextLevelRaw ? Math.max(0, Number(nextLevelRaw.spentNeeded) || 0) : 0;
       var nextLevel = nextLevelRaw ? {
         name: nextLevelRaw.name || '',
-        spentNeeded: Number(nextLevelRaw.spentNeeded) || 0,
-        spentNeededText: formatNum(nextLevelRaw.spentNeeded || 0),
+        spentNeeded: nextSpentNeeded,
+        spentNeededText: formatNum(nextSpentNeeded),
         progress: Math.max(0, Math.min(100, Math.round(Number(nextLevelRaw.progress) || 0))),
       } : null;
       var totalSpent = Number(raw.totalSpent) || 0;
@@ -292,16 +302,26 @@ definePage({
       var ai = buildAiState(results[2], raw.currentLevel.name || '');
       ai.currentLevelName = raw.currentLevel.name || '';
       var levels = decorateLevels(raw.allLevels, levelKey, totalSpent, assetBase);
-      var expandedLevelKey = self.data.expandedLevelKey || levelKey;
-      var foundExpanded = false;
-      levels.forEach(function (lv) {
-        lv.expanded = lv.level === expandedLevelKey;
-        if (lv.expanded) foundExpanded = true;
-      });
-      if (!foundExpanded && levels.length) {
-        levels.forEach(function (lv) { lv.expanded = lv.isCurrent; });
-        expandedLevelKey = levelKey;
+      var nextLevelBenefits = [];
+      if (nextLevel) {
+        var nextLevelInfo = levels.filter(function (lv) {
+          return lv.name === nextLevel.name;
+        })[0];
+        nextLevelBenefits = nextLevelInfo && Array.isArray(nextLevelInfo.benefits)
+          ? nextLevelInfo.benefits.slice(0, 3)
+          : [];
       }
+      var upgradeReady = !!(nextLevel && (nextLevel.spentNeeded <= 0 || nextLevel.progress >= 100));
+      var expandedLevelKeys = Array.isArray(self.data.expandedLevelKeys)
+        ? self.data.expandedLevelKeys.slice()
+        : [];
+      var validLevelKeys = {};
+      levels.forEach(function (lv) { validLevelKeys[lv.level] = true; });
+      expandedLevelKeys = expandedLevelKeys.filter(function (key) { return validLevelKeys[key]; });
+      if (!expandedLevelKeys.length && levels.length) expandedLevelKeys = [levelKey];
+      levels.forEach(function (lv) {
+        lv.expanded = expandedLevelKeys.indexOf(lv.level) !== -1;
+      });
       self._loaded = true;
       self.setData({
         loading: false,
@@ -314,12 +334,14 @@ definePage({
         levelName: raw.currentLevel.name || '',
         totalSpentText: formatNum(totalSpent),
         nextLevel: nextLevel,
+        upgradeReady: upgradeReady,
+        nextLevelBenefits: nextLevelBenefits,
         pointsText: pointsText,
         benefits: benefits,
         benefitCount: benefits.length,
         ai: ai,
         levels: levels,
-        expandedLevelKey: expandedLevelKey,
+        expandedLevelKeys: expandedLevelKeys,
       });
     }).catch(function (err) {
       if (self._unloaded || seq !== self._loadSeq) return;
@@ -344,6 +366,10 @@ definePage({
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 
+  onHeaderBack: function () {
+    if (this.data.view !== 'main') this.changeView('main');
+  },
+
   onBackToMain: function () {
     this.changeView('main');
   },
@@ -362,12 +388,16 @@ definePage({
 
   onToggleLevel: function (e) {
     var key = e.currentTarget.dataset.level;
-    var nextKey = this.data.expandedLevelKey === key ? '' : key;
+    if (!key) return;
+    var keys = (this.data.expandedLevelKeys || []).slice();
+    var index = keys.indexOf(key);
+    if (index >= 0) keys.splice(index, 1);
+    else keys.push(key);
     var levels = (this.data.levels || []).map(function (lv) {
-      lv.expanded = lv.level === nextKey;
+      lv.expanded = keys.indexOf(lv.level) !== -1;
       return lv;
     });
-    this.setData({ expandedLevelKey: nextKey, levels: levels });
+    this.setData({ expandedLevelKeys: keys, levels: levels });
   },
 
   onToggleChannelTip: function () {
@@ -412,12 +442,42 @@ definePage({
     wx.navigateTo({ url: '/pages/points/points' });
   },
 
+  navigateToSubpage: function (url) {
+    var self = this;
+    if (this._subNavigating) return;
+    this._subNavigating = true;
+    wx.navigateTo({
+      url: url,
+      fail: function () {
+        wx.showToast({ title: '暂时无法进入，请重试', icon: 'none' });
+      },
+      complete: function () {
+        setTimeout(function () { self._subNavigating = false; }, 300);
+      },
+    });
+  },
+
   onOpenSpentForm: function () {
-    wx.navigateTo({ url: '/pages/spent-adjustment-new/spent-adjustment-new' });
+    this.navigateToSubpage('/pages/spent-adjustment-new/spent-adjustment-new');
   },
 
   onOpenSpentHistory: function () {
-    wx.navigateTo({ url: '/pages/spent-adjustments/spent-adjustments' });
+    this.navigateToSubpage('/pages/spent-adjustments/spent-adjustments');
+  },
+
+  onGoArchive: function () {
+    var self = this;
+    if (this._archiveNavigating) return;
+    this._archiveNavigating = true;
+    wx.switchTab({
+      url: '/pages/archive/archive',
+      fail: function () {
+        wx.showToast({ title: '暂时无法打开护肤档案，请重试', icon: 'none' });
+      },
+      complete: function () {
+        setTimeout(function () { self._archiveNavigating = false; }, 300);
+      },
+    });
   },
 
   onGoLogin: function () {

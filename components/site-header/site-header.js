@@ -84,6 +84,7 @@ Component({
   properties: {
     mode: { type: String, value: 'flow' },
     title: { type: String, value: '' },
+    showBack: { type: Boolean, value: false },
     showMenu: { type: Boolean, value: true },
     showExit: { type: Boolean, value: false },
     exitDisabled: { type: Boolean, value: false },
@@ -131,6 +132,10 @@ Component({
   },
 
   methods: {
+    onBack: function () {
+      this.triggerEvent('back');
+    },
+
     syncMenuItems: function () {
       var mode = this.properties.mode;
       var order = MENU_ORDER[mode] || MENU_ORDER.flow;

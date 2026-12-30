@@ -1,7 +1,18 @@
 <view class="sh-header" style="padding-top: {{statusBarHeight}}px;">
   <view class="sh-bar" style="height: {{navBarHeight}}px;">
     <view
-      wx:if="{{showMenu}}"
+      wx:if="{{showBack}}"
+      class="sh-back"
+      style="height: {{navBarHeight}}px;"
+      bindtap="onBack"
+      hover-class="sh-btn-hover"
+      aria-role="button"
+      aria-label="返回"
+    >
+      <image class="sh-back-icon" src="{{assetBase}}/mp-assets/icons/chevron-left.png" mode="aspectFit" />
+    </view>
+    <view
+      wx:elif="{{showMenu}}"
       class="sh-menu-btn"
       style="height: {{navBarHeight}}px;"
       bindtap="onToggleMenu"
