@@ -514,6 +514,11 @@ function baseSession() {
   });
   assert(mappedProduct.productCards.length === 1, 'advisor maps product cards');
   assert(mappedProduct.productCards[0].priceText === '¥680', 'advisor keeps product price text');
+  assert(
+    mappedProduct.productCards[0].priceCurrency === '¥' &&
+    mappedProduct.productCards[0].priceAmount === '680',
+    'advisor splits product price for display'
+  );
   assert(mappedProduct.productCards[0].purchaseLinks.length === 1, 'advisor keeps safe product links');
 
   const adminWithCards = advisorPage.mapMessage.call({}, {

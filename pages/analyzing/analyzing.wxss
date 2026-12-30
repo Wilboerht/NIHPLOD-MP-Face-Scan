@@ -393,12 +393,19 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
 }
 
+.an-sheet-body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .an-factions-body {
-  padding: 14px 24px 12px;
+  padding: 14px 24px calc(12px + env(safe-area-inset-bottom));
 }
 
 .an-detail-body {
@@ -421,6 +428,7 @@
   border-radius: 24px;
   background: var(--brand-surface-warm);
   box-sizing: border-box;
+  transition: background-color 0.15s ease;
 }
 
 .an-faction-hover {
@@ -461,7 +469,7 @@
   gap: 6px;
   font-family: var(--font-regular);
   font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.6;
   letter-spacing: 0.01em;
   color: var(--brand-charcoal);
 }
@@ -498,12 +506,23 @@
   border: 1px solid var(--brand-control);
   border-radius: 50%;
   box-sizing: border-box;
+  transition: border-color 0.2s ease;
 }
 
 .an-faction-arrow-img {
   width: 14px;
   height: 14px;
-  opacity: 0.75;
+  opacity: 0.56;
+  transition: transform 0.3s ease, opacity 0.2s ease;
+}
+
+.an-faction-hover .an-faction-arrow {
+  border-color: rgba(23, 62, 85, 0.35);
+}
+
+.an-faction-hover .an-faction-arrow-img {
+  opacity: 0.85;
+  transform: translateX(2px);
 }
 
 /* ---------------- 派系详情 ---------------- */
@@ -724,7 +743,7 @@
   background: var(--brand-surface);
   font-family: var(--font-medium);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.6;
   letter-spacing: 0.01em;
   color: var(--brand-charcoal);
   box-sizing: border-box;
@@ -740,7 +759,7 @@
 .an-onlyset-label {
   font-family: var(--font-medium);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.6;
   letter-spacing: 0.04em;
   color: var(--brand-bronze-dark);
 }

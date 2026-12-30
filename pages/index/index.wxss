@@ -866,3 +866,406 @@
   box-sizing: border-box;
   white-space: nowrap;
 }
+
+/* ===== 肌智派送好礼抽屉细节优化 ===== */
+.gift-head {
+  padding: 8px 24px 14px;
+}
+
+.gift-grabber {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 10px;
+  border-radius: 999px;
+  background: rgba(139, 115, 85, 0.28);
+}
+
+.gift-head-row {
+  align-items: center;
+}
+
+.gift-title {
+  line-height: 28px;
+}
+
+.gift-close {
+  width: 44px;
+  height: 44px;
+  margin: -8px -12px -8px 0;
+}
+
+.gift-close-icon {
+  width: 18px;
+  height: 18px;
+  opacity: 0.72;
+}
+
+.gift-subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.gift-body {
+  padding: 10px 24px calc(22px + env(safe-area-inset-bottom));
+}
+
+.gift-hero {
+  margin-bottom: 8px;
+}
+
+.gift-hero-glow {
+  width: 164px;
+  height: 108px;
+}
+
+.gift-hero-img {
+  width: 124px;
+  height: 104px;
+}
+
+.gift-steps {
+  margin-bottom: 20px;
+}
+
+.gift-step {
+  margin-bottom: 14px;
+}
+
+.gift-step-rail {
+  bottom: -14px;
+  background: rgba(220, 216, 206, 0.5);
+}
+
+.gift-step-num {
+  width: 28px;
+  height: 28px;
+  background: var(--brand-surface-warm);
+}
+
+.gift-step-title {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.gift-step-desc {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: rgba(79, 107, 122, 0.85);
+}
+
+.gift-cta {
+  height: 50px;
+  margin-top: 2px;
+  border: 1px solid rgba(139, 115, 85, 0.12);
+  box-shadow: 0 2px 8px rgba(23, 62, 85, 0.04);
+  font-size: 14.5px;
+}
+
+.gift-cta-arrow {
+  width: 15px;
+  height: 15px;
+  opacity: 0.82;
+}
+
+.gift-note {
+  margin-top: 12px;
+  max-width: 100%;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: rgba(79, 107, 122, 0.68);
+}
+
+/* ===== 肌智派送好礼：全屏活动页 ===== */
+.gift-screen {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 600;
+  display: flex;
+  flex-direction: column;
+  background: var(--brand-dialog);
+  color: var(--brand-charcoal);
+  font-family: var(--font-regular);
+  box-sizing: border-box;
+}
+
+.gift-screen-top {
+  flex-shrink: 0;
+  background: var(--brand-dialog);
+  box-sizing: content-box;
+}
+
+.gift-screen-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+}
+
+.gift-screen-back {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+}
+
+.gift-screen-back-hover {
+  background: rgba(23, 62, 85, 0.04);
+}
+
+.gift-screen-back-icon {
+  width: 20px;
+  height: 20px;
+  opacity: 0.78;
+}
+
+.gift-screen-title {
+  max-width: calc(100% - 150px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-regular);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: 0.04em;
+  color: var(--brand-charcoal);
+}
+
+.gift-screen-scroll {
+  flex: 1;
+  width: 100%;
+  height: 0;
+  min-height: 0;
+}
+
+.gift-screen-content {
+  padding: 6px 24px 24px;
+  box-sizing: border-box;
+}
+
+.gift-screen-sub {
+  text-align: center;
+  font-family: var(--font-light);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--brand-ink-soft);
+}
+
+.gift-screen-hero {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 16px 0 14px;
+}
+
+.gift-screen-hero-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 214px;
+  height: 144px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(201, 168, 108, 0.24), rgba(201, 168, 108, 0));
+  transform: translate(-50%, -50%);
+}
+
+.gift-screen-hero-img {
+  position: relative;
+  width: 172px;
+  height: 144px;
+}
+
+.gift-screen-steps {
+  margin: 0;
+  padding: 18px 16px 2px;
+  border-radius: 24px;
+  background: rgba(245, 240, 231, 0.65);
+  box-sizing: border-box;
+}
+
+.gift-screen-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.gift-screen-step:last-child {
+  margin-bottom: 16px;
+}
+
+.gift-screen-step-rail {
+  position: absolute;
+  left: 14px;
+  top: 28px;
+  bottom: -16px;
+  width: 1px;
+  background: rgba(220, 216, 206, 0.55);
+  transform: translateX(-50%);
+}
+
+.gift-screen-step-num {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(139, 115, 85, 0.12);
+  border-radius: 50%;
+  background: var(--brand-surface);
+  font-family: var(--font-medium);
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--brand-charcoal-light);
+  box-sizing: border-box;
+}
+
+.gift-screen-step-body {
+  flex: 1;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.gift-screen-step-title {
+  font-family: var(--font-medium);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--brand-charcoal);
+}
+
+.gift-screen-step-desc {
+  margin-top: 4px;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: rgba(79, 107, 122, 0.9);
+}
+
+.gift-screen-note {
+  margin: 16px auto 0;
+  max-width: 300px;
+  text-align: center;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 11px;
+  line-height: 1.7;
+  color: rgba(79, 107, 122, 0.68);
+}
+
+.gift-screen-footer {
+  flex-shrink: 0;
+  padding: 12px 24px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(220, 216, 206, 0.6);
+  background: var(--brand-dialog);
+  box-sizing: border-box;
+}
+
+.gift-screen-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 50px;
+  border: 1px solid rgba(139, 115, 85, 0.12);
+  border-radius: 999px;
+  background: var(--brand-selected);
+  box-shadow: 0 2px 8px rgba(23, 62, 85, 0.04);
+  font-family: var(--font-medium);
+  font-size: 15px;
+  letter-spacing: 0.03em;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+.gift-screen-cta-hover {
+  opacity: 0.86;
+}
+
+.gift-screen-cta-arrow {
+  width: 16px;
+  height: 16px;
+  opacity: 0.85;
+}
+
+/* 全屏活动页内容纵向分布优化 */
+.gift-screen-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: calc(100vh - 200px);
+  padding: 12px 24px 20px;
+  box-sizing: border-box;
+}
+
+.gift-screen-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.gift-screen-hero {
+  margin: 18px 0 18px;
+}
+
+.gift-screen-hero-glow {
+  width: 236px;
+  height: 162px;
+}
+
+.gift-screen-hero-img {
+  width: 190px;
+  height: 158px;
+}
+
+.gift-screen-steps {
+  padding: 20px 18px 2px;
+}
+
+.gift-screen-step {
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.gift-screen-step:last-child {
+  margin-bottom: 18px;
+}
+
+.gift-screen-step-rail {
+  bottom: -18px;
+}
+
+.gift-screen-step-title {
+  font-size: 15.5px;
+}
+
+.gift-screen-step-desc {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.gift-screen-note {
+  margin: 18px auto 0;
+  padding-top: 0;
+  max-width: 300px;
+  font-size: 11px;
+  line-height: 1.7;
+}

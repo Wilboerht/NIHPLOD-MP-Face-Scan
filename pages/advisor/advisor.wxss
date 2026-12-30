@@ -2489,3 +2489,226 @@
   color: var(--brand-charcoal);
   box-sizing: border-box;
 }
+
+/* 顾问消息产品卡片优化：统一宽度、紧凑排版、图片占位与价格层级 */
+.bubble-wrap.has-products {
+  width: 84%;
+  max-width: 84%;
+}
+
+.bubble-wrap.has-products .bubble {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.msg-product-list {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid rgba(220, 216, 206, 0.5);
+  border-radius: 16px;
+  background: rgba(245, 240, 231, 0.55);
+  box-sizing: border-box;
+}
+
+.msg-product-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 8px;
+}
+
+.msg-product-head-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.msg-product-head-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  opacity: 0.86;
+}
+
+.msg-product-head-title {
+  font-family: var(--font-medium);
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--brand-primary);
+}
+
+.msg-product-head-count {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(23, 62, 85, 0.06);
+  font-family: var(--font-light);
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--brand-ink-soft);
+}
+
+.msg-product-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid rgba(220, 216, 206, 0.5);
+  border-radius: 12px;
+  background: var(--brand-surface);
+  box-sizing: border-box;
+  transition: background-color 0.15s ease;
+}
+
+.msg-product-card + .msg-product-card {
+  margin-top: 8px;
+}
+
+.msg-product-card-hover {
+  background: rgba(245, 240, 231, 0.92);
+}
+
+.msg-product-thumb-wrap {
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(245, 240, 231, 0.75);
+}
+
+.msg-product-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.msg-product-thumb-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.msg-product-thumb-fallback-icon {
+  width: 20px;
+  height: 20px;
+  opacity: 0.45;
+}
+
+.msg-product-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.msg-product-name {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-medium);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 400;
+  color: var(--brand-primary);
+}
+
+.msg-product-meta-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.msg-product-meta {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-light);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--brand-ink-soft);
+}
+
+.msg-product-price {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: baseline;
+  margin-top: 0;
+  font-family: var(--font-medium);
+  line-height: 1.3;
+  color: var(--brand-charcoal);
+  white-space: nowrap;
+}
+
+.msg-product-price-symbol {
+  margin-right: 1px;
+  font-size: 10px;
+}
+
+.msg-product-price-num {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.msg-product-benefit-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.msg-product-benefit {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 0;
+  padding: 2px 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(23, 62, 85, 0.05);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-light);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--brand-ink-soft);
+}
+
+.msg-product-benefit-more {
+  flex-shrink: 0;
+  font-family: var(--font-light);
+  font-size: 9.5px;
+  color: rgba(79, 107, 122, 0.6);
+}
+
+.msg-product-arrow {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  margin-left: 0;
+  opacity: 0.45;
+}
+
+.msg-product-disclaimer {
+  margin-top: 8px;
+  padding: 0 2px;
+  text-align: left;
+  font-family: var(--font-light);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: rgba(79, 107, 122, 0.62);
+}

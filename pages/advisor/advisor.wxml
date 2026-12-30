@@ -172,7 +172,7 @@
               />
               <text wx:else>人工</text>
             </view>
-            <view class="bubble-wrap">
+            <view class="bubble-wrap {{item.hasProducts ? 'has-products' : ''}}">
               <view wx:if="{{item.isUser && item.showTime}}" class="msg-meta right">
                 <text class="msg-meta-text">{{item.timeLabel}}</text>
               </view>
@@ -215,6 +215,13 @@
               <view wx:if="{{item.attachmentsExpired && !item.isImage}}" class="expired-image-tip">图片已按隐私政策清理</view>
               <block wx:if="{{item.hasProducts && (item.senderType === 'ADMIN' || !consentRequired)}}">
                 <view class="msg-product-list">
+                  <view class="msg-product-head">
+                    <view class="msg-product-head-title-wrap">
+                      <image class="msg-product-head-icon" src="{{assetBase}}/mp-assets/icons/sparkles-azure.png" mode="aspectFit" />
+                      <text class="msg-product-head-title">为你精选</text>
+                    </view>
+                    <text class="msg-product-head-count">共 {{item.productCards.length}} 件</text>
+                  </view>
                   <view
                     class="msg-product-card"
                     wx:for="{{item.productCards}}"
@@ -223,20 +230,34 @@
                     data-message-id="{{item.id}}"
                     data-product-id="{{product.id}}"
                     catchtap="onOpenProductCard"
-                    hover-class="tap-hover"
+                    hover-class="msg-product-card-hover"
+                    hover-stay-time="80"
                     aria-role="button"
-                    aria-label="查看{{product.name}}详情"
+                    aria-label="查看{{product.name}}详情{{product.priceText ? '，' + product.priceText : ''}}"
                   >
-                    <image wx:if="{{product.image}}" class="msg-product-thumb" src="{{product.image}}" mode="aspectFill" lazy-load />
+                    <view class="msg-product-thumb-wrap">
+                      <image wx:if="{{product.image}}" class="msg-product-thumb" src="{{product.image}}" mode="aspectFill" lazy-load />
+                      <view wx:else class="msg-product-thumb-fallback">
+                        <image class="msg-product-thumb-fallback-icon" src="{{assetBase}}/mp-assets/icons/sparkles-azure.png" mode="aspectFit" />
+                      </view>
+                    </view>
                     <view class="msg-product-body">
                       <view class="msg-product-name">{{product.name}}</view>
-                      <view class="msg-product-meta">{{product.category}}<text wx:if="{{product.capacity}}"> · {{product.capacity}}</text></view>
-                      <view wx:if="{{product.priceText}}" class="msg-product-price">{{product.priceText}}</view>
-                      <view wx:if="{{product.benefits[0]}}" class="msg-product-benefit">{{product.benefits[0]}}</view>
+                      <view class="msg-product-meta-row">
+                        <view class="msg-product-meta">{{product.category}}<text wx:if="{{product.capacity}}"> · {{product.capacity}}</text></view>
+                        <view wx:if="{{product.priceText}}" class="msg-product-price">
+                          <text wx:if="{{product.priceCurrency}}" class="msg-product-price-symbol">{{product.priceCurrency}}</text>
+                          <text class="msg-product-price-num">{{product.priceAmount}}</text>
+                        </view>
+                      </view>
+                      <view wx:if="{{product.benefits[0]}}" class="msg-product-benefit-row">
+                        <text class="msg-product-benefit">{{product.benefits[0]}}</text>
+                        <text wx:if="{{product.benefits.length > 1}}" class="msg-product-benefit-more">+{{product.benefits.length - 1}}</text>
+                      </view>
                     </view>
                     <image class="msg-product-arrow" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" />
                   </view>
-                  <view class="msg-product-disclaimer">推荐商品仅供参考，价格和活动以官方页面为准。</view>
+                  <view class="msg-product-disclaimer">推荐商品仅供参考，价格和活动以官方页面为准</view>
                 </view>
               </block>
               <view wx:if="{{item.imageInvalid}}" class="retry-line {{item.isUser ? 'retry-line-right' : ''}}">

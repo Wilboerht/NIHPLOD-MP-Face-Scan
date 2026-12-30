@@ -3778,7 +3778,7 @@
 
 /* ---------------- 送好礼活动弹层 ---------------- */
 .rs-gift-body {
-  padding: 14px 24px 24px;
+  padding: 14px 24px calc(24px + env(safe-area-inset-bottom));
 }
 
 .rs-gift-media {

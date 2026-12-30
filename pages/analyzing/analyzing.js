@@ -200,7 +200,6 @@ function buildPortraitFrame(ipKey, boxWidth, boxHeight) {
 function buildFactionList(assetBase) {
   return factionContent.list.map(function (item) {
     var accent = FACTION_ACCENTS[item.ipKey] || '#C9A86C';
-    var persona = PERSONAS[item.ipKey] || { icon: 'sparkles' };
     var frame = buildPortraitFrame(item.ipKey, 64, 64 * 4 / 3);
     var formulaTags = String(item.formulaCore || '').split(/\s*[·・]\s*/).filter(Boolean);
     var badgeStyle = 'border-color:' + hexToRgba(accent, 0.42) +
@@ -224,7 +223,7 @@ function buildFactionList(assetBase) {
       persona: item.persona || '',
       intro: item.intro || item.persona || '',
       accent: accent,
-      iconUrl: assetBase + '/mp-assets/icons/' + persona.icon + '.png',
+      iconUrl: '/images/faction-icons/' + item.ipKey + '.png',
       avatarUrl: assetBase + '/images/character/' + item.ipKey + '/' + item.ipKey + '_female.webp',
       avatarStyle: frame.imageStyle,
       haloStyle: frame.haloStyle,

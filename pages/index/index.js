@@ -24,8 +24,6 @@ definePage({
     consentTerms: false,
     consentSensitive: false,
     showGiftSheet: false,
-    giftSheetDragY: 0,
-    giftSheetDragging: false,
     heroReady: false,
     heroLeft: 0,
     heroTop: 0,
@@ -119,6 +117,10 @@ definePage({
     if (!this._starting && !this.data.starting) return;
     this._starting = false;
     if (!this._unloaded && this.data.starting) this.setData({ starting: false });
+    if (this._startFromGiftScreen) {
+      this._startFromGiftScreen = false;
+      this.showTabBar();
+    }
   },
 
   onUnload: function () {
@@ -420,78 +422,19 @@ definePage({
   },
 
   onOpenGift: function () {
-    this._giftSheetDrag = null;
     this.hideTabBar();
-    this.setData({ showGiftSheet: true, giftSheetDragY: 0, giftSheetDragging: false });
+    this.setData({ showGiftSheet: true });
   },
 
   onGiftClose: function () {
-    this._giftSheetDrag = null;
     this.showTabBar();
-    this.setData({ showGiftSheet: false, giftSheetDragY: 0, giftSheetDragging: false });
+    this.setData({ showGiftSheet: false });
   },
 
   onGiftStart: function () {
-    this._giftSheetDrag = null;
-    this.showTabBar();
-    this.setData({ showGiftSheet: false, giftSheetDragY: 0, giftSheetDragging: false });
+    this.setData({ showGiftSheet: false });
+    this._startFromGiftScreen = true;
     this.onStart();
-  },
-
-  onGiftSheetTouchStart: function (e) {
-    var touch = e.touches && e.touches[0];
-    if (!touch) return;
-    var now = Date.now();
-    this._giftSheetDrag = {
-      startY: touch.clientY,
-      lastY: touch.clientY,
-      lastT: now,
-      velocity: 0,
-      dy: 0,
-      active: false,
-    };
-    this._giftSheetDragMoveAt = 0;
-  },
-
-  onGiftSheetTouchMove: function (e) {
-    var drag = this._giftSheetDrag;
-    if (!drag) return;
-    var touch = e.touches && e.touches[0];
-    if (!touch) return;
-    var now = Date.now();
-    var dt = Math.max(1, now - drag.lastT);
-    var instant = (touch.clientY - drag.lastY) / dt;
-    drag.velocity = drag.velocity * 0.55 + instant * 0.45;
-    drag.lastY = touch.clientY;
-    drag.lastT = now;
-    var dy = touch.clientY - drag.startY;
-    if (dy < 0) dy = 0;
-    if (!drag.active && dy > 4) drag.active = true;
-    drag.dy = dy;
-    if (!drag.active) return;
-    if (now - (this._giftSheetDragMoveAt || 0) < 16) return;
-    this._giftSheetDragMoveAt = now;
-    this.setData({ giftSheetDragY: Math.round(dy), giftSheetDragging: true });
-  },
-
-  onGiftSheetTouchEnd: function () {
-    var drag = this._giftSheetDrag;
-    this._giftSheetDrag = null;
-    if (!drag) return;
-    var now = Date.now();
-    this.setData({ giftSheetDragY: 0, giftSheetDragging: false });
-    if (!drag.active) return;
-    var velocity = drag.velocity * 1000;
-    var recentMove = now - drag.lastT < 120;
-    if (drag.dy >= 100 || (recentMove && velocity > 600 && drag.dy > 4)) {
-      this.onGiftClose();
-    }
-  },
-
-  onGiftSheetTouchCancel: function () {
-    this._giftSheetDrag = null;
-    if (!this.data.giftSheetDragging && !this.data.giftSheetDragY) return;
-    this.setData({ giftSheetDragY: 0, giftSheetDragging: false });
   },
 
   noop: function () {},

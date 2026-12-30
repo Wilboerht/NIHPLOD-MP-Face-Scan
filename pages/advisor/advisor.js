@@ -88,12 +88,16 @@ function normalizeProductCard(raw) {
         };
       }).filter(Boolean).slice(0, 4)
     : [];
+  var priceText = price ? (/^[¥￥]/.test(price) ? price : '¥' + price) : '';
+  var priceMatch = /^[¥￥](.+)$/.exec(priceText);
   return {
     id: id,
     name: name,
     category: util.plainText(raw.category || ''),
     price: price,
-    priceText: price ? (/^[¥￥]/.test(price) ? price : '¥' + price) : '',
+    priceText: priceText,
+    priceCurrency: priceMatch ? '¥' : '',
+    priceAmount: priceMatch ? priceMatch[1] : priceText,
     capacity: util.plainText(raw.capacity || ''),
     image: image,
     benefits: benefits,
