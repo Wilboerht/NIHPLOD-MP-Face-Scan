@@ -319,7 +319,6 @@
         <view class="an-sheet-title">派系速览</view>
         <view
           class="an-sheet-close"
-          catchtouchstart="noop"
           bindtap="onCloseFactions"
           hover-class="an-close-hover"
           aria-role="button"
@@ -389,7 +388,6 @@
         </view>
         <view
           class="an-sheet-close"
-          catchtouchstart="noop"
           bindtap="onCloseFactionDetail"
           hover-class="an-close-hover"
           aria-role="button"

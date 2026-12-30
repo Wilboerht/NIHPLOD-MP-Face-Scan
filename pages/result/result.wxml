@@ -1135,7 +1135,7 @@
       >
         <view class="rs-sheet-head-row">
           <view class="rs-sheet-title">哪里不准？</view>
-          <view wx:if="{{!reasonSubmitting}}" class="rs-sheet-close" catchtouchstart="noop" bindtap="onReasonCancel" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+          <view wx:if="{{!reasonSubmitting}}" class="rs-sheet-close" bindtap="onReasonCancel" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
             <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
           </view>
         </view>
@@ -1193,7 +1193,7 @@
       >
         <view class="rs-sheet-head-row">
           <view class="rs-sheet-title">肌智派送好礼</view>
-          <view class="rs-sheet-close" catchtouchstart="noop" bindtap="onCloseGift" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+          <view class="rs-sheet-close" bindtap="onCloseGift" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
             <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
           </view>
         </view>
@@ -1245,7 +1245,7 @@
       >
         <view class="rs-sheet-head-row">
           <view class="rs-sheet-title">测前信息准确性提示</view>
-          <view class="rs-sheet-close" catchtouchstart="noop" bindtap="onGenderMismatchContinue" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+          <view class="rs-sheet-close" bindtap="onGenderMismatchContinue" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
             <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
           </view>
         </view>
@@ -1294,7 +1294,7 @@
       >
         <view class="rs-sheet-head-row">
           <view class="rs-sheet-title">重新测试</view>
-          <view class="rs-sheet-close" catchtouchstart="noop" bindtap="onRetestCancel" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
+          <view class="rs-sheet-close" bindtap="onRetestCancel" hover-class="rs-close-hover" aria-role="button" aria-label="关闭">
             <image class="rs-sheet-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
           </view>
         </view>

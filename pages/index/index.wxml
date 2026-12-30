@@ -129,7 +129,6 @@
         <view class="gift-title">肌智派送好礼</view>
         <view
           class="gift-close"
-          catchtouchstart="noop"
           bindtap="onGiftClose"
           hover-class="gift-close-hover"
           aria-role="button"
