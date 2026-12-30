@@ -1,6 +1,9 @@
 {
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#F4F1E7",
   "usingComponents": {
     "ui-dialog": "/components/ui-dialog/ui-dialog"
   }

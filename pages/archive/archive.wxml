@@ -336,15 +336,35 @@
     <text>正在读取该日期记录...</text>
   </view>
   <view class="checkin-form {{saving || dateLoading ? 'checkin-form-busy' : ''}}">
-    <view class="sheet-row">
-      <text class="sheet-label">日期</text>
+    <view class="checkin-context">
       <picker mode="date" value="{{formDate}}" start="{{minDate}}" end="{{todayStr}}" bindchange="onFormDateChange">
-        <view class="sheet-date">{{formDateLabel}}</view>
+        <view class="checkin-date-pill">
+          <image class="checkin-date-icon" src="{{assetBase}}/mp-assets/icons/calendar-check-bronze.png" mode="aspectFit" />
+          <text>{{formDateLabel}}</text>
+          <image class="checkin-date-arrow" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
+        </view>
       </picker>
+      <view
+        wx:if="{{formIsEdit}}"
+        class="checkin-delete-link {{saving || dateLoading ? 'sheet-delete-disabled' : ''}}"
+        bindtap="onFormDelete"
+        hover-class="{{saving || dateLoading ? 'none' : 'ar-hover'}}"
+        aria-role="button"
+        aria-disabled="{{saving || dateLoading}}"
+      >删除这天的记录</view>
+      <view wx:else class="checkin-context-reward {{formIsBackfill ? 'checkin-context-reward-muted' : ''}}">
+        {{formIsBackfill ? '补打卡不发放积分' : (formReward > 0 ? '完成打卡可得 +' + formReward + ' 积分' : '记录今日肌肤状态')}}
+      </view>
     </view>
+    <view wx:if="{{formIsEdit}}" class="checkin-context-meta">编辑已有记录，不重复发放积分</view>
 
-    <view class="checkin-field">
-      <view class="sheet-label">肌肤状态</view>
+    <view class="checkin-field checkin-state-field">
+      <view class="checkin-group-head">
+        <view class="checkin-group-heading">
+          <text class="checkin-group-title">肌肤状态</text>
+          <text class="checkin-required">必选</text>
+        </view>
+      </view>
       <view class="checkin-state-grid" aria-role="radiogroup" aria-label="肌肤状态">
         <view
           wx:for="{{stateOptions}}"
@@ -366,86 +386,84 @@
       </view>
     </view>
 
-    <view class="checkin-field">
-      <view class="checkin-group-head">
-        <text class="checkin-group-title">肌肤表现</text>
-        <view class="checkin-group-tools">
-          <text wx:if="{{formTags.length}}" class="checkin-tag-clear" bindtap="onClearFormTags" hover-class="ar-hover" aria-role="button">清空</text>
-          <text class="form-tag-count">已选 {{formTags.length}}/5</text>
+    <view class="checkin-extras-panel {{extrasExpanded ? 'checkin-extras-panel-open' : ''}}">
+      <view
+        class="checkin-extras-toggle"
+        bindtap="onToggleCheckinExtras"
+        hover-class="ar-hover"
+        aria-role="button"
+        aria-expanded="{{extrasExpanded}}"
+      >
+        <view class="checkin-extras-toggle-main">
+          <text class="checkin-extras-toggle-title">补充记录</text>
+          <text class="checkin-extras-toggle-note">选填</text>
+        </view>
+        <view class="checkin-extras-toggle-side">
+          <text wx:if="{{formTags.length || formNote}}" class="checkin-extras-summary">{{formTags.length ? '已选 ' + formTags.length + '/5' : ''}}{{formTags.length && formNote ? ' · ' : ''}}{{formNote ? '已填备注' : ''}}</text>
+          <image class="checkin-extras-arrow" src="{{assetBase}}/mp-assets/icons/chevron-down.png" mode="aspectFit" />
         </view>
       </view>
-      <view class="checkin-tags">
-        <view
-          wx:for="{{skinTagOptions}}"
-          wx:key="value"
-          class="checkin-tag {{item.selected ? 'checkin-tag-on' : ''}}"
-          data-tag="{{item.value}}"
-          bindtap="onFormTagTap"
-          aria-role="checkbox"
-          aria-checked="{{item.selected}}"
-        >
-          <image
-            wx:if="{{item.selected}}"
-            class="checkin-tag-check"
-            src="{{assetBase}}/mp-assets/icons/check-charcoal.png"
-            mode="aspectFit"
+
+      <view wx:if="{{extrasExpanded}}" class="checkin-extras-body">
+        <view class="checkin-extras-toolbar">
+          <text class="checkin-extras-hint">标签最多选 5 个</text>
+          <text wx:if="{{formTags.length}}" class="checkin-extras-clear" catchtap="onClearFormTags" hover-class="ar-hover" aria-role="button">清空已选</text>
+        </view>
+
+        <view class="checkin-extras-section">
+          <view class="checkin-extras-section-title">肌肤表现</view>
+          <view class="checkin-tags">
+            <view
+              wx:for="{{skinTagOptions}}"
+              wx:key="value"
+              class="checkin-tag {{item.selected ? 'checkin-tag-on' : ''}}"
+              data-tag="{{item.value}}"
+              bindtap="onFormTagTap"
+              aria-role="checkbox"
+              aria-checked="{{item.selected}}"
+            >{{item.label}}</view>
+          </view>
+        </view>
+
+        <view class="checkin-extras-section">
+          <view class="checkin-extras-section-title">今日情况</view>
+          <view class="checkin-tags">
+            <view
+              wx:for="{{situationTagOptions}}"
+              wx:key="value"
+              class="checkin-tag {{item.selected ? 'checkin-tag-on' : ''}}"
+              data-tag="{{item.value}}"
+              bindtap="onFormTagTap"
+              aria-role="checkbox"
+              aria-checked="{{item.selected}}"
+            >{{item.label}}</view>
+          </view>
+        </view>
+
+        <view class="checkin-extras-section">
+          <view class="checkin-extras-section-head">
+            <text class="checkin-extras-section-title">备注</text>
+            <text class="checkin-extras-count">{{formNote.length}}/200</text>
+          </view>
+          <textarea
+            class="checkin-extras-note"
+            value="{{formNote}}"
+            maxlength="200"
+            placeholder="记录今天的护肤或肌肤变化…"
+            placeholder-class="checkin-extras-note-ph"
+            bindinput="onFormNote"
           />
-          <text>{{item.label}}</text>
         </view>
       </view>
     </view>
-
-    <view class="checkin-field">
-      <view class="checkin-group-head">
-        <text class="checkin-group-title">今日情况</text>
-      </view>
-      <view class="checkin-tags">
-        <view
-          wx:for="{{situationTagOptions}}"
-          wx:key="value"
-          class="checkin-tag {{item.selected ? 'checkin-tag-on' : ''}}"
-          data-tag="{{item.value}}"
-          bindtap="onFormTagTap"
-          aria-role="checkbox"
-          aria-checked="{{item.selected}}"
-        >
-          <image
-            wx:if="{{item.selected}}"
-            class="checkin-tag-check"
-            src="{{assetBase}}/mp-assets/icons/check-charcoal.png"
-            mode="aspectFit"
-          />
-          <text>{{item.label}}</text>
-        </view>
-      </view>
-    </view>
-
-    <view class="checkin-field">
-      <view class="checkin-note-head">
-        <text class="checkin-group-title">备注（选填）</text>
-        <text class="form-tag-count">{{formNote.length}}/200</text>
-      </view>
-      <textarea
-        class="sheet-note"
-        value="{{formNote}}"
-        maxlength="200"
-        placeholder="记录今天的护肤或肌肤变化…"
-        placeholder-class="sheet-note-ph"
-        bindinput="onFormNote"
-      />
-    </view>
-
-    <view class="sheet-delete {{saving || dateLoading ? 'sheet-delete-disabled' : ''}}" wx:if="{{formIsEdit}}" bindtap="onFormDelete" hover-class="{{saving || dateLoading ? 'none' : 'ar-hover'}}" aria-role="button" aria-disabled="{{saving || dateLoading}}">删除这天的记录</view>
   </view>
   <view slot="footer" class="checkin-actions">
     <button class="checkin-submit" loading="{{saving}}" disabled="{{saving || dateLoading}}" bindtap="onFormSave" hover-class="ar-hover">
-      <text>{{saving ? (savingAction === 'delete' ? '删除中...' : '保存中...') : (dateLoading ? '读取中...' : (formIsEdit ? '保存修改' : '完成打卡'))}}</text>
-      <view wx:if="{{!saving && !dateLoading && !formIsEdit && formReward > 0}}" class="checkin-submit-reward">
+      <text>{{saving ? (savingAction === 'delete' ? '删除中...' : '保存中...') : (dateLoading ? '读取中...' : (formIsEdit ? '保存修改' : (formIsBackfill ? '完成补卡' : '完成打卡')))}}</text>
+      <view wx:if="{{!saving && !dateLoading && !formIsEdit && !formIsBackfill && formReward > 0}}" class="checkin-submit-reward">
         <text class="checkin-submit-coin" aria-hidden="true"></text>
         <text>+{{formReward}} 积分</text>
       </view>
     </button>
-    <view wx:if="{{formIsEdit}}" class="checkin-points-hint">编辑已有记录不重复发放积分</view>
-    <view wx:elif="{{formIsBackfill}}" class="checkin-points-hint">补打卡不发放积分</view>
   </view>
 </ui-sheet>

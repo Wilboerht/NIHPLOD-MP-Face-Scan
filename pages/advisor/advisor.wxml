@@ -424,34 +424,40 @@
           </block>
         </view>
       </view>
-      <view class="composer-inner">
+      <view class="composer-inner {{inputFocused ? 'is-focused' : ''}}">
         <view
           class="image-btn {{sending || consentRequired || choosingImage || (pendingImage && pendingImage.uploading) ? 'disabled' : ''}}"
           bindtap="onChooseImage"
-          hover-class="{{sending || consentRequired || choosingImage || (pendingImage && pendingImage.uploading) ? 'none' : 'tap-hover'}}"
+          hover-class="{{sending || consentRequired || choosingImage || (pendingImage && pendingImage.uploading) ? 'none' : 'composer-image-hover'}}"
+          hover-stay-time="60"
           aria-role="button"
           aria-disabled="{{sending || consentRequired || choosingImage || (pendingImage && pendingImage.uploading)}}"
           aria-label="发送图片"
         >
           <image class="image-btn-icon" src="{{assetBase}}/mp-assets/icons/plus-ink.png" mode="aspectFit" />
         </view>
-        <textarea
-          class="composer-input"
-          value="{{input}}"
-          placeholder="{{status === 'HUMAN_REQUESTED' ? '描述您的问题或发送图片，等待人工顾问接入' : status === 'HUMAN_ACTIVE' ? '描述您的问题，或发送图片给人工顾问' : '说说您的肤质、诉求或问题'}}"
-          maxlength="4000"
-          auto-height
-          adjust-position
-          placeholder-style="color: rgba(79, 107, 122, 0.5);"
-          cursor-spacing="20"
-          bindinput="onInput"
-          bindlinechange="onInputLineChange"
-          confirm-type="send"
-          bindconfirm="onSend"
-        />
+        <view class="composer-field">
+          <textarea
+            class="composer-input"
+            value="{{input}}"
+            placeholder="{{status === 'HUMAN_REQUESTED' ? '描述问题，等待人工接入' : status === 'HUMAN_ACTIVE' ? '描述问题或发图给人工顾问' : '说说您的肤质、诉求或问题'}}"
+            maxlength="4000"
+            auto-height
+            adjust-position
+            placeholder-style="color: rgba(79, 107, 122, 0.52);"
+            cursor-spacing="20"
+            bindinput="onInput"
+            bindfocus="onInputFocus"
+            bindblur="onInputBlur"
+            bindlinechange="onInputLineChange"
+            confirm-type="send"
+            bindconfirm="onSend"
+          />
+        </view>
         <button
           class="send-btn"
           bindtap="onSend"
+          hover-class="composer-send-hover"
           disabled="{{sending || (!input && !pendingImage) || (pendingImage && (pendingImage.uploading || pendingImage.error))}}"
         >
           {{sending ? '回复中' : '发送'}}

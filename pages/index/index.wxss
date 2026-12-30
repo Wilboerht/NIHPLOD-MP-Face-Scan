@@ -597,18 +597,6 @@
   padding-top: 0;
 }
 
-.consent-hero {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 14px;
-}
-
-.consent-hero-icon {
-  width: 40px;
-  height: 40px;
-  opacity: 0.9;
-}
-
 .consent-card {
   display: flex;
   align-items: flex-start;
@@ -782,6 +770,10 @@
 }
 
 .consent-screen-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100%;
   padding: 6px 24px 24px;
   box-sizing: border-box;
 }
@@ -796,15 +788,19 @@
 }
 
 .consent-screen-content .consent-hero {
-  margin: 4px 0 18px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: 0 0 12px;
 }
 
 .consent-screen-content .consent-hero-icon {
-  width: 44px;
-  height: 44px;
+  width: 88px;
+  height: 54px;
 }
 
 .consent-screen-content .consent-card {
+  flex-shrink: 0;
   margin-bottom: 12px;
 }
 

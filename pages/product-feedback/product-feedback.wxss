@@ -373,3 +373,80 @@
 .pf-btn-dim {
   opacity: 0.55;
 }
+
+/* 细节统一优化 */
+.pf-topbar {
+  background-color: #FBF8F1;
+  background: var(--brand-dialog, #FBF8F1);
+  transform: translateZ(0);
+}
+
+.pf-panel {
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  box-sizing: border-box;
+}
+
+.pf-state-empty {
+  min-height: 200px;
+  padding: 32px 20px;
+}
+
+.pf-empty-badge {
+  width: 52px;
+  height: 52px;
+  background: rgba(139, 115, 85, 0.12);
+}
+
+.pf-empty-badge-icon {
+  width: 24px;
+  height: 24px;
+  opacity: 0.7;
+}
+
+.pf-button-primary {
+  gap: 4px;
+  height: 36px;
+  padding: 0 18px;
+  font-size: 12.5px;
+}
+
+.pf-card {
+  border: 1px solid rgba(220, 216, 206, 0.6);
+}
+
+.pf-thumb-empty-icon {
+  opacity: 0.55;
+}
+
+.pf-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pf-label-row .pf-label {
+  margin-bottom: 0;
+}
+
+.pf-label-value {
+  flex-shrink: 0;
+  font-family: var(--font-light);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-btn-spinner {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1.8px solid rgba(23, 62, 85, 0.25);
+  border-top-color: var(--brand-charcoal);
+  border-radius: 50%;
+  box-sizing: border-box;
+  animation: pf-spin 0.9s linear infinite;
+}

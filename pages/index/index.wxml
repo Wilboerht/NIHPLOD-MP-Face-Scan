@@ -195,11 +195,11 @@
 
   <scroll-view scroll-y class="consent-screen-scroll" enhanced show-scrollbar="{{false}}">
     <view class="consent-screen-content">
-      <view class="consent-screen-sub">面部照片与问卷仅用于本次 AI 测肤分析</view>
-
       <view class="consent-hero">
-        <image class="consent-hero-icon" src="{{assetBase}}/mp-assets/icons/shield-check-bronze.png" mode="aspectFit" />
+        <image class="consent-hero-icon" src="{{assetBase}}/images/jzp-eyebrow.png" mode="aspectFit" aria-label="肌智派" />
       </view>
+
+      <view class="consent-screen-sub">面部照片与问卷仅用于本次 AI 测肤分析</view>
 
       <view class="consent-card" bindtap="onToggleConsentTerms" aria-role="checkbox" aria-checked="{{consentTerms}}">
         <view class="consent-check {{consentTerms ? 'consent-check-on' : ''}}">

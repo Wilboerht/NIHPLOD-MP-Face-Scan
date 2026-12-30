@@ -48,11 +48,18 @@ definePage({
 
   onLoad: function () {
     var metrics = navMetrics.getNavMetrics();
+    this._unloaded = false;
+    this._loadSeq = 0;
     this.setData({
       statusBarHeight: metrics.statusBarHeight,
       navBarHeight: metrics.navBarHeight,
       contentTop: metrics.headerHeight,
     });
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    this._loadSeq += 1;
   },
 
   onShow: function () {
@@ -64,19 +71,35 @@ definePage({
     this.loadPending();
   },
 
+  onPullDownRefresh: function () {
+    if (!auth.isLoggedIn()) {
+      wx.stopPullDownRefresh();
+      return;
+    }
+    this.loadPending({ silent: this.data.items.length > 0 }).then(function () {
+      wx.stopPullDownRefresh();
+    }, function () {
+      wx.stopPullDownRefresh();
+    });
+  },
+
   onGoLogin: function () {
     wx.navigateTo({ url: '/pages/login/login' });
   },
 
-  loadPending: function () {
+  loadPending: function (options) {
     var self = this;
-    self.setData({ loading: true, loadError: '' });
-    request({
+    var silent = !!(options && options.silent) && self.data.items.length > 0;
+    var seq = ++self._loadSeq;
+    if (!silent) self.setData({ loading: true, loadError: '' });
+    else self.setData({ loadError: '' });
+    return request({
       base: 'advisory',
       url: '/api/user/product-feedback/pending',
       method: 'GET',
       showError: false,
     }).then(function (res) {
+      if (self._unloaded || seq !== self._loadSeq) return;
       var items = (res && res.items) || [];
       self.setData({
         loading: false,
@@ -89,6 +112,12 @@ definePage({
         }),
       });
     }).catch(function (err) {
+      if (self._unloaded || seq !== self._loadSeq) return;
+      if (silent) {
+        self.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，请稍后重试', icon: 'none' });
+        return;
+      }
       self.setData({ loading: false, loadError: (err && err.message) || '加载失败，请重试' });
     });
   },

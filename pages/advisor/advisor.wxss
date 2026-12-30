@@ -3311,3 +3311,160 @@
   font-size: 13px;
   color: #C9A86C;
 }
+
+/* 顾问输入区优化：聚焦态、图标按钮与发送按钮层级 */
+.composer {
+  padding: 9px 14px 10px;
+  border-top: 1px solid rgba(220, 216, 206, 0.45);
+  background: rgba(251, 248, 241, 0.98);
+  box-shadow: 0 -6px 18px rgba(23, 62, 85, 0.04);
+  box-sizing: border-box;
+}
+
+.composer-inner {
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.composer .image-btn {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(220, 216, 206, 0.55);
+  background: rgba(244, 241, 231, 0.68);
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.composer .image-btn-icon {
+  width: 19px;
+  height: 19px;
+  opacity: 0.72;
+}
+
+.composer-image-hover {
+  background: rgba(234, 224, 212, 0.85);
+}
+
+.composer .image-btn.disabled {
+  opacity: 0.38;
+}
+
+.composer-input {
+  min-height: 44px;
+  padding: 10px 15px;
+  border: 1px solid rgba(220, 216, 206, 0.55);
+  border-radius: 22px;
+  background: rgba(244, 241, 231, 0.55);
+  box-shadow: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.composer-inner.is-focused .composer-input {
+  border-color: rgba(23, 62, 85, 0.3);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(23, 62, 85, 0.06);
+}
+
+.composer-inner.is-focused .image-btn {
+  border-color: rgba(23, 62, 85, 0.2);
+  background: rgba(251, 248, 241, 0.9);
+}
+
+.composer .send-btn {
+  min-width: 62px;
+  height: 44px;
+  line-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--brand-charcoal);
+  font-family: var(--font-medium);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: #FFFFFF;
+  box-shadow: none;
+  transition: background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.composer .send-btn[disabled] {
+  background: rgba(244, 241, 231, 0.85);
+  color: rgba(79, 107, 122, 0.38);
+  opacity: 1;
+}
+
+.composer-send-hover {
+  opacity: 0.88;
+}
+
+/* 输入区高度/对齐微调：单行 44px 精确对齐，多行按 22px 行高递增 */
+.composer-input {
+  padding: 10px 15px;
+  line-height: 22px;
+}
+
+.composer .send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  min-width: 68px;
+  padding: 0 12px;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+/* 输入框垂直居中修正：外层容器负责描边与 padding，textarea 自身零内边距，避免原生组件基线偏移 */
+.composer-field {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 110px;
+  padding: 10px 15px;
+  display: flex;
+  align-items: center;
+  border: 1px solid rgba(220, 216, 206, 0.55);
+  border-radius: 22px;
+  background: rgba(244, 241, 231, 0.55);
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.composer-inner.is-focused .composer-field {
+  border-color: rgba(23, 62, 85, 0.3);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(23, 62, 85, 0.06);
+}
+
+.composer-field .composer-input,
+.composer-inner.is-focused .composer-field .composer-input {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 22px;
+  max-height: 88px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-regular);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--brand-charcoal);
+  box-sizing: border-box;
+}
+
+/* 兼容旧的直接作用在 .composer-input 上的聚焦样式，避免边框/底色残留 */
+.composer-input {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}

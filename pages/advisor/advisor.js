@@ -474,6 +474,7 @@ definePage({
     copiedMessageId: '',
     showWelcome: false,
     input: '',
+    inputFocused: false,
     sending: false,
     sendingImage: false,
     pendingImage: null,
@@ -670,6 +671,7 @@ definePage({
       messages: [],
       showWelcome: false,
       input: '',
+      inputFocused: false,
       sending: false,
       sendingImage: false,
       pendingImage: null,
@@ -793,6 +795,7 @@ definePage({
       showJumpLatest: false,
       jumpLatestCount: 0,
       pendingImage: null,
+      inputFocused: false,
       sending: false,
       sendingImage: false,
       imageQuota: null,
@@ -1609,6 +1612,16 @@ definePage({
 
   onInput: function (event) {
     this.setData({ input: event.detail.value });
+    this.scheduleMeasureChatView();
+  },
+
+  onInputFocus: function () {
+    this.setData({ inputFocused: true });
+    this.scheduleMeasureChatView();
+  },
+
+  onInputBlur: function () {
+    this.setData({ inputFocused: false });
     this.scheduleMeasureChatView();
   },
 

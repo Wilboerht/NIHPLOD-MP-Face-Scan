@@ -130,74 +130,103 @@
       <block wx:elif="{{view === 'upgrade'}}">
         <view class="mb-sub">
 
-          <view class="mb-upgrade-card">
-            <view class="mb-upgrade-head">
-              <image class="mb-upgrade-crown-img" src="{{assetBase}}/mp-assets/icons/crown-gold.png" mode="aspectFit" />
-              <view class="mb-upgrade-level-row">
-                <text class="mb-upgrade-level">{{levelName}}</text>
+          <view class="mb-upg-hero" style="border-color: {{cardBorder}};">
+            <image class="mb-upg-hero-bg" src="{{cardBg}}" mode="aspectFill" aria-hidden="true" />
+            <view class="mb-upg-hero-veil" aria-hidden="true"></view>
+            <view class="mb-upg-hero-body">
+              <view class="mb-upg-hero-kicker">当前等级</view>
+              <view class="mb-upg-hero-levels">
+                <text class="mb-upg-hero-level">{{levelName}}</text>
                 <block wx:if="{{nextLevel}}">
-                  <text class="mb-upgrade-level-arrow">→</text>
-                  <text class="mb-upgrade-target">{{nextLevel.name}}</text>
+                  <text class="mb-upg-hero-arrow">→</text>
+                  <text class="mb-upg-hero-target">{{nextLevel.name}}</text>
                 </block>
-                <text wx:else class="mb-upgrade-max-tag">最高等级</text>
+                <text wx:else class="mb-upg-hero-max-tag">最高等级</text>
               </view>
-            </view>
 
-            <view class="mb-upgrade-spent">
-              <view wx:if="{{nextLevel}}" class="mb-progress">
-                <view class="mb-progress-head">
-                  <text class="mb-progress-label">升级进度</text>
-                  <text class="mb-progress-percent">{{nextLevel.progress}}%</text>
+              <block wx:if="{{nextLevel}}">
+                <view wx:if="{{upgradeReady}}" class="mb-upg-hero-ready">
+                  <view class="mb-upg-hero-ready-title">已满足升级条件</view>
+                  <view class="mb-upg-hero-ready-desc">等待等级更新，稍后刷新页面即可查看</view>
                 </view>
-                <view
-                  class="mb-progress-track"
-                  aria-role="progressbar"
-                  aria-label="{{levelName}}升级进度 {{nextLevel.progress}}%"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="{{nextLevel.progress}}"
-                >
-                  <view class="mb-progress-fill" style="width: {{nextLevel.progress}}%;"></view>
+                <view wx:else class="mb-upg-hero-focus">
+                  <text class="mb-upg-hero-focus-text">再消费</text>
+                  <text class="mb-upg-hero-focus-amount">¥{{nextLevel.spentNeededText}}</text>
+                  <text class="mb-upg-hero-focus-text">即可升级至 {{nextLevel.name}}</text>
                 </view>
-                <view class="mb-progress-foot">
-                  <text class="mb-spent-inline">累计消费 <text class="mb-spent-amount">¥{{totalSpentText}}</text></text>
-                  <text wx:if="{{upgradeReady}}" class="mb-progress-foot-right">已满足升级条件，等待更新</text>
-                  <text wx:else class="mb-progress-foot-right">再消费 <text class="mb-progress-strong">¥{{nextLevel.spentNeededText}}</text> 即可升级</text>
+
+                <view class="mb-upg-progress">
+                  <view class="mb-upg-progress-head">
+                    <text class="mb-upg-progress-label">升级进度</text>
+                    <text class="mb-upg-progress-percent">{{nextLevel.progress}}%</text>
+                  </view>
+                  <view
+                    class="mb-upg-progress-track"
+                    aria-role="progressbar"
+                    aria-label="{{levelName}}升级进度 {{nextLevel.progress}}%"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="{{nextLevel.progress}}"
+                  >
+                    <view
+                      class="mb-upg-progress-fill {{nextLevel.progress > 0 ? 'mb-upg-progress-fill-min' : ''}}"
+                      style="width: {{nextLevel.progress}}%;"
+                    ></view>
+                  </view>
+                  <view class="mb-upg-progress-scale">
+                    <text class="mb-upg-progress-scale-current">累计消费 ¥{{totalSpentText}}</text>
+                    <text class="mb-upg-progress-scale-target">目标 ¥{{nextLevel.targetText}}</text>
+                  </view>
                 </view>
-              </view>
-              <block wx:else>
-                <view class="mb-progress-foot">
-                  <text class="mb-spent-inline">累计消费 <text class="mb-spent-amount">¥{{totalSpentText}}</text></text>
-                </view>
-                <view class="mb-progress-note">已达最高等级，全渠道消费记录仍可随时补录留存。</view>
               </block>
+
+              <view wx:else class="mb-upg-hero-max">
+                <view class="mb-upg-hero-max-label">累计消费</view>
+                <view class="mb-upg-hero-max-amount">
+                  <text class="mb-upg-hero-max-yen">¥</text>
+                  <text class="mb-upg-hero-max-num">{{totalSpentText}}</text>
+                </view>
+                <view class="mb-upg-hero-max-desc">已达最高等级，全渠道消费记录仍可随时补录留存。</view>
+              </view>
             </view>
           </view>
 
-          <view class="mb-upgrade-actions">
-            <view class="mb-btn-primary" bindtap="onOpenSpentForm" hover-class="mb-hover" aria-role="button">录入消费</view>
-            <view class="mb-btn-plain" bindtap="onOpenSpentHistory" hover-class="mb-hover" aria-role="button">查看录入历史</view>
+          <view class="mb-upg-actions">
+            <view class="mb-upg-btn mb-upg-btn-primary" bindtap="onOpenSpentForm" hover-class="mb-hover" aria-role="button">
+              <image class="mb-upg-btn-icon" src="{{assetBase}}/mp-assets/icons/plus-charcoal.png" mode="aspectFit" aria-hidden="true" />
+              <text>录入消费</text>
+            </view>
+            <view class="mb-upg-btn mb-upg-btn-plain" bindtap="onOpenSpentHistory" hover-class="mb-hover" aria-role="button">
+              <image class="mb-upg-btn-icon" src="{{assetBase}}/mp-assets/icons/clock-bronze.png" mode="aspectFit" aria-hidden="true" />
+              <text>查看录入历史</text>
+            </view>
           </view>
 
-          <view wx:if="{{nextLevel && nextLevelBenefits.length > 0}}" class="mb-upgrade-benefits">
-            <view class="mb-upgrade-benefits-title">升级至 {{nextLevel.name}} 可享</view>
-            <view>
-              <view wx:for="{{nextLevelBenefits}}" wx:for-item="bf" wx:key="title" class="mb-upgrade-benefit">
-                <view class="mb-upgrade-benefit-icon">
-                  <image class="mb-upgrade-benefit-img" src="{{bf.iconUrl}}" mode="aspectFit" />
+          <view wx:if="{{nextLevel && nextLevelBenefits.length > 0}}" class="mb-upg-card mb-upg-benefits">
+            <view class="mb-upg-card-head">
+              <text class="mb-upg-card-title">升级至 {{nextLevel.name}} 可享</text>
+              <view class="mb-upg-link" bindtap="onOpenLevels" hover-class="mb-hover" aria-role="button">
+                <text>权益对比</text>
+                <image class="mb-upg-link-icon" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" aria-hidden="true" />
+              </view>
+            </view>
+            <view class="mb-upg-benefit-list">
+              <view wx:for="{{nextLevelBenefits}}" wx:for-item="bf" wx:key="title" class="mb-upg-benefit">
+                <view class="mb-upg-benefit-icon">
+                  <image class="mb-upg-benefit-img" src="{{bf.iconUrl}}" mode="aspectFit" />
                 </view>
-                <view class="mb-upgrade-benefit-main">
-                  <view class="mb-upgrade-benefit-title">{{bf.title}}</view>
-                  <view wx:if="{{bf.desc}}" class="mb-upgrade-benefit-desc">{{bf.desc}}</view>
+                <view class="mb-upg-benefit-main">
+                  <view class="mb-upg-benefit-title">{{bf.title}}</view>
+                  <view wx:if="{{bf.desc}}" class="mb-upg-benefit-desc">{{bf.desc}}</view>
                 </view>
               </view>
             </view>
           </view>
 
-          <view class="mb-tip">
-            <view class="mb-tip-text">在官方渠道下单，签收后复制订单编号，在会员中心录入消费并提交凭证。</view>
+          <view class="mb-upg-card mb-upg-guide">
+            <view class="mb-upg-guide-text">在官方渠道下单，签收后复制订单编号，在会员中心录入消费并提交凭证。</view>
             <view
-              class="mb-tip-toggle"
+              class="mb-upg-guide-toggle"
               bindtap="onToggleChannelTip"
               hover-class="mb-hover"
               aria-role="button"
@@ -205,13 +234,13 @@
             >
               <text>官方渠道说明</text>
               <image
-                class="mb-tip-toggle-icon {{showChannelTip ? 'mb-tip-toggle-icon-open' : ''}}"
+                class="mb-upg-guide-toggle-icon {{showChannelTip ? 'mb-upg-guide-toggle-icon-open' : ''}}"
                 src="{{assetBase}}/mp-assets/icons/chevron-down.png"
                 mode="aspectFit"
                 aria-hidden="true"
               />
             </view>
-            <view wx:if="{{showChannelTip}}" class="mb-tip-card">{{channelTipText}}</view>
+            <view wx:if="{{showChannelTip}}" class="mb-upg-guide-tip">{{channelTipText}}</view>
           </view>
         </view>
       </block>
@@ -220,147 +249,111 @@
       <block wx:elif="{{view === 'ai'}}">
         <view class="mb-sub">
 
-          <view class="mb-ai-card">
-            <image class="mb-ai-card-bg" src="{{cardBg}}" mode="aspectFill" aria-hidden="true" />
-            <view class="mb-ai-card-veil" aria-hidden="true"></view>
-            <view class="mb-ai-head">
-              <view class="mb-ai-headleft">
-                <view class="mb-ai-headicon">
-                  <image class="mb-ai-headicon-img" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
-                </view>
-                <view class="mb-ai-headinfo">
-                  <view class="mb-ai-title">AI 测肤额度</view>
-                  <view class="mb-ai-sub">当前等级 · {{levelName}}</view>
-                </view>
-              </view>
-              <view class="mb-ai-refresh" bindtap="onRefreshAi" hover-class="{{aiRefreshing ? 'none' : 'mb-hover'}}" aria-role="button" aria-disabled="{{aiRefreshing}}" aria-label="{{aiRefreshing ? '正在刷新测肤额度' : '刷新测肤额度'}}">
-                <image class="mb-ai-refresh-icon {{aiRefreshing ? 'mb-ai-refresh-loading' : ''}}" src="{{assetBase}}/mp-assets/icons/refresh-cw-charcoal.png" mode="aspectFit" />
-                <text>{{aiRefreshing ? '刷新中...' : '刷新'}}</text>
-              </view>
-            </view>
-
-            <view wx:if="{{!ai.usageAvailable}}" class="mb-ai-empty">
-              <text>测肤用量暂时无法获取，可点击刷新重试。</text>
-            </view>
-            <block wx:else>
-              <view class="mb-ai-main">
-                <view wx:if="{{ai.aiUnlimited}}" class="mb-ai-unlimited">不限次</view>
-                <view wx:else class="mb-ai-remaining">
-                  <text class="mb-ai-remaining-num">{{ai.aiRemainingText}}</text>
-                  <text class="mb-ai-remaining-unit">次</text>
-                </view>
-                <view class="mb-ai-note">{{ai.aiUnlimited ? ai.aiUnlimitedNote : ai.aiRemainingNote}}</view>
-              </view>
-
-              <view wx:if="{{ai.aiExhausted}}" class="mb-ai-exhausted">
-                <view class="mb-ai-exhausted-title">{{ai.aiExhaustedTitle}}</view>
-                <view class="mb-ai-exhausted-desc">{{ai.aiExhaustedDesc}}</view>
-              </view>
-            </block>
-          </view>
-
-          <view wx:if="{{ai.usageAvailable}}" class="mb-ai-tiles">
-            <view class="mb-ai-tile mb-ai-tile-warm">
-              <view class="mb-ai-tile-head">
-                <view class="mb-ai-tile-icon">
-                  <image class="mb-ai-tile-icon-img" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
-                </view>
-                <text class="mb-ai-tile-label">今日已用</text>
-              </view>
-                <view class="mb-ai-tile-value">
-                  <text class="mb-ai-tile-num">{{ai.aiTodayUsed}}</text>
-                  <text class="mb-ai-tile-unit">{{ai.aiDailyLimit !== null ? '/ ' + ai.aiDailyLimit + ' 次' : '次'}}</text>
+          <view class="mb-ais-hero" style="border-color: {{cardBorder}};">
+            <image class="mb-ais-hero-bg" src="{{cardBg}}" mode="aspectFill" aria-hidden="true" />
+            <view class="mb-ais-hero-veil" aria-hidden="true"></view>
+            <view class="mb-ais-hero-body">
+              <view class="mb-ais-head">
+                <view class="mb-ais-headinfo">
+                  <view class="mb-ais-title">AI 测肤额度</view>
+                  <view class="mb-ais-sub">当前等级 · {{levelName}}</view>
                 </view>
                 <view
-                  wx:if="{{ai.aiDailyLimit !== null && ai.aiDailyPercent !== null}}"
-                  class="mb-ai-tile-bar"
-                  aria-role="progressbar"
-                  aria-label="今日测肤使用进度"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="{{ai.aiDailyPercent}}"
+                  class="mb-ais-refresh"
+                  bindtap="onRefreshAi"
+                  hover-class="{{aiRefreshing ? 'none' : 'mb-hover'}}"
+                  aria-role="button"
+                  aria-disabled="{{aiRefreshing}}"
+                  aria-label="{{aiRefreshing ? '正在刷新测肤额度' : '刷新测肤额度'}}"
                 >
-                  <view
-                    class="mb-ai-tile-fill {{ai.aiDailyPercent > 0 ? 'mb-ai-tile-fill-min' : ''}} {{ai.aiDailyExhausted || ai.aiDailyPercent >= 100 ? 'mb-ai-tile-fill-warn' : ''}}"
-                    style="width: {{ai.aiDailyPercent}}%;"
-                  ></view>
+                  <image class="mb-ais-refresh-icon {{aiRefreshing ? 'mb-ais-refresh-loading' : ''}}" src="{{assetBase}}/mp-assets/icons/refresh-cw-charcoal.png" mode="aspectFit" aria-hidden="true" />
+                  <text>{{aiRefreshing ? '刷新中...' : '刷新'}}</text>
                 </view>
               </view>
 
-              <view class="mb-ai-tile mb-ai-tile-cool">
-                <view class="mb-ai-tile-head">
-                  <view class="mb-ai-tile-icon">
-                    <image class="mb-ai-tile-icon-img" src="{{assetBase}}/mp-assets/icons/chart-spline-azure.png" mode="aspectFit" />
+              <view wx:if="{{!ai.usageAvailable}}" class="mb-ais-empty">测肤用量暂时无法获取，可点击刷新重试。</view>
+              <block wx:else>
+                <view class="mb-ais-main">
+                  <view class="mb-ais-main-label">{{ai.aiPrimaryLabel}}</view>
+                  <view wx:if="{{ai.aiUnlimited}}" class="mb-ais-unlimited">不限次</view>
+                  <view wx:else class="mb-ais-remaining">
+                    <text class="mb-ais-remaining-num">{{ai.aiRemainingText}}</text>
+                    <text class="mb-ais-remaining-unit">次</text>
                   </view>
-                  <text class="mb-ai-tile-label">累计已用</text>
+                  <view class="mb-ais-note">{{ai.aiUnlimited ? ai.aiUnlimitedNote : ai.aiRemainingNote}}</view>
                 </view>
-                <view class="mb-ai-tile-value">
-                  <text class="mb-ai-tile-num">{{ai.aiTotalUsed}}</text>
-                  <text class="mb-ai-tile-unit">{{ai.aiLifetimeLimit !== null ? '/ ' + ai.aiLifetimeLimit + ' 次' : '次'}}</text>
+
+                <view wx:if="{{ai.aiExhausted}}" class="mb-ais-exhausted">
+                  <view class="mb-ais-exhausted-title">{{ai.aiExhaustedTitle}}</view>
+                  <view class="mb-ais-exhausted-desc">{{ai.aiExhaustedDesc}}</view>
                 </view>
-                <view
-                  wx:if="{{ai.aiLifetimeLimit !== null && ai.aiLifetimePercent !== null}}"
-                  class="mb-ai-tile-bar"
-                  aria-role="progressbar"
-                  aria-label="累计测肤使用进度"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="{{ai.aiLifetimePercent}}"
-                >
-                  <view
-                    class="mb-ai-tile-fill {{ai.aiLifetimePercent > 0 ? 'mb-ai-tile-fill-min' : ''}} {{ai.aiLifetimeExhausted || ai.aiLifetimePercent >= 100 ? 'mb-ai-tile-fill-warn' : ''}}"
-                    style="width: {{ai.aiLifetimePercent}}%;"
-                  ></view>
+
+                <view class="mb-ais-usage">
+                  <view class="mb-ais-usage-item">
+                    <text class="mb-ais-usage-label">今日已用</text>
+                    <view class="mb-ais-usage-value">
+                      <text class="mb-ais-usage-num">{{ai.aiTodayUsed}}</text>
+                      <text class="mb-ais-usage-unit">{{ai.aiDailyLimit !== null ? '/ ' + ai.aiDailyLimit + ' 次' : '次'}}</text>
+                    </view>
+                  </view>
+                  <view class="mb-ais-usage-item">
+                    <text class="mb-ais-usage-label">累计已用</text>
+                    <view class="mb-ais-usage-value">
+                      <text class="mb-ais-usage-num">{{ai.aiTotalUsed}}</text>
+                      <text class="mb-ais-usage-unit">{{ai.aiLifetimeLimit !== null ? '/ ' + ai.aiLifetimeLimit + ' 次' : '次'}}</text>
+                    </view>
+                  </view>
                 </view>
-                <view wx:else class="mb-ai-tile-foot">不限总次数</view>
-              </view>
+              </block>
+            </view>
           </view>
 
-          <view class="mb-ai-tip">拍摄前请正对镜头、摘掉眼镜口罩，保持光线充足</view>
+          <view class="mb-ais-tip">拍摄前请正对镜头、摘掉眼镜口罩，保持光线充足</view>
 
-          <view class="mb-ai-actions">
+          <view class="mb-ais-actions">
             <view
               wx:if="{{!ai.usageAvailable}}"
-              class="mb-ai-cta {{aiRefreshing ? 'mb-ai-cta-disabled' : ''}}"
+              class="mb-ais-cta {{aiRefreshing ? 'mb-ais-cta-disabled' : ''}}"
               bindtap="onRefreshAi"
               hover-class="{{aiRefreshing ? 'none' : 'mb-hover'}}"
               aria-role="button"
               aria-disabled="{{aiRefreshing}}"
             >
-              <image class="mb-ai-cta-icon" src="{{assetBase}}/mp-assets/icons/refresh-cw-charcoal.png" mode="aspectFit" />
+              <image class="mb-ais-cta-icon" src="{{assetBase}}/mp-assets/icons/refresh-cw-charcoal.png" mode="aspectFit" aria-hidden="true" />
               <text>{{aiRefreshing ? '获取中...' : '重新获取额度'}}</text>
             </view>
             <view
               wx:elif="{{ai.aiCanTest}}"
-              class="mb-ai-cta"
+              class="mb-ais-cta"
               bindtap="onStartTest"
               hover-class="mb-hover"
               aria-role="button"
             >
-              <image class="mb-ai-cta-icon" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" />
+              <image class="mb-ais-cta-icon" src="{{assetBase}}/mp-assets/icons/scan-face-charcoal.png" mode="aspectFit" aria-hidden="true" />
               <text>开始 AI 测肤</text>
             </view>
             <view
               wx:elif="{{ai.aiLifetimeExhausted}}"
-              class="mb-ai-cta"
+              class="mb-ais-cta"
               bindtap="onOpenLevels"
               hover-class="mb-hover"
               aria-role="button"
             >
-              <image class="mb-ai-cta-icon" src="{{assetBase}}/mp-assets/icons/crown-gold.png" mode="aspectFit" />
+              <image class="mb-ais-cta-icon mb-ais-cta-icon-gold" src="{{assetBase}}/mp-assets/icons/crown-gold.png" mode="aspectFit" aria-hidden="true" />
               <text>了解会员升级</text>
             </view>
-            <view wx:else class="mb-ai-cta mb-ai-cta-disabled">
+            <view wx:else class="mb-ais-cta mb-ais-cta-disabled">
               <text>{{ai.aiExhausted && ai.aiExhaustedTitle ? ai.aiExhaustedTitle : '今日次数已用完'}}</text>
             </view>
+
             <view
-              class="mb-ai-footnote"
+              class="mb-ais-footnote"
               bindtap="onGoArchive"
               hover-class="mb-hover"
               aria-role="button"
             >
               <text>测肤结果会自动存入护肤档案</text>
-              <image class="mb-ai-footnote-arrow" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" aria-hidden="true" />
+              <image class="mb-ais-footnote-arrow" src="{{assetBase}}/mp-assets/icons/chevron-right.png" mode="aspectFit" aria-hidden="true" />
             </view>
           </view>
         </view>
@@ -370,52 +363,58 @@
       <block wx:elif="{{view === 'levels'}}">
         <view class="mb-sub">
 
-          <view class="mb-levels-summary">
-            <text class="mb-levels-note">按官方店铺累计消费实时判定，可升可降。</text>
-            <view class="mb-levels-total">当前累计消费 <text class="mb-levels-total-num">¥{{totalSpentText}}</text></view>
+          <view class="mb-lev-summary">
+            <view class="mb-lev-summary-row">
+              <text class="mb-lev-summary-label">当前累计消费</text>
+              <text class="mb-lev-summary-num">¥{{totalSpentText}}</text>
+            </view>
+            <view class="mb-lev-summary-note">按官方店铺累计消费实时判定，可升可降。</view>
           </view>
 
-          <view class="mb-levels">
+          <view class="mb-lev-list">
             <view
               wx:for="{{levels}}"
               wx:key="level"
-              class="mb-level"
+              class="mb-lev {{item.isCurrent ? 'mb-lev-current' : ''}} {{item.isLocked ? 'mb-lev-locked' : ''}}"
               style="background: {{item.surface}}; border-color: {{item.border}};"
             >
               <view
-                class="mb-level-head"
+                class="mb-lev-head"
                 data-level="{{item.level}}"
                 bindtap="onToggleLevel"
-                hover-class="mb-level-head-hover"
+                hover-class="mb-lev-head-hover"
                 aria-role="button"
                 aria-expanded="{{item.expanded}}"
               >
-                <view class="mb-level-main">
-                  <view class="mb-level-name-row">
-                    <text class="mb-level-name">{{item.name}}</text>
-                    <view wx:if="{{item.isCurrent}}" class="mb-level-badge mb-level-badge-current">当前等级</view>
-                    <view wx:elif="{{item.isUnlocked}}" class="mb-level-badge">已达成</view>
+                <view class="mb-lev-main">
+                  <view class="mb-lev-name-row">
+                    <text class="mb-lev-name">{{item.name}}</text>
+                    <text wx:if="{{item.isCurrent}}" class="mb-lev-badge mb-lev-badge-current">当前等级</text>
+                    <text wx:elif="{{item.isUnlocked}}" class="mb-lev-badge">已达成</text>
                   </view>
-                  <view class="mb-level-range">{{item.rangeText}}{{item.progressText ? ' · ' + item.progressText : ''}}</view>
+                  <view class="mb-lev-range">
+                    <text>{{item.rangeText}}</text>
+                    <text wx:if="{{item.progressText}}" class="mb-lev-gap"> · {{item.progressText}}</text>
+                  </view>
                 </view>
                 <image
-                  class="mb-level-chevron {{item.expanded ? 'mb-level-chevron-open' : ''}}"
+                  class="mb-lev-chevron {{item.expanded ? 'mb-lev-chevron-open' : ''}}"
                   src="{{assetBase}}/mp-assets/icons/chevron-down.png"
                   mode="aspectFit"
                   aria-hidden="true"
                 />
               </view>
 
-              <view wx:if="{{item.expanded}}" class="mb-level-body">
-                <view wx:if="{{item.benefits.length === 0}}" class="mb-level-empty">暂无权益信息</view>
-                <view wx:else class="mb-level-benefits">
-                  <view wx:for="{{item.benefits}}" wx:for-item="bf" wx:key="title" class="mb-level-benefit">
-                    <view class="mb-level-benefit-icon">
-                      <image class="mb-level-benefit-img" src="{{bf.iconUrl}}" mode="aspectFit" />
+              <view wx:if="{{item.expanded}}" class="mb-lev-body">
+                <view wx:if="{{item.benefits.length === 0}}" class="mb-lev-empty">暂无权益信息</view>
+                <view wx:else class="mb-lev-benefits">
+                  <view wx:for="{{item.benefits}}" wx:for-item="bf" wx:key="title" class="mb-lev-benefit">
+                    <view class="mb-lev-benefit-icon">
+                      <image class="mb-lev-benefit-img" src="{{bf.iconUrl}}" mode="aspectFit" />
                     </view>
-                    <view class="mb-level-benefit-main">
-                      <view class="mb-level-benefit-title">{{bf.title}}</view>
-                      <view wx:if="{{bf.desc}}" class="mb-level-benefit-desc">{{bf.desc}}</view>
+                    <view class="mb-lev-benefit-main">
+                      <view class="mb-lev-benefit-title">{{bf.title}}</view>
+                      <view wx:if="{{bf.desc}}" class="mb-lev-benefit-desc">{{bf.desc}}</view>
                     </view>
                   </view>
                 </view>

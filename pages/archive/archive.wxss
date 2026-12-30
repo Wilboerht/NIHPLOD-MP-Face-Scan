@@ -3226,6 +3226,273 @@ page {
   color: var(--brand-ink-soft);
 }
 
+/* ================= 打卡抽屉 ================= */
+.checkin-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(220, 216, 206, 0.5);
+}
+
+.checkin-date-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--brand-selected);
+  box-sizing: border-box;
+  font-family: var(--font-medium);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--brand-charcoal);
+}
+
+.checkin-date-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.checkin-date-arrow {
+  width: 12px;
+  height: 12px;
+  opacity: 0.55;
+}
+
+.checkin-context-reward {
+  min-width: 0;
+  text-align: right;
+  font-family: var(--font-light);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--brand-bronze-dark);
+}
+
+.checkin-context-reward-muted {
+  color: var(--brand-ink-soft);
+}
+
+.checkin-context-meta {
+  margin-top: 8px;
+  font-family: var(--font-light);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+}
+
+.checkin-delete-link {
+  flex-shrink: 0;
+  font-family: var(--font-regular);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--brand-danger);
+}
+
+.checkin-state-field {
+  margin-top: 16px;
+}
+
+.checkin-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.checkin-required {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(139, 115, 85, 0.1);
+  box-sizing: border-box;
+  font-family: var(--font-light);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--brand-bronze-dark);
+}
+
+.checkin-extras-panel {
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  border-radius: 18px;
+  background: rgba(251, 248, 241, 0.55);
+  box-sizing: border-box;
+}
+
+.checkin-extras-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+
+.checkin-extras-panel-open .checkin-extras-toggle {
+  border-bottom: 1px solid rgba(220, 216, 206, 0.5);
+}
+
+.checkin-extras-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 14px 14px;
+  box-sizing: border-box;
+}
+
+.checkin-extras-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -2px;
+}
+
+.checkin-extras-hint {
+  font-family: var(--font-light);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+}
+
+.checkin-extras-clear {
+  flex-shrink: 0;
+  font-family: var(--font-regular);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--brand-bronze-dark);
+}
+
+.checkin-extras-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.checkin-extras-section + .checkin-extras-section {
+  padding-top: 12px;
+  border-top: 1px solid rgba(220, 216, 206, 0.45);
+}
+
+.checkin-extras-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.checkin-extras-section-title {
+  font-family: var(--font-medium);
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--brand-charcoal);
+}
+
+.checkin-extras-count {
+  font-family: var(--font-light);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.checkin-extras-body .checkin-tags {
+  gap: 8px;
+}
+
+.checkin-extras-body .checkin-tag {
+  height: 32px;
+  padding: 0 13px;
+  gap: 0;
+  font-family: var(--font-regular);
+  font-size: 12px;
+}
+
+.checkin-extras-body .checkin-tag-on {
+  border-color: rgba(139, 115, 85, 0.28);
+  background: var(--brand-selected);
+  font-family: var(--font-medium);
+  color: var(--brand-charcoal);
+}
+
+.checkin-extras-note {
+  width: 100%;
+  height: 84px;
+  padding: 10px 12px;
+  border: 1px solid rgba(220, 216, 206, 0.6);
+  border-radius: 14px;
+  background: rgba(245, 240, 231, 0.45);
+  box-sizing: border-box;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--brand-charcoal);
+}
+
+.checkin-extras-note-ph {
+  font-family: var(--font-light);
+  color: rgba(79, 107, 122, 0.55);
+}
+
+.checkin-extras-toggle-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.checkin-extras-toggle-title {
+  font-family: var(--font-regular);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--brand-charcoal);
+}
+
+.checkin-extras-toggle-note {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(234, 224, 212, 0.8);
+  font-family: var(--font-light);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--brand-ink-soft);
+}
+
+.checkin-extras-toggle-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.checkin-extras-summary {
+  font-family: var(--font-light);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--brand-bronze-dark);
+  white-space: nowrap;
+}
+
+.checkin-extras-arrow {
+  width: 14px;
+  height: 14px;
+  opacity: 0.55;
+  transition: transform 0.2s ease;
+}
+
+.checkin-extras-panel-open .checkin-extras-arrow {
+  transform: rotate(180deg);
+}
+
 /* ================= 测肤记录 ================= */
 .ar-tests-toolbar {
   display: flex;

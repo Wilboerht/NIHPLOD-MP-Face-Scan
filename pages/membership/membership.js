@@ -136,7 +136,7 @@ function buildAiState(data, currentLevelName) {
   state.aiDailyLimitText = dailyLimit !== null ? '每日 ' + dailyLimit + ' 次' : '';
   state.aiLifetimeLimitText = lifetimeLimit !== null ? '累计 ' + lifetimeLimit + ' 次' : '';
   state.aiUnlimitedNote = unlimited
-    ? (dailyLimit !== null ? '不限总次数，每日最多 ' + dailyLimit + ' 次' : '当前等级可享不限次 AI 测肤')
+    ? (dailyLimit !== null ? '每日最多 ' + dailyLimit + ' 次，次日 0 点重置' : '当前等级专享权益')
     : '';
   state.aiRemainingNote = !unlimited
     ? (dailyLimit !== null ? '每日 0 点重置' : '当前可用测肤次数')
@@ -286,15 +286,16 @@ definePage({
       var cardBg = assetBase + (MEMBERSHIP_CARD_BG[levelKey] || MEMBERSHIP_CARD_BG.REGULAR);
       var cardBorder = MEMBERSHIP_CARD_BORDER[levelKey] || MEMBERSHIP_CARD_BORDER.REGULAR;
       var benefits = decorateBenefits(raw.currentLevel.benefits, assetBase);
+      var totalSpent = Number(raw.totalSpent) || 0;
       var nextLevelRaw = raw.nextLevel || null;
       var nextSpentNeeded = nextLevelRaw ? Math.max(0, Number(nextLevelRaw.spentNeeded) || 0) : 0;
       var nextLevel = nextLevelRaw ? {
         name: nextLevelRaw.name || '',
         spentNeeded: nextSpentNeeded,
         spentNeededText: formatNum(nextSpentNeeded),
+        targetText: formatNum(totalSpent + nextSpentNeeded),
         progress: Math.max(0, Math.min(100, Math.round(Number(nextLevelRaw.progress) || 0))),
       } : null;
-      var totalSpent = Number(raw.totalSpent) || 0;
       var pointsRaw = results[1] ? pointsUi.unwrap(results[1]) : {};
       var pointsText = results[1] && pointsRaw && typeof pointsRaw.available === 'number'
         ? pointsUi.formatPoints(pointsRaw.available)

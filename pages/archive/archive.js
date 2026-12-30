@@ -191,6 +191,7 @@ definePage({
     formIsEdit: false,
     formReward: 0,
     formIsBackfill: false,
+    extrasExpanded: false,
     saving: false,
     stateOptions: [],
     skinTagOptions: [],
@@ -1141,6 +1142,7 @@ definePage({
       formIsEdit: !!existing,
       formReward: reward,
       formIsBackfill: dateStr < today,
+      extrasExpanded: !!(existing && (tags.length > 0 || (existing.note || '').trim())),
     });
   },
 
@@ -1199,6 +1201,11 @@ definePage({
       (event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.value) ||
       '';
     if (STATE_META[value]) this.setData({ formState: value });
+  },
+
+  onToggleCheckinExtras: function () {
+    if (this.data.saving || this.data.dateLoading) return;
+    this.setData({ extrasExpanded: !this.data.extrasExpanded });
   },
 
   onFormTagTap: function (e) {

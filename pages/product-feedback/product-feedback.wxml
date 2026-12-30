@@ -15,7 +15,9 @@
     </view>
 
     <view wx:elif="{{notLoggedIn}}" class="pf-panel pf-state">
-      <image class="pf-state-icon" src="{{assetBase}}/mp-assets/icons/star-muted.png" mode="aspectFit" />
+      <view class="pf-empty-badge">
+        <image class="pf-empty-badge-icon" src="{{assetBase}}/mp-assets/icons/star-muted.png" mode="aspectFit" />
+      </view>
       <view class="pf-state-title">登录后填写产品反馈</view>
       <view class="pf-state-text">记录真实使用感受，帮助后续推荐更准确</view>
       <view class="pf-button pf-button-primary" bindtap="onGoLogin" hover-class="pf-button-hover">微信一键登录</view>
@@ -63,7 +65,10 @@
       <view class="pf-dialog-desc">使用 {{selected.daysSince}} 天后的真实感受</view>
 
       <view class="pf-field">
-        <view class="pf-label">整体评分</view>
+        <view class="pf-label-row">
+          <view class="pf-label">整体评分</view>
+          <text class="pf-label-value">{{rating ? rating + ' 星' : '至少选择 1 星'}}</text>
+        </view>
         <view class="pf-stars">
           <view
             wx:for="{{ratingStars}}"
@@ -74,6 +79,7 @@
             hover-class="pf-star-hover"
             aria-role="button"
             aria-label="{{item}} 星"
+            aria-pressed="{{rating === item}}"
           >
             <image
               class="pf-star-icon"
@@ -94,6 +100,8 @@
             data-value="{{item.value}}"
             bindtap="onSkinFeelTap"
             hover-class="pf-chip-hover"
+            aria-role="button"
+            aria-pressed="{{skinFeel === item.value}}"
           >{{item.label}}</view>
         </view>
       </view>
@@ -108,6 +116,8 @@
             data-value="{{item.value}}"
             bindtap="onEffectTap"
             hover-class="pf-chip-hover"
+            aria-role="button"
+            aria-pressed="{{effect === item.value}}"
           >{{item.label}}</view>
         </view>
       </view>
@@ -122,24 +132,33 @@
             data-value="{{item.value}}"
             bindtap="onRepurchaseTap"
             hover-class="pf-chip-hover"
+            aria-role="button"
+            aria-pressed="{{(item.value === 'yes' && repurchase === true) || (item.value === 'no' && repurchase === false)}}"
           >{{item.label}}</view>
         </view>
       </view>
 
       <view class="pf-field">
+        <view class="pf-label-row">
+          <view class="pf-label">补充说明（可选）</view>
+          <text class="pf-label-value">{{note.length}}/200</text>
+        </view>
         <textarea
           class="pf-note"
           value="{{note}}"
           maxlength="200"
           bindinput="onNote"
-          placeholder="补充说明（可选）"
+          placeholder="写下使用后的真实感受"
           placeholder-class="pf-note-placeholder"
         />
       </view>
     </block>
     <view slot="footer" class="dialog-actions dialog-actions-2">
       <view class="dialog-btn dialog-btn-secondary {{submitting ? 'pf-btn-dim' : ''}}" bindtap="closeForm" hover-class="button-hover">取消</view>
-      <view class="dialog-btn dialog-btn-primary {{submitting ? 'pf-btn-dim' : ''}}" bindtap="submit" hover-class="button-hover">{{submitting ? '提交中...' : '提交反馈'}}</view>
+      <view class="dialog-btn dialog-btn-primary {{submitting ? 'pf-btn-dim' : ''}}" bindtap="submit" hover-class="button-hover">
+        <view wx:if="{{submitting}}" class="pf-btn-spinner"></view>
+        <text>{{submitting ? '提交中...' : '提交反馈'}}</text>
+      </view>
     </view>
   </ui-dialog>
 </view>

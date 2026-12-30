@@ -20,10 +20,10 @@ var CALIBRATION = loadCalibration();
 
 var POSE = {
   FRONT_MAX: 0.30,
-  TURN_MIN: 0.14,
+  TURN_MIN: 0.10,
   CHIN_NOSE_MAX: 0.32,
-  CHIN_PITCH_DELTA: 0.14,
-  CHIN_FALLBACK: 0.20,
+  CHIN_PITCH_DELTA: 0.10,
+  CHIN_FALLBACK: 0.22,
   STABLE_FRAMES_FRONT: 3,
   STABLE_FRAMES_SIDE: 2,
   FRAME_INTERVAL_MS: 150,
@@ -31,18 +31,18 @@ var POSE = {
   NO_FACE_MANUAL_DELAY_MS: 1500,
   ELLIPSE_WIDTH_RATIO: 0.65,
   ELLIPSE_HEIGHT_RATIO: 0.70,
-  FACE_MIN_ELLIPSE_RATIO: 0.30,
-  FACE_MIN_ELLIPSE_RATIO_CHIN: 0.28,
+  FACE_MIN_ELLIPSE_RATIO: 0.20,
+  FACE_MIN_ELLIPSE_RATIO_CHIN: 0.18,
   FACE_MAX_ELLIPSE_RATIO: 1.35,
   CENTER_TOLERANCE: 1.10,
   CORNER_TOLERANCE: 1.30,
   LARGE_FACE_RATIO: 0.85,
   MIN_LIGHT_LEVEL: 0.08,
   LIGHT_TOO_BRIGHT: 0.88,
-  MIN_LIGHT_STD: 0.025,
+  MIN_LIGHT_STD: 0.012,
   MIN_SHARPNESS_VARIANCE: 30,
-  EYE_CLOSED_EAR: 0.08,
-  EYE_CLOSED_EAR_CHIN: 0.06,
+  EYE_CLOSED_EAR: 0.04,
+  EYE_CLOSED_STREAK: 3,
 };
 
 var VK_POINTS = {
@@ -184,6 +184,7 @@ definePage({
     this._lastLightAt = 0;
     this._lastBlurAt = 0;
     this._lastMetrics = null;
+    this._eyeClosedFrames = 0;
 
     analytics.track('face_scan_start');
 
@@ -294,6 +295,7 @@ definePage({
     this._sharpness = 0;
     this._sharpnessReady = false;
     this._lastMetrics = null;
+    this._eyeClosedFrames = 0;
     try { wx.removeStorageSync(config.STORAGE_KEYS.FACE_IMAGE_PATH); } catch (e) {}
     try { wx.removeStorageSync(config.STORAGE_KEYS.FACE_IMAGE_SIDE_PATHS); } catch (e) {}
     try { wx.removeStorageSync(config.STORAGE_KEYS.PENDING_ANALYSIS); } catch (e) {}
@@ -727,6 +729,7 @@ definePage({
       this._faceSeen = false;
       this._stableCount = Math.max(0, this._stableCount - 1);
       this._multiFace = false;
+      this._eyeClosedFrames = 0;
       this.updateStatusHint('searching');
       this.syncFaceState('searching', 0);
       return;
@@ -737,6 +740,7 @@ definePage({
     var metrics = this.computeMetrics(faces[0]);
     if (!metrics) {
       this._stableCount = Math.max(0, this._stableCount - 1);
+      this._eyeClosedFrames = 0;
       this.updateStatusHint('searching');
       this.syncFaceState('searching', 0);
       return;
@@ -746,6 +750,12 @@ definePage({
 
     var qualityEnabled = CALIBRATION.QUALITY_GATES !== false;
     var frontGate = qualityEnabled && this.data.mode === 'auto' && step === 'front';
+    if (frontGate && metrics.eyeOpen < POSE.EYE_CLOSED_EAR) {
+      this._eyeClosedFrames += 1;
+    } else {
+      this._eyeClosedFrames = 0;
+    }
+    var eyeClosed = frontGate && this._eyeClosedFrames >= POSE.EYE_CLOSED_STREAK;
     var hintOverride = '';
     if (frontGate) {
       if (this._lightLevel === 'too_dark') hintOverride = '光线太暗，请移至明亮处';
@@ -754,7 +764,7 @@ definePage({
       if (!hintOverride && this._sharpnessReady && this._sharpness < POSE.MIN_SHARPNESS_VARIANCE) {
         hintOverride = '画面模糊，请保持手机稳定';
       }
-      if (!hintOverride && metrics.eyeOpen < POSE.EYE_CLOSED_EAR) {
+      if (!hintOverride && eyeClosed) {
         hintOverride = '请睁开眼睛';
       }
     }
@@ -773,7 +783,7 @@ definePage({
     );
     var blurBlocked = frontGate &&
       this._sharpnessReady && this._sharpness < POSE.MIN_SHARPNESS_VARIANCE;
-    var eyeBlocked = frontGate && metrics.eyeOpen < POSE.EYE_CLOSED_EAR;
+    var eyeBlocked = eyeClosed;
     var framingBlocked = qualityEnabled && this.data.mode === 'auto' && !framing.ok;
     var pose = this.poseOk(step, metrics);
 
@@ -941,6 +951,7 @@ definePage({
     });
     this._stableCount = 0;
     this._multiFace = false;
+    this._eyeClosedFrames = 0;
     this._uiStatus = '';
     this._uiHint = '';
     this._lastFaceStatus = '';
