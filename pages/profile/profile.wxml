@@ -295,14 +295,18 @@
     show="{{showLogoutConfirm}}"
     variant="alert"
     title="退出登录"
+    icon="log-out"
     dismissible="{{true}}"
     footer="{{true}}"
     bind:close="onLogoutCancel"
   >
-    <view class="alert-desc">退出后本地登录态将被清除，历史报告仍保留在账号中。</view>
-    <view slot="footer" class="alert-actions">
-      <view class="alert-btn alert-btn-outline" bindtap="onLogoutCancel" hover-class="alert-btn-hover">取消</view>
-      <view class="alert-btn alert-btn-default" bindtap="onLogoutConfirm" hover-class="alert-btn-hover">退出登录</view>
+    <view class="logout-desc">
+      <view>退出后本地登录态将被清除，</view>
+      <view>测肤记录与会员权益仍保留在账号中。</view>
+    </view>
+    <view slot="footer" class="logout-actions">
+      <view class="logout-btn logout-btn-cancel" bindtap="onLogoutCancel" hover-class="logout-btn-hover">取消</view>
+      <view class="logout-btn logout-btn-confirm" bindtap="onLogoutConfirm" hover-class="logout-btn-hover">退出登录</view>
     </view>
   </ui-dialog>
 </view>

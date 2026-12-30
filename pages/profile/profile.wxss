@@ -767,3 +767,52 @@
   height: 14px;
   opacity: 0.75;
 }
+
+/* 退出登录确认弹窗 */
+.logout-desc {
+  margin: 0 auto;
+  text-align: center;
+  font-family: var(--font-light);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--brand-ink-soft);
+}
+
+.logout-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border-radius: 999px;
+  font-family: var(--font-regular);
+  font-size: 13.5px;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.logout-btn-cancel {
+  border: 1px solid rgba(220, 216, 206, 0.8);
+  background: rgba(251, 248, 241, 0.6);
+  color: var(--brand-charcoal);
+}
+
+.logout-btn-confirm {
+  background: var(--brand-danger-strong);
+  font-family: var(--font-medium);
+  color: #FFFFFF;
+}
+
+.logout-btn-hover {
+  opacity: 0.82;
+}

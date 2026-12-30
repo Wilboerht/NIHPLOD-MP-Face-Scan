@@ -112,61 +112,86 @@
 
 </view>
 
-<ui-sheet
-  show="{{showGiftSheet}}"
-  title="肌智派送好礼"
-  subtitle="完成测肤并分享形象海报，赢取好礼"
-  bind:close="onGiftClose"
->
-  <view class="gift-sheet">
-    <view class="gift-hero">
-      <view class="gift-hero-glow" aria-hidden="true"></view>
-      <image
-        class="gift-hero-img"
-        src="{{assetBase}}/images/gift-package.webp"
-        mode="aspectFit"
-        aria-hidden="true"
-      />
+<view wx:if="{{showGiftSheet}}" class="gift-mask" bindtap="onGiftClose" catchtouchmove="noop">
+  <view
+    class="gift-panel {{giftSheetDragging ? 'gift-panel-dragging' : ''}}"
+    style="transform: translateY({{giftSheetDragY}}px);"
+    catchtap="noop"
+  >
+    <view
+      class="gift-head"
+      bindtouchstart="onGiftSheetTouchStart"
+      catchtouchmove="onGiftSheetTouchMove"
+      bindtouchend="onGiftSheetTouchEnd"
+      bindtouchcancel="onGiftSheetTouchCancel"
+    >
+      <view class="gift-head-row">
+        <view class="gift-title">肌智派送好礼</view>
+        <view
+          class="gift-close"
+          catchtouchstart="noop"
+          bindtap="onGiftClose"
+          hover-class="gift-close-hover"
+          aria-role="button"
+          aria-label="关闭"
+        >
+          <image class="gift-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="gift-subtitle">完成测肤并分享形象海报，赢取好礼</view>
     </view>
+    <view class="gift-body">
+      <view class="gift-sheet">
+        <view class="gift-hero">
+          <view class="gift-hero-glow" aria-hidden="true"></view>
+          <image
+            class="gift-hero-img"
+            src="{{assetBase}}/images/gift-package.webp"
+            mode="aspectFit"
+            aria-hidden="true"
+          />
+        </view>
 
-    <view class="gift-steps">
-      <view class="gift-step">
-        <view class="gift-step-rail" aria-hidden="true"></view>
-        <view class="gift-step-num">01</view>
-        <view class="gift-step-body">
-          <view class="gift-step-title">登录完成测肤</view>
-          <view class="gift-step-desc">获取您的肌智派测肤结果及所属派系形象海报</view>
+        <view class="gift-steps">
+          <view class="gift-step">
+            <view class="gift-step-rail" aria-hidden="true"></view>
+            <view class="gift-step-num">01</view>
+            <view class="gift-step-body">
+              <view class="gift-step-title">登录完成测肤</view>
+              <view class="gift-step-desc">获取您的肌智派测肤结果及所属派系形象海报</view>
+            </view>
+          </view>
+          <view class="gift-step">
+            <view class="gift-step-rail" aria-hidden="true"></view>
+            <view class="gift-step-num">02</view>
+            <view class="gift-step-body">
+              <view class="gift-step-title">分享肌智派形象海报</view>
+              <view class="gift-step-desc">发布海报并 @NIHPLOD</view>
+            </view>
+          </view>
+          <view class="gift-step">
+            <view class="gift-step-num">03</view>
+            <view class="gift-step-body">
+              <view class="gift-step-title">赢取好礼</view>
+              <view class="gift-step-desc">参与活动即可获得抽奖机会</view>
+            </view>
+          </view>
         </view>
-      </view>
-      <view class="gift-step">
-        <view class="gift-step-rail" aria-hidden="true"></view>
-        <view class="gift-step-num">02</view>
-        <view class="gift-step-body">
-          <view class="gift-step-title">分享肌智派形象海报</view>
-          <view class="gift-step-desc">发布海报并 @NIHPLOD</view>
-        </view>
-      </view>
-      <view class="gift-step">
-        <view class="gift-step-num">03</view>
-        <view class="gift-step-body">
-          <view class="gift-step-title">赢取好礼</view>
-          <view class="gift-step-desc">参与活动即可获得抽奖机会</view>
-        </view>
-      </view>
-    </view>
 
-    <view class="gift-cta" bindtap="onGiftStart" hover-class="gift-cta-hover" aria-role="button">
-      <text>开始测肤</text>
-      <image
-        class="gift-cta-arrow"
-        src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png"
-        mode="aspectFit"
-        aria-hidden="true"
-      />
+        <view class="gift-cta" bindtap="onGiftStart" hover-class="gift-cta-hover" aria-role="button">
+          <text>开始测肤</text>
+          <image
+            class="gift-cta-arrow"
+            src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png"
+            mode="aspectFit"
+            aria-hidden="true"
+          />
+        </view>
+        <view class="gift-note">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
+      </view>
     </view>
-    <view class="gift-note">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
   </view>
-</ui-sheet>
+</view>
 
 <view wx:if="{{showConsentSheet}}" class="consent-screen">
   <view class="consent-screen-top" style="padding-top: {{statusBarHeight}}px;">

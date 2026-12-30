@@ -444,11 +444,13 @@ definePage({
 
   onLogoutTap: function () {
     if (this._loggingOut) return;
+    if (wx.hideTabBar) wx.hideTabBar({ animation: false, fail: function () {} });
     this.setData({ showLogoutConfirm: true });
   },
 
   onLogoutCancel: function () {
     if (this._loggingOut) return;
+    if (wx.showTabBar) wx.showTabBar({ animation: false, fail: function () {} });
     this.setData({ showLogoutConfirm: false });
   },
 
@@ -472,6 +474,7 @@ definePage({
         url: '/pages/index/index',
         fail: function () {
           self._loggingOut = false;
+          if (wx.showTabBar) wx.showTabBar({ animation: false, fail: function () {} });
           wx.showToast({ title: '返回首页失败，请重试', icon: 'none' });
         },
       });

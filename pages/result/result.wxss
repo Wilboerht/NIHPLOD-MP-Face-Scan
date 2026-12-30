@@ -3695,7 +3695,6 @@
 }
 
 .rs-sheet-body {
-  max-height: 60vh;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -3802,8 +3801,20 @@
 
 .rs-gift-img {
   position: relative;
+  width: 114.49px;
   height: 96px;
-  width: auto;
+}
+
+@media (min-width: 640px) {
+  .rs-gift-glow {
+    width: 176px;
+    height: 112px;
+  }
+
+  .rs-gift-img {
+    width: 133.57px;
+    height: 112px;
+  }
 }
 
 .rs-gift-steps {

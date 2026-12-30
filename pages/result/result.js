@@ -1750,8 +1750,7 @@ definePage({
 
   onGiftStart: function () {
     this.setData({ showGift: false });
-    // 与会员中心/派系页「开始测肤」一致：回首页后自动触发开始测肤流程（含隐私/订阅/次数校验）
-    try { wx.setStorageSync('mp_home_autostart', '1'); } catch (e) {}
+    // 与 H5 结果页 GiftModal 一致：CTA 跳转首页（不自动开始测肤）
     wx.reLaunch({
       url: '/pages/index/index',
       fail: function () {

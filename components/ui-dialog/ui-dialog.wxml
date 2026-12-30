@@ -6,7 +6,10 @@
 >
   <view wx:if="{{variant === 'alert'}}" class="ud-alert" catchtap="noop">
     <view class="ud-alert-head">
-      <view class="ud-alert-title">{{title}}</view>
+      <view wx:if="{{icon}}" class="ud-alert-icon">
+        <image class="ud-alert-icon-img" src="{{assetBase}}/mp-assets/icons/{{icon}}.png" mode="aspectFit" />
+      </view>
+      <view wx:if="{{title}}" class="ud-alert-title">{{title}}</view>
     </view>
     <view class="ud-alert-body">
       <slot></slot>
