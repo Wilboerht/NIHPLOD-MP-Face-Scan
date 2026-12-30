@@ -3777,8 +3777,19 @@
 }
 
 /* ---------------- 送好礼活动弹层 ---------------- */
+.rs-gift-head {
+  flex-shrink: 0;
+}
+
 .rs-gift-body {
+  flex: 0 0 auto;
+  height: auto;
   padding: 14px 24px calc(24px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.rs-gift-sheet {
+  width: 100%;
 }
 
 .rs-gift-media {

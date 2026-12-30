@@ -452,7 +452,7 @@
         </view>
       </view>
 
-      <view class="ap-drawer-body">
+      <scroll-view scroll-y class="ap-drawer-body" enhanced show-scrollbar="{{false}}">
         <view class="ap-pd-media">
           <swiper
             wx:if="{{detailProduct.galleryImages.length > 1}}"
@@ -547,7 +547,7 @@
             </view>
           </view>
         </view>
-      </view>
+      </scroll-view>
     </view>
   </view>
 </view>

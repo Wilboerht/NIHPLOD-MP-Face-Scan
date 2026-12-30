@@ -1281,17 +1281,16 @@
 
 .pt-gd-body {
   flex: 1;
+  height: 0;
   min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 20px 24px 16px;
-  box-sizing: border-box;
 }
 
 .pt-gd-content {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: 20px 24px 16px;
+  box-sizing: border-box;
 }
 
 .pt-gd-media {

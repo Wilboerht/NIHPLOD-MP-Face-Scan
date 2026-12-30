@@ -1027,6 +1027,7 @@ definePage({
     personaKey: 'guardian',
     showGift: false,
     giftSteps: GIFT_STEPS,
+    giftSheetBodyHeight: 0,
     sheetDragY: 0,
     sheetDragging: false,
     stubOrigin: '403px 0px',
@@ -1741,15 +1742,29 @@ definePage({
   },
 
   onGift: function () {
-    this.setData({ showGift: true });
+    var self = this;
+    this.setData({
+      showGift: true,
+      giftSheetBodyHeight: 0,
+    }, function () {
+      self.measureGiftSheetBody();
+    });
   },
 
   onCloseGift: function () {
-    this.setData({ showGift: false });
+    this.stopGiftMeasure();
+    this.setData({
+      showGift: false,
+      giftSheetBodyHeight: 0,
+    });
   },
 
   onGiftStart: function () {
-    this.setData({ showGift: false });
+    this.stopGiftMeasure();
+    this.setData({
+      showGift: false,
+      giftSheetBodyHeight: 0,
+    });
     // 与 H5 结果页 GiftModal 一致：CTA 跳转首页（不自动开始测肤）
     wx.reLaunch({
       url: '/pages/index/index',
@@ -1757,6 +1772,51 @@ definePage({
         wx.showToast({ title: '暂时无法进入测肤，请重试', icon: 'none' });
       },
     });
+  },
+
+  stopGiftMeasure: function () {
+    if (this._giftMeasureTimer) {
+      clearTimeout(this._giftMeasureTimer);
+      this._giftMeasureTimer = null;
+    }
+  },
+
+  measureGiftSheetBody: function () {
+    var self = this;
+    self.stopGiftMeasure();
+    self._giftMeasureTimer = setTimeout(function () {
+      self._giftMeasureTimer = null;
+      if (self._unloaded || !self.data.showGift) return;
+      if (!wx.createSelectorQuery) return;
+      var query = wx.createSelectorQuery().in(self);
+      query.select('.rs-gift-head').boundingClientRect();
+      query.select('.rs-gift-sheet').boundingClientRect();
+      query.select('.rs-gift-body').fields({ computedStyle: ['paddingTop', 'paddingBottom'] });
+      query.exec(function (rects) {
+        if (self._unloaded || !self.data.showGift) return;
+        var headRect = rects && rects[0];
+        var contentRect = rects && rects[1];
+        var bodyStyle = (rects && rects[2]) || {};
+        if (!headRect || !contentRect) return;
+        var info = {};
+        try {
+          info = wx.getWindowInfo ? wx.getWindowInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : {});
+        } catch (e) {}
+        var winH = info.windowHeight || 0;
+        if (!winH) return;
+        var padTop = parseFloat(bodyStyle.paddingTop);
+        var padBottom = parseFloat(bodyStyle.paddingBottom);
+        if (isNaN(padTop)) padTop = 14;
+        if (isNaN(padBottom)) padBottom = 24;
+        var needed = Math.ceil(contentRect.height + padTop + padBottom);
+        var maxBody = Math.floor(winH * 0.85 - headRect.height);
+        if (maxBody <= 0) return;
+        var nextHeight = Math.max(120, Math.min(needed, maxBody));
+        if (nextHeight !== self.data.giftSheetBodyHeight) {
+          self.setData({ giftSheetBodyHeight: nextHeight });
+        }
+      });
+    }, 30);
   },
 
   downloadServerPoster: function () {
@@ -2718,6 +2778,7 @@ definePage({
 
   onUnload: function () {
     this._unloaded = true;
+    this.stopGiftMeasure();
     this._cleanupPreviewPoster();
   },
 

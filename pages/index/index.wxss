@@ -438,10 +438,8 @@
 }
 
 .gift-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  flex: 0 0 auto;
+  height: auto;
   padding: 14px 24px calc(24px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
@@ -450,6 +448,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
 }
 
 .gift-hero {
@@ -865,116 +864,6 @@
   color: var(--brand-charcoal);
   box-sizing: border-box;
   white-space: nowrap;
-}
-
-/* ===== 肌智派送好礼抽屉细节优化 ===== */
-.gift-head {
-  padding: 8px 24px 14px;
-}
-
-.gift-grabber {
-  width: 36px;
-  height: 4px;
-  margin: 0 auto 10px;
-  border-radius: 999px;
-  background: rgba(139, 115, 85, 0.28);
-}
-
-.gift-head-row {
-  align-items: center;
-}
-
-.gift-title {
-  line-height: 28px;
-}
-
-.gift-close {
-  width: 44px;
-  height: 44px;
-  margin: -8px -12px -8px 0;
-}
-
-.gift-close-icon {
-  width: 18px;
-  height: 18px;
-  opacity: 0.72;
-}
-
-.gift-subtitle {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.gift-body {
-  padding: 10px 24px calc(22px + env(safe-area-inset-bottom));
-}
-
-.gift-hero {
-  margin-bottom: 8px;
-}
-
-.gift-hero-glow {
-  width: 164px;
-  height: 108px;
-}
-
-.gift-hero-img {
-  width: 124px;
-  height: 104px;
-}
-
-.gift-steps {
-  margin-bottom: 20px;
-}
-
-.gift-step {
-  margin-bottom: 14px;
-}
-
-.gift-step-rail {
-  bottom: -14px;
-  background: rgba(220, 216, 206, 0.5);
-}
-
-.gift-step-num {
-  width: 28px;
-  height: 28px;
-  background: var(--brand-surface-warm);
-}
-
-.gift-step-title {
-  font-size: 14.5px;
-  line-height: 1.5;
-}
-
-.gift-step-desc {
-  margin-top: 3px;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: rgba(79, 107, 122, 0.85);
-}
-
-.gift-cta {
-  height: 50px;
-  margin-top: 2px;
-  border: 1px solid rgba(139, 115, 85, 0.12);
-  box-shadow: 0 2px 8px rgba(23, 62, 85, 0.04);
-  font-size: 14.5px;
-}
-
-.gift-cta-arrow {
-  width: 15px;
-  height: 15px;
-  opacity: 0.82;
-}
-
-.gift-note {
-  margin-top: 12px;
-  max-width: 100%;
-  font-size: 10.5px;
-  line-height: 1.7;
-  color: rgba(79, 107, 122, 0.68);
 }
 
 /* ===== 肌智派送好礼：全屏活动页 ===== */

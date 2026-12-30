@@ -539,7 +539,7 @@
       </view>
     </view>
 
-    <view class="pt-gd-body">
+    <scroll-view scroll-y class="pt-gd-body" enhanced show-scrollbar="{{false}}">
       <view class="pt-gd-content">
         <view class="pt-gd-media">
           <swiper
@@ -634,7 +634,7 @@
           </view>
         </view>
       </view>
-    </view>
+    </scroll-view>
 
     <view class="pt-gd-footer">
       <view class="pt-gd-price">

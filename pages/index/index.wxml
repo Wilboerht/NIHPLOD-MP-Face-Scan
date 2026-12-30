@@ -141,7 +141,13 @@
       <view class="gift-subtitle">完成测肤并分享形象海报，赢取好礼</view>
     </view>
 
-    <view class="gift-body">
+    <scroll-view
+      scroll-y
+      class="gift-body"
+      style="{{giftBodyHeight ? 'height: ' + giftBodyHeight + 'px;' : ''}}"
+      enhanced
+      show-scrollbar="{{false}}"
+    >
       <view class="gift-sheet">
         <view class="gift-hero">
           <view class="gift-hero-glow" aria-hidden="true"></view>
@@ -176,7 +182,7 @@
 
         <view class="gift-note">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
       </view>
-    </view>
+    </scroll-view>
   </view>
 </view>
 

@@ -1007,7 +1007,7 @@
           <image class="rs-drawer-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
         </view>
       </view>
-      <view class="rs-drawer-body">
+      <scroll-view scroll-y class="rs-drawer-body" enhanced show-scrollbar="{{false}}">
         <view class="rs-pd-media">
           <swiper
             wx:if="{{detailProduct.galleryImages.length > 1}}"
@@ -1090,7 +1090,7 @@
             </view>
           </view>
         </view>
-      </view>
+      </scroll-view>
     </view>
   </view>
 
@@ -1151,7 +1151,7 @@
   <view wx:if="{{showGift}}" class="rs-sheet-mask" bindtap="onCloseGift" catchtouchmove="noop">
     <view class="rs-sheet {{sheetDragging ? 'rs-sheet-dragging' : ''}}" style="transform: translateY({{sheetDragY}}px);" catchtap="noop">
       <view
-        class="rs-sheet-head rs-sheet-head-desc"
+        class="rs-sheet-head rs-sheet-head-desc rs-gift-head"
         data-sheet="gift"
         bindtouchstart="onSheetTouchStart"
         catchtouchmove="onSheetTouchMove"
@@ -1166,27 +1166,35 @@
         </view>
         <view class="rs-sheet-desc">完成测肤并分享形象海报，赢取好礼</view>
       </view>
-      <view class="rs-sheet-body rs-gift-body">
-        <view class="rs-gift-media">
-          <view class="rs-gift-glow"></view>
-          <image class="rs-gift-img" src="{{assetBase}}/images/gift-package.webp" mode="aspectFit" />
-        </view>
-        <view class="rs-gift-steps">
-          <view wx:for="{{giftSteps}}" wx:key="title" class="rs-gift-step">
-            <view wx:if="{{index < giftSteps.length - 1}}" class="rs-gift-step-line"></view>
-            <view class="rs-gift-step-num">{{item.num}}</view>
-            <view class="rs-gift-step-body">
-              <view class="rs-gift-step-title">{{item.title}}</view>
-              <view class="rs-gift-step-desc">{{item.desc}}</view>
+      <scroll-view
+        scroll-y
+        class="rs-sheet-body rs-gift-body"
+        style="{{giftSheetBodyHeight ? 'height: ' + giftSheetBodyHeight + 'px;' : ''}}"
+        enhanced
+        show-scrollbar="{{false}}"
+      >
+        <view class="rs-gift-sheet">
+          <view class="rs-gift-media">
+            <view class="rs-gift-glow"></view>
+            <image class="rs-gift-img" src="{{assetBase}}/images/gift-package.webp" mode="aspectFit" />
+          </view>
+          <view class="rs-gift-steps">
+            <view wx:for="{{giftSteps}}" wx:key="title" class="rs-gift-step">
+              <view wx:if="{{index < giftSteps.length - 1}}" class="rs-gift-step-line"></view>
+              <view class="rs-gift-step-num">{{item.num}}</view>
+              <view class="rs-gift-step-body">
+                <view class="rs-gift-step-title">{{item.title}}</view>
+                <view class="rs-gift-step-desc">{{item.desc}}</view>
+              </view>
             </view>
           </view>
+          <view class="rs-gift-cta" bindtap="onGiftStart" hover-class="rs-hover" aria-role="button">
+            <text>开始测肤</text>
+            <image class="rs-gift-cta-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
+          </view>
+          <view class="rs-gift-meta">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
         </view>
-        <view class="rs-gift-cta" bindtap="onGiftStart" hover-class="rs-hover" aria-role="button">
-          <text>开始测肤</text>
-          <image class="rs-gift-cta-icon" src="{{assetBase}}/mp-assets/icons/arrow-right-charcoal.png" mode="aspectFit" />
-        </view>
-        <view class="rs-gift-meta">具体活动时间、奖品与规则以 NIHPLOD 官方媒体账号发布的实际活动内容为准</view>
-      </view>
+      </scroll-view>
     </view>
   </view>
 
