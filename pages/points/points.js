@@ -4,6 +4,7 @@ var auth = require('../../utils/auth.js');
 var definePage = require('../../utils/page.js').definePage;
 var pointsUi = require('../../utils/points-ui.js');
 var uuid = require('../../utils/uuid.js').uuid;
+var keyboardUtil = require('../../utils/keyboard.js');
 
 var GIFT_PREVIEW_COUNT = 4;
 var RECORD_PREVIEW_COUNT = 3;
@@ -107,6 +108,7 @@ definePage({
     redemptionsLoading: true,
     redemptionsError: '',
     redemptionTotal: 0,
+    keyboardLift: 0,
   },
 
   onLoad: function () {
@@ -122,6 +124,11 @@ definePage({
     this._knownRedemptionIds = {};
     this._successTimer = null;
     this._copyTimer = null;
+    keyboardUtil.initPageKeyboard(this);
+  },
+
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
   },
 
   onUnload: function () {
@@ -132,6 +139,15 @@ definePage({
     this._trackingSeq += 1;
     this.stopSuccessTimer();
     this.stopCopyTimer();
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   onShow: function () {
@@ -191,6 +207,7 @@ definePage({
 
   changeView: function (view) {
     var next = MALL_VIEW_TITLES[view] ? view : 'main';
+    keyboardUtil.resetPageKeyboard(this);
     this.setData({
       mallView: next,
       pageTitle: MALL_VIEW_TITLES[next],

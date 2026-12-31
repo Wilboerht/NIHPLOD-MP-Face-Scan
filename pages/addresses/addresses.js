@@ -4,6 +4,7 @@ var config = require('../../config.js');
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var MAX_ADDRESSES = 20;
@@ -29,12 +30,14 @@ definePage({
     confirmingDeleteId: '',
     saving: false,
     deleting: false,
+    keyboardLift: 0,
   },
 
   onLoad: function () {
     this._unloaded = false;
     this._saving = false;
     this._deleting = false;
+    keyboardUtil.initPageKeyboard(this);
     if (!auth.isLoggedIn()) {
       this.setData({ loading: false, notLoggedIn: true });
       return;
@@ -49,9 +52,22 @@ definePage({
     this.load();
   },
 
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
   onUnload: function () {
     this._unloaded = true;
     if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   onGoLogin: function () {
@@ -145,6 +161,7 @@ definePage({
 
   leaveForm: function () {
     if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
+    keyboardUtil.resetPageKeyboard(this);
     this.setData({ view: 'list' }, function () {
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     });
@@ -239,6 +256,7 @@ definePage({
       if (res && res.success) {
         wx.showToast({ title: editingId ? '地址已更新' : '地址已添加', icon: 'success' });
         self.resetForm();
+        keyboardUtil.resetPageKeyboard(self);
         if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
         self.setData({ view: 'list', loading: true }, function () {
           wx.pageScrollTo({ scrollTop: 0, duration: 0 });

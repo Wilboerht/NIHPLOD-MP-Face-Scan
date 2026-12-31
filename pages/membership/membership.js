@@ -53,7 +53,7 @@ function benefitIconName(title) {
   var text = String(title || '');
   if (text === '测肤体验' || text === '测肤加赠') return 'scan-face-bronze';
   if (text === '不限次测肤') return 'star-gold';
-  if (text === '档案永久保留') return 'notebook-pen-bronze';
+  if (text === '肌肤档案留存' || text === '档案永久保留') return 'notebook-pen-bronze';
   if (text === '专属AI护肤顾问' || text === '专属 AI 护肤顾问' || text === '专属 AI 护肤顾问') return 'message-circle-heart';
   if (text === '积分兑礼' || text === '生日礼遇') return 'gift-bronze';
   if (text === '消费积分') return 'gauge';

@@ -1,4 +1,4 @@
-<view class="sn-page">
+<view class="sn-page" style="{{keyboardLift ? 'padding-bottom: ' + (keyboardLift + 32) + 'px;' : ''}}">
   <page-header title="录入消费" />
     <view wx:if="{{sessionError}}" class="sn-state-card">
       <view class="sn-state-icon">
@@ -49,12 +49,16 @@
             <text class="sn-count">{{dealerName.length}}/50</text>
           </view>
           <input
+            id="sn-dealer-input"
             class="sn-input {{errorField === 'dealerName' ? 'sn-input-error' : ''}}"
             maxlength="50"
             value="{{dealerName}}"
+            adjust-position="{{false}}"
             placeholder="如：XX 美妆集合店 / XX 贸易有限公司"
             placeholder-class="sn-placeholder"
             bindinput="onDealerInput"
+            bindfocus="onFieldFocus"
+            bindkeyboardheightchange="onKeyboardHeightChange"
           />
         </view>
 
@@ -64,12 +68,17 @@
             <text class="sn-count">{{note.length}}/500</text>
           </view>
           <textarea
+            id="sn-note-input"
             class="sn-textarea"
             maxlength="500"
             value="{{note}}"
+            adjust-position="{{false}}"
+            show-confirm-bar="{{false}}"
             placeholder="请说明购买渠道与订单信息（如平台名称、购买方式等）"
             placeholder-class="sn-placeholder"
             bindinput="onNoteInput"
+            bindfocus="onFieldFocus"
+            bindkeyboardheightchange="onKeyboardHeightChange"
           />
         </view>
 
@@ -79,12 +88,16 @@
             <text class="sn-count">{{orderNo.length}}/64</text>
           </view>
           <input
+            id="sn-order-input"
             class="sn-input {{errorField === 'orderNo' ? 'sn-input-error' : ''}}"
             maxlength="64"
             value="{{orderNo}}"
+            adjust-position="{{false}}"
             placeholder="如：天猫订单号 / 线下小票号"
             placeholder-class="sn-placeholder"
             bindinput="onOrderInput"
+            bindfocus="onFieldFocus"
+            bindkeyboardheightchange="onKeyboardHeightChange"
           />
         </view>
 
@@ -93,13 +106,17 @@
           <view class="sn-money-wrap">
             <text class="sn-money-prefix">¥</text>
             <input
+              id="sn-amount-input"
               class="sn-input sn-money-input {{errorField === 'amount' ? 'sn-input-error' : ''}}"
               type="number"
               maxlength="7"
               value="{{amount}}"
+              adjust-position="{{false}}"
               placeholder="1280"
               placeholder-class="sn-placeholder"
               bindinput="onAmountInput"
+              bindfocus="onFieldFocus"
+              bindkeyboardheightchange="onKeyboardHeightChange"
             />
           </view>
         </view>
@@ -159,12 +176,17 @@
             <text class="sn-count">{{note.length}}/500</text>
           </view>
           <textarea
+            id="sn-note-input"
             class="sn-textarea"
             maxlength="500"
             value="{{note}}"
+            adjust-position="{{false}}"
+            show-confirm-bar="{{false}}"
             placeholder="补充说明（如订单含多个商品、退款情况等）"
             placeholder-class="sn-placeholder"
             bindinput="onNoteInput"
+            bindfocus="onFieldFocus"
+            bindkeyboardheightchange="onKeyboardHeightChange"
           />
         </view>
 

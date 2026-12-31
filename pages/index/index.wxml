@@ -137,7 +137,7 @@
           <image class="gift-close-icon" src="{{assetBase}}/mp-assets/icons/x.png" mode="aspectFit" />
         </view>
       </view>
-      <view class="gift-subtitle">完成测肤并分享形象海报，赢取好礼</view>
+      <view class="gift-subtitle">完成测肤并分享形象证书，赢取好礼</view>
     </view>
 
     <scroll-view

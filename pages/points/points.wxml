@@ -334,49 +334,65 @@
             <view class="pt-af-field">
               <view class="pt-af-label">收货人<text class="pt-af-req">*</text></view>
               <input
+                id="pt-addr-recipient"
                 class="pt-af-input"
                 maxlength="20"
                 value="{{addressForm.recipient}}"
+                adjust-position="{{false}}"
                 placeholder="收货人姓名"
                 placeholder-class="pt-af-placeholder"
                 bindinput="onAddressRecipientInput"
+                bindfocus="onFieldFocus"
+                bindkeyboardheightchange="onKeyboardHeightChange"
               />
             </view>
 
             <view class="pt-af-field">
               <view class="pt-af-label">手机号<text class="pt-af-req">*</text></view>
               <input
+                id="pt-addr-phone"
                 class="pt-af-input"
                 type="number"
                 maxlength="11"
                 value="{{addressForm.phone}}"
+                adjust-position="{{false}}"
                 placeholder="收货手机号"
                 placeholder-class="pt-af-placeholder"
                 bindinput="onAddressPhoneInput"
+                bindfocus="onFieldFocus"
+                bindkeyboardheightchange="onKeyboardHeightChange"
               />
             </view>
 
             <view class="pt-af-field">
               <view class="pt-af-label">省市区<text class="pt-af-req">*</text></view>
               <input
+                id="pt-addr-region"
                 class="pt-af-input"
                 maxlength="50"
                 value="{{addressForm.region}}"
+                adjust-position="{{false}}"
                 placeholder="如：上海市 浦东新区"
                 placeholder-class="pt-af-placeholder"
                 bindinput="onAddressRegionInput"
+                bindfocus="onFieldFocus"
+                bindkeyboardheightchange="onKeyboardHeightChange"
               />
             </view>
 
             <view class="pt-af-field">
               <view class="pt-af-label">详细地址<text class="pt-af-req">*</text></view>
               <input
+                id="pt-addr-detail"
                 class="pt-af-input"
                 maxlength="120"
                 value="{{addressForm.detail}}"
+                adjust-position="{{false}}"
                 placeholder="街道、门牌号等"
                 placeholder-class="pt-af-placeholder"
                 bindinput="onAddressDetailInput"
+                bindfocus="onFieldFocus"
+                bindkeyboardheightchange="onKeyboardHeightChange"
               />
             </view>
 
@@ -652,6 +668,7 @@
       >{{detailGift.soldOut ? '已兑完' : (detailGift.affordable && detailGift.action === 'redeem' ? '立即兑换' : '积分不足')}}</view>
     </view>
   </view>
+  <view wx:if="{{keyboardLift}}" class="kb-spacer" style="height: {{keyboardLift}}px;"></view>
 </view>
 
 <ui-sheet

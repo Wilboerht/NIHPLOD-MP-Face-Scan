@@ -337,6 +337,12 @@ button::after {
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
+/* 常规表单页手动避让键盘时的底部占位（给聚焦控件留出滚动空间） */
+.kb-spacer {
+  flex-shrink: 0;
+  width: 100%;
+}
+
 .loading-block {
   text-align: center;
   color: var(--color-muted-strong);

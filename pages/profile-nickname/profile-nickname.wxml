@@ -9,14 +9,17 @@
         <text class="ac-note">{{draft.length}}/20</text>
       </view>
       <input
+        id="nick-input"
         class="ac-input"
         type="nickname"
         value="{{draft}}"
         maxlength="20"
-        cursor-spacing="24"
+        adjust-position="{{false}}"
         placeholder="请输入昵称"
         placeholder-class="ac-placeholder"
         bindinput="onInput"
+        bindfocus="onFieldFocus"
+        bindkeyboardheightchange="onKeyboardHeightChange"
         bindconfirm="onSave"
       />
     </view>
@@ -32,4 +35,5 @@
       >{{saving ? '保存中...' : '保存'}}</button>
     </view>
   </view>
+  <view wx:if="{{keyboardLift}}" class="kb-spacer" style="height: {{keyboardLift}}px;"></view>
 </view>

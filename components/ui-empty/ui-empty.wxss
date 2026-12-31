@@ -4,8 +4,6 @@
   align-items: center;
   margin: 24rpx 0;
   padding: 64rpx 40rpx;
-  border-radius: 48rpx;
-  background: rgba(245, 240, 231, 0.65);
   text-align: center;
   box-sizing: border-box;
 }

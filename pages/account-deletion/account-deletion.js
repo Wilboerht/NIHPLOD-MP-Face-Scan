@@ -5,6 +5,7 @@ var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
 var util = require('../../utils/util.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 definePage({
@@ -22,6 +23,7 @@ definePage({
     confirmed: false,
     submitting: false,
     error: '',
+    keyboardLift: 0,
   },
 
   onLoad: function () {
@@ -29,7 +31,12 @@ definePage({
     this._submitting = false;
     this._cdTimer = null;
     this._unloaded = false;
+    keyboardUtil.initPageKeyboard(this);
     this.check();
+  },
+
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
   },
 
   onUnload: function () {
@@ -38,6 +45,15 @@ definePage({
       clearInterval(this._cdTimer);
       this._cdTimer = null;
     }
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   onShow: function () {
@@ -206,6 +222,7 @@ definePage({
         warnings: warnings,
       });
       wx.showToast({ title: '已提交注销申请', icon: 'success' });
+      keyboardUtil.resetPageKeyboard(self);
       // POST 的 request 回显不是稳定契约，以 GET 的服务端状态为准
       self.load();
     }).catch(function (err) {

@@ -5,6 +5,7 @@ var util = require('../../utils/util.js');
 var uploadMod = require('../../utils/upload.js');
 var secureImage = require('../../utils/secure-image.js');
 var uuid = require('../../utils/uuid.js').uuid;
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var MAX_IMAGES = 3;
@@ -71,6 +72,7 @@ definePage({
     saving: false,
     errorField: '',
     error: '',
+    keyboardLift: 0,
   },
 
   onLoad: function () {
@@ -78,7 +80,12 @@ definePage({
     this._checkedOnce = false;
     this._checkSeq = 0;
     this._redirectTimer = null;
+    keyboardUtil.initPageKeyboard(this);
     this.setData({ today: util.clientDateStr(new Date()) });
+  },
+
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
   },
 
   onUnload: function () {
@@ -88,6 +95,7 @@ definePage({
       clearTimeout(this._redirectTimer);
       this._redirectTimer = null;
     }
+    keyboardUtil.resetPageKeyboard(this);
   },
 
   onShow: function () {
@@ -184,6 +192,15 @@ definePage({
 
   onNoteInput: function (e) {
     this.setData({ note: (e.detail.value || '').slice(0, 500) });
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  // 手动避让键盘：关闭微信自动上推，页面留在键盘下方继续绘制（避免半透明键盘透出黑色底层）
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   onChooseImages: function () {

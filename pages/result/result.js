@@ -56,8 +56,8 @@ var TAB_DEFS = [
 ];
 
 var GIFT_STEPS = [
-  { num: '01', title: '登录完成测肤', desc: '获取您的肌智派测肤结果及所属派系形象海报' },
-  { num: '02', title: '分享肌智派形象海报', desc: '发布海报并 @NIHPLOD' },
+  { num: '01', title: '登录完成测肤', desc: '获取您的肌智派测肤结果及所属派系形象证书' },
+  { num: '02', title: '分享肌智派形象证书', desc: '发布证书并 @NIHPLOD' },
   { num: '03', title: '赢取好礼', desc: '参与活动即可获得抽奖机会' },
 ];
 
@@ -1911,10 +1911,10 @@ definePage({
                 filePath: filePath,
                 data: /** @type {ArrayBuffer} */ (res.data),
                 success: function () { resolve(filePath); },
-                fail: function () { reject(new Error('海报保存失败')); },
+                fail: function () { reject(new Error('证书保存失败')); },
               });
             } catch (e) {
-              reject(new Error('海报保存失败'));
+              reject(new Error('证书保存失败'));
             }
           },
           fail: function () { reject(new Error('网络异常，证书生成失败，请稍后重试')); },

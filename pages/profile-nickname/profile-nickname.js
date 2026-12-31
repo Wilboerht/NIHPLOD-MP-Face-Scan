@@ -1,5 +1,6 @@
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 definePage({
@@ -8,11 +9,13 @@ definePage({
     draft: '',
     saving: false,
     canSave: false,
+    keyboardLift: 0,
   },
 
   onLoad: function () {
     var self = this;
     this._edited = false;
+    keyboardUtil.initPageKeyboard(this);
     var user = auth.getUser() || {};
     var nickname = user.name || '';
     this.setData({ nickname: nickname, draft: nickname, canSave: false });
@@ -23,8 +26,21 @@ definePage({
     }).catch(function () {});
   },
 
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
   onUnload: function () {
     this._unloaded = true;
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   computeCanSave: function (draft) {

@@ -13,8 +13,8 @@ var CONTENT_SAFE_RATIO = 0.92;
 var CONTENT_CENTER_OFFSET_RATIO = 0.01;
 
 var GIFT_STEPS = [
-  { num: '01', title: '登录完成测肤', desc: '获取您的肌智派测肤结果及所属派系形象海报' },
-  { num: '02', title: '分享肌智派形象海报', desc: '发布海报并 @NIHPLOD' },
+  { num: '01', title: '登录完成测肤', desc: '获取您的肌智派测肤结果及所属派系形象证书' },
+  { num: '02', title: '分享肌智派形象证书', desc: '发布证书并 @NIHPLOD' },
   { num: '03', title: '赢取好礼', desc: '参与活动即可获得抽奖机会' },
 ];
 

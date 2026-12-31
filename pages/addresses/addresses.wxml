@@ -37,49 +37,65 @@
       <view class="addr-field">
         <view class="addr-label">收货人 <text class="addr-req">*</text></view>
         <input
+          id="addr-recipient-input"
           class="addr-input"
           maxlength="20"
           value="{{form.recipient}}"
+          adjust-position="{{false}}"
           placeholder="收货人姓名"
           placeholder-class="addr-placeholder"
           bindinput="onRecipientInput"
+          bindfocus="onFieldFocus"
+          bindkeyboardheightchange="onKeyboardHeightChange"
         />
       </view>
 
       <view class="addr-field">
         <view class="addr-label">手机号 <text class="addr-req">*</text></view>
         <input
+          id="addr-phone-input"
           class="addr-input"
           type="number"
           maxlength="11"
           value="{{form.phone}}"
+          adjust-position="{{false}}"
           placeholder="收货手机号"
           placeholder-class="addr-placeholder"
           bindinput="onPhoneInput"
+          bindfocus="onFieldFocus"
+          bindkeyboardheightchange="onKeyboardHeightChange"
         />
       </view>
 
       <view class="addr-field">
         <view class="addr-label">省市区 <text class="addr-req">*</text></view>
         <input
+          id="addr-region-input"
           class="addr-input"
           maxlength="50"
           value="{{form.region}}"
+          adjust-position="{{false}}"
           placeholder="如：上海市 浦东新区"
           placeholder-class="addr-placeholder"
           bindinput="onRegionInput"
+          bindfocus="onFieldFocus"
+          bindkeyboardheightchange="onKeyboardHeightChange"
         />
       </view>
 
       <view class="addr-field">
         <view class="addr-label">详细地址 <text class="addr-req">*</text></view>
         <input
+          id="addr-detail-input"
           class="addr-input"
           maxlength="120"
           value="{{form.detail}}"
+          adjust-position="{{false}}"
           placeholder="街道、门牌号等"
           placeholder-class="addr-placeholder"
           bindinput="onDetailInput"
+          bindfocus="onFieldFocus"
+          bindkeyboardheightchange="onKeyboardHeightChange"
         />
       </view>
 
@@ -189,4 +205,5 @@
       </view>
       <view wx:if="{{list.length >= 20}}" class="addr-limit">最多保存 20 个收货地址</view>
     </block>
+    <view wx:if="{{keyboardLift}}" class="kb-spacer" style="height: {{keyboardLift}}px;"></view>
   </view>

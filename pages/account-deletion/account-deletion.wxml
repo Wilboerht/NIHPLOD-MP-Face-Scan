@@ -62,14 +62,17 @@
           <view class="del-label">短信验证码</view>
           <view class="del-code-row">
             <input
+              id="del-sms-input"
               class="del-input del-code-input"
               type="number"
               maxlength="6"
               value="{{smsCode}}"
-              cursor-spacing="24"
+              adjust-position="{{false}}"
               placeholder-class="del-placeholder"
               placeholder="请输入 6 位验证码"
               bindinput="onSmsCodeInput"
+              bindfocus="onFieldFocus"
+              bindkeyboardheightchange="onKeyboardHeightChange"
             />
             <button
               class="del-code-btn"
@@ -87,13 +90,17 @@
         <view class="del-group-label">注销原因（选填）</view>
         <view class="del-card">
           <textarea
+            id="del-reason-input"
             class="del-textarea"
             value="{{reason}}"
             maxlength="500"
-            cursor-spacing="24"
+            adjust-position="{{false}}"
+            show-confirm-bar="{{false}}"
             placeholder-class="del-placeholder"
             placeholder="告诉我们你注销的原因，帮助我们改进"
             bindinput="onReasonInput"
+            bindfocus="onFieldFocus"
+            bindkeyboardheightchange="onKeyboardHeightChange"
           />
         </view>
       </view>
@@ -138,4 +145,5 @@
     action-text="微信一键登录"
     bind:action="goLogin"
   />
+  <view wx:if="{{keyboardLift}}" class="kb-spacer" style="height: {{keyboardLift}}px;"></view>
 </view>

@@ -26,14 +26,17 @@
         <view class="ac-field">
           <view class="ac-label">新手机号 <text class="ac-req">*</text></view>
           <input
+            id="prb-newphone-input"
             class="ac-input"
             type="number"
             value="{{newPhone}}"
             maxlength="11"
-            cursor-spacing="24"
+            adjust-position="{{false}}"
             placeholder-class="ac-placeholder"
             placeholder="输入新手机号"
             bindinput="onNewPhoneInput"
+            bindfocus="onFieldFocus"
+            bindkeyboardheightchange="onKeyboardHeightChange"
           />
         </view>
 
@@ -42,14 +45,17 @@
           <view class="ac-field-row">
             <view class="ac-field-grow">
               <input
+                id="prb-currentcode-input"
                 class="ac-input"
                 type="number"
                 value="{{currentCode}}"
                 maxlength="6"
-                cursor-spacing="24"
+                adjust-position="{{false}}"
                 placeholder-class="ac-placeholder"
                 placeholder="6 位验证码"
                 bindinput="onCurrentCodeInput"
+                bindfocus="onFieldFocus"
+                bindkeyboardheightchange="onKeyboardHeightChange"
               />
             </view>
             <view
@@ -67,14 +73,17 @@
           <view class="ac-field-row">
             <view class="ac-field-grow">
               <input
+                id="prb-newcode-input"
                 class="ac-input"
                 type="number"
                 value="{{newCode}}"
                 maxlength="6"
-                cursor-spacing="24"
+                adjust-position="{{false}}"
                 placeholder-class="ac-placeholder"
                 placeholder="6 位验证码"
                 bindinput="onNewCodeInput"
+                bindfocus="onFieldFocus"
+                bindkeyboardheightchange="onKeyboardHeightChange"
               />
             </view>
             <view
@@ -99,4 +108,5 @@
         </view>
       </view>
     </block>
+    <view wx:if="{{keyboardLift}}" class="kb-spacer" style="height: {{keyboardLift}}px;"></view>
   </view>

@@ -3,6 +3,7 @@
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 definePage({
@@ -19,12 +20,14 @@ definePage({
     cdNew: 0,
     sending: '',
     submitting: false,
+    keyboardLift: 0,
   },
 
   onLoad: function () {
     this._cdTimer = null;
     this._reloginTimer = null;
     this._unloaded = false;
+    keyboardUtil.initPageKeyboard(this);
     if (!auth.isLoggedIn()) {
       this.setData({ loading: false, notLoggedIn: true });
       return;
@@ -74,6 +77,10 @@ definePage({
     this.load();
   },
 
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
   onUnload: function () {
     this._unloaded = true;
     if (this._cdTimer) {
@@ -84,6 +91,15 @@ definePage({
       clearTimeout(this._reloginTimer);
       this._reloginTimer = null;
     }
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   startCountdown: function (target) {

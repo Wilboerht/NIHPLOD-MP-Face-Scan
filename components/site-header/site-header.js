@@ -6,7 +6,7 @@ var MENU_ITEMS = {
   gift: {
     key: 'gift',
     label: '测肤分享赢好礼',
-    description: '分享测肤海报，赢取专属好礼',
+    description: '分享测肤证书，赢取专属好礼',
     icon: 'gift-bronze',
     tintBg: '#F5F0E7',
     badge: '有礼',

@@ -1,6 +1,7 @@
 var request = require('../../utils/request.js').request;
 var auth = require('../../utils/auth.js');
 var account = require('../../utils/account.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 definePage({
@@ -14,12 +15,18 @@ definePage({
     sendingCode: false,
     submitting: false,
     error: '',
+    keyboardLift: 0,
   },
 
   onLoad: function () {
     this._timer = null;
     this._reloginTimer = null;
     this._unloaded = false;
+    keyboardUtil.initPageKeyboard(this);
+  },
+
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
   },
 
   onUnload: function () {
@@ -32,6 +39,15 @@ definePage({
       clearTimeout(this._reloginTimer);
       this._reloginTimer = null;
     }
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   onPhoneInput: function (e) {

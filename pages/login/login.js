@@ -1,6 +1,7 @@
 var config = require('../../config.js');
 var auth = require('../../utils/auth.js');
 var navMetrics = require('../../utils/nav-metrics.js');
+var keyboardUtil = require('../../utils/keyboard.js');
 var definePage = require('../../utils/page.js').definePage;
 
 var PENDING_ROUTE_TTL_MS = 10 * 60 * 1000;
@@ -81,6 +82,7 @@ definePage({
     smsSending: false,
     smsCounting: 0,
     loading: false,
+    keyboardLift: 0,
   },
 
   onLoad: function () {
@@ -90,11 +92,16 @@ definePage({
     this._smsBusy = false;
     flowOwnerChecked = false;
     flowOwnerCleared = false;
+    keyboardUtil.initPageKeyboard(this);
     var metrics = navMetrics.getNavMetrics();
     this.setData({
       statusBarHeight: metrics.statusBarHeight,
       navBarHeight: metrics.navBarHeight,
     });
+  },
+
+  onHide: function () {
+    keyboardUtil.resetPageKeyboard(this);
   },
 
   onUnload: function () {
@@ -107,6 +114,15 @@ definePage({
       clearInterval(this._smsTimer);
       this._smsTimer = null;
     }
+    keyboardUtil.resetPageKeyboard(this);
+  },
+
+  onFieldFocus: function (event) {
+    keyboardUtil.handleFieldFocus(this, event);
+  },
+
+  onKeyboardHeightChange: function (event) {
+    keyboardUtil.handleKeyboardHeightChange(this, event);
   },
 
   onBack: function () {
@@ -127,6 +143,7 @@ definePage({
       : '';
     if (mode !== 'code' && mode !== 'wechat') return;
     if (mode === this.data.loginMode) return;
+    keyboardUtil.resetPageKeyboard(this);
     this.setData({
       loginMode: mode,
       bindNotice: '',
